@@ -421,7 +421,8 @@
   /* 수기 입력 월 타임라인 */
   .tl { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; }
   .tl-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13.5px; }
-  .tl-h .tl-nav { margin-left: auto; display: flex; gap: 4px; }
+  .tl-h .tl-nav { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+  .tl-h .tl-sync { padding: 4px 12px; font-size: 12.5px; margin-right: 8px; }
   .st-src { color: var(--mute); font-size: 12px; }
   .tl .st-lnk { background: none; box-shadow: none; color: var(--hs); padding: 2px 6px; font-size: 12.5px; font-weight: 600; }
   .tl-g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; }
@@ -846,7 +847,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-17';
+const APP_VERSION = '2026.12.03-18';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -3935,6 +3936,45 @@ function copySpecTo(src) {
 }
 
 
+
+// 수기 입력한 달 → 처리 현황 명세(파일 저장 없이). 지금 수기 기안 이름·귀속 연월로, 그 기안의 검토(체크 해제) 상태를 반영
+var histSyncing = false;
+async function syncMonthToHist(btn) {
+  if (isFee()) return;
+  if (!hasLessons()) { alert(`${+work.ym.slice(5)}월에 입력한 수업이 없습니다.`); return; }
+  const it = wsetNow(), gian = it ? it.name : tlName(), ym = work.ym, msg = $('msg');
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.textContent = '반영 중…'; btn.disabled = true; }
+  msg.style.color = ''; msg.textContent = `${ymText(ym)} 「${gian}」 처리 현황에 반영 중…`;
+  await new Promise(r => setTimeout(r, 30));
+  const keep = { wb, srcInternal, srcHwp, lastSig, excluded, linkedOff, forcedOn, noteMemo, loadedFname, singleText, sheetHtml: $('sheet').innerHTML, sheetVal: $('sheet').value, fname: $('fname').value, titleUser, mode };
+  let sp = null;
+  histSyncing = true;
+  try {
+    lastSig = ''; applyInternal();
+    const st = (it && it.state) || {};
+    excluded = new Set(st.ex || []); linkedOff = new Set(st.lo || []); forcedOn = new Set(st.fo || []);
+    let b = null, lines = [];
+    try { b = buildPayRows(); } catch (e) { console.error(e); }
+    try { lines = daysLines(); } catch (e) { console.error(e); }
+    sp = specOf(b, lines);
+  } finally {
+    ({ wb, srcInternal, srcHwp, lastSig, excluded, linkedOff, forcedOn, noteMemo, loadedFname, singleText, titleUser } = keep);
+    $('sheet').innerHTML = keep.sheetHtml; $('sheet').value = keep.sheetVal; $('fname').value = keep.fname; mode = keep.mode;
+    histSyncing = false;
+  }
+  const done = t => { render(); const b2 = $('tlBox') && $('tlBox').querySelector('[data-tlsync]'); if (b2) b2.disabled = false; if (btn) { btn.textContent = label; btn.disabled = false; } msg.style.color = ''; msg.textContent = t; };
+  if (!sp) { done('처리 현황에 넣을 명세를 만들지 못했습니다(강사 명부·수업을 확인하세요).'); return; }
+  const H = await histLoad(), key = histKey(biz, 'lec', ym);
+  const g = H.groups[key] || { biz, part: 'lec', ym, specs: {}, files: [] };
+  const prev = g.specs && g.specs[gian];
+  if (prev && !confirm(`${ymText(ym)} 「${gian}」에 이미 ${prev.src === 'ledger' ? '사용 현황표' : '처리 현황'} 기록이 있습니다.\n지금 기록: ${specSumTxt(prev)}\n수기 입력: ${specSumTxt(sp)}\n\n수기 입력 내용으로 바꿀까요? (같은 강사의 지출 표시는 이어받음)`)) { done('반영하지 않았습니다.'); return; }
+  specCarryPay(sp, prev); sp.from = 'manual';
+  H.groups[key] = g; g.specs = g.specs || {}; g.specs[gian] = sp; g.updated = new Date().toISOString();
+  await histSave();
+  done(`${ymText(ym)} 「${gian}」을(를) 처리 현황에 반영했습니다 · ${specSumTxt(sp)}`);
+}
+
 /* --- 수기 입력 월 타임라인: 학년도(3월~2월) 달마다 지난 기록 · 이번 달 · 예정 --- */
 var tlSel = '', tlYearOff = 0;
 function tlName() { return (typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력'; }
@@ -3962,12 +4002,13 @@ function drawTimeline() {
       (lines.length ? `<table class="tl-t"><thead><tr><th>강사</th><th>역할</th><th>프로그램</th><th class="num">단가</th><th class="num">시간</th><th class="num">총합</th></tr></thead><tbody>${lines.map(l => `<tr><td>${esc(dn(l.name))}</td><td>${esc(l.role || '')}</td><td>${esc(l.prog || '')}</td><td class="num">${l.unit ? fmtN(l.unit) : ''}</td><td class="num">${l.hrs || ''}</td><td class="num">${fmtN(l.amt)}</td></tr>`).join('')}<tr class="sum"><td colspan="5">합계 ${lines.length}줄</td><td class="num">${fmtN(sumOf(lines, l => l.amt))}</td></tr></tbody></table>` : '<div class="st-src" style="padding:6px 2px">이 달 내역이 없습니다.</div>') + `</div>`;
   }
   box.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(tlName())}</b><span class="st-src">${base}학년도 (${base}. 3. ~ ${base + 1}. 2.)</span>
-      <span class="tl-nav"><button type="button" class="st-lnk" data-tly="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-tly="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
+      <span class="tl-nav"><button type="button" class="ghost tl-sync" data-tlsync="1" title="이 달 수기 입력 수업으로 처리 현황 명세를 만들거나 바꿉니다">${+cur.slice(5)}월 처리 현황에 반영</button><button type="button" class="st-lnk" data-tly="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-tly="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
     <div class="tl-g">${months.map(cell).join('')}</div></div>${det}`;
 }
 $('paper').addEventListener('click', e => {
   if (mode !== 'edit') return;
-  const b = e.target.closest('[data-tl],[data-tly],[data-tlcopy],[data-tlgo]'); if (!b) return;
+  const b = e.target.closest('[data-tl],[data-tly],[data-tlcopy],[data-tlgo],[data-tlsync]'); if (!b) return;
+  if (b.dataset.tlsync) { syncMonthToHist(b); return; }
   if (b.dataset.tly) { tlYearOff += +b.dataset.tly; tlSel = ''; drawTimeline(); return; }
   if (b.dataset.tlcopy) { copyMonthTo(b.dataset.tlcopy); return; }
   if (b.dataset.tlgo || b.dataset.tl) {
@@ -5819,13 +5860,24 @@ function histSpec() {
   if (!isFee()) try { lines = daysLines(); } catch (e) { console.error(e); }
   try { render(); } catch (e) { console.error(e); }   // 강사정보 계산에 쓴 화면을 원래대로
   msg.textContent = mt; msg.style.color = mc;
+  return specOf(b, lines);
+}
+function specOf(b, lines) {
   if (!b || !b.rows || !b.rows.length) return null;
-  return { at: new Date().toISOString(), lines, rows: b.rows.map(p => {
+  return { at: new Date().toISOString(), lines: lines || [], rows: b.rows.map(p => {
     const t = otherTax(p.amt), d1 = p.ded1 || 0, d2 = p.ded2 || 0;
     return { name: dn(p.name), jumin: p.jumin || '', kind: p.fee ? (p.feeKind || '자문료') : '', amt: p.amt || 0, it: t.it, lt: t.lt, ins1: d1, ins2: d2, net: (p.amt || 0) - t.it - t.lt - d1 - d2,
       bank: (p.bank && p.bank.name) || p.bankSrc || '', acct: p.acct || '', detail: p.detail || '' };
   }) };
 }
+// 같은 이름의 강사는 앞 명세의 지출 표시를 이어받음 (사용 현황표 기록 포함)
+function specCarryPay(sp, prev) {
+  if (!prev) return;
+  const pm = new Map((prev.rows || []).map(r => [r.name, r]));
+  sp.rows.forEach(r => { const o = pm.get(r.name); if (o) { r.paid = rowPaid(prev, o); r.payDate = rowPd(prev, o); } });
+  specPaySync(sp);
+}
+const specSumTxt = sp => `${new Set((sp.rows || []).map(r => r.name)).size}명 · ${fmtN(sumOf(sp.rows || [], r => r.amt))}원`;
 function histAdd(blob, name, defName, ext) {
   let ym, part, kind, sp, gian;
   try { ym = histYM(); part = histPart(); kind = histKind(defName, ext); gian = histGian(part); sp = part === 'lec' && !['pay', 'reg', 'app'].includes(mode) && !wb ? null : histSpec(); }
@@ -5842,8 +5894,9 @@ function histAdd(blob, name, defName, ext) {
     g.files.push({ id, kind, name, gian, at: new Date().toISOString(), size: blob.size });
     if (sp) {
       const prev = g.specs[gian];
-      if (prev && !prev.src) { const pm = new Map((prev.rows || []).map(r => [r.name, r])); sp.rows.forEach(r => { const o = pm.get(r.name); if (o) { r.paid = rowPaid(prev, o); r.payDate = rowPd(prev, o); } }); specPaySync(sp); }
-      g.specs[gian] = sp;
+      specCarryPay(sp, prev);
+      const keepLed = prev && prev.src === 'ledger' && !confirm(`${ymText(ym)} 「${gianLabel(gian)}」 처리 현황에 사용 현황표 기록이 있습니다.\n사용 현황표: ${specSumTxt(prev)}\n이번 파일: ${specSumTxt(sp)}\n\n처리 현황 명세를 이번 파일 내용으로 바꿀까요? (같은 강사의 지출 표시는 이어받음)\n[취소]를 누르면 사용 현황표 기록을 그대로 두고 파일만 기록합니다.`);
+      if (!keepLed) g.specs[gian] = sp;
     }
     g.updated = new Date().toISOString();
     await histSave();
@@ -6318,6 +6371,7 @@ function gianName(fname) {   // 파일 이름에서 연·월·「강사료」를
 function draftsPersist() { clearTimeout(draftTimer); draftTimer = setTimeout(() => idb.set('drafts', { cur: draftCur, list: drafts.map(({ sig, ...d }) => d) }).catch(e => console.error(e)), 500); }
 function draftSnap() { return { ex: [...excluded], lo: [...linkedOff], fo: [...forcedOn], note: noteMemo, titleUser, fname: $('fname').value }; }
 function draftTrack() {   // render 때 지금 기안의 검토 상태를 기억
+  if (typeof histSyncing !== 'undefined' && histSyncing) return;
   if (srcInternal && wsReady) { const it = wsetNow(); if (it) { const st = draftSnap(), sig = JSON.stringify(st); if (sig !== it.sig) { it.state = st; it.sig = sig; wsetsPersist(); } } }
   if (draftCur && (srcInternal || (srcHwp && !hwpAutoStart))) { draftCur = ''; draftsPersist(); return; }   // 수기 입력·지급신청서 자료로 바꾸면 다음에 열 때 기안을 자동으로 열지 않음
   if (!draftOn()) return;
