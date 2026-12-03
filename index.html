@@ -906,7 +906,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-23';
+const APP_VERSION = '2026.12.03-24';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -6752,7 +6752,7 @@ async function gianMergeOpen(target) {
     const clash = [];
     Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => pick.forEach(k => { const a = g.specs[k], b = g.specs[target]; if (a && b && !(a.src === 'ledger' && b.src === 'ledger')) clash.push(ymText(g.ym) + ' ' + k); }));
     if (!confirm(`${pick.join(', ')}을(를) 「${target}」에 합칠까요?\n처리 현황 기록과 파일 기록, 같은 이름의 기안이 「${target}」(으)로 옮겨지고, 다음에 사용 현황표를 불러올 때도 하나로 묶입니다.` +
-      (clash.length ? `\n\n※ 같은 달에 두 기록이 모두 있는 곳: ${clash.join(', ')}\n그 달은 「${target}」 기록을 남기고 옮겨 온 기록은 지웁니다.` : ''))) return;
+      (clash.length ? `\n\n※ 같은 달에 두 기록이 모두 있는 곳: ${clash.join(', ')}\n그 달은 「${target}」 기록을 남기고, 옮겨 온 기록의 지출 표시·지출일자는 같은 이름에 이어 받습니다.` : ''))) return;
     const ok = d.querySelector('#tmOk'); ok.textContent = '합치는 중…'; ok.disabled = true;
     Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => {
       pick.forEach(k => {
@@ -6760,6 +6760,11 @@ async function gianMergeOpen(target) {
         const b = g.specs[target];
         if (!b) g.specs[target] = a;
         else if (a.src === 'ledger' && b.src === 'ledger') b.rows = [...(b.rows || []), ...(a.rows || [])];
+        else {   // 같은 달에 둘 다 있으면 「${target}」 기록을 남기되, 옮겨 온 기록(예: 사용 현황표)의 지출 표시·지출일자를 같은 이름 줄에 이어 받음
+          const pm = new Map((a.rows || []).filter(r => rowPaid(a, r)).map(r => [r.name, r]));
+          (b.rows || []).forEach(r => { const o = pm.get(r.name); if (o && !rowPaid(b, r)) { r.paid = true; r.payDate = rowPd(a, o) || r.payDate || ''; } });
+          specPaySync(b);
+        }
         delete g.specs[k];
       });
       (g.files || []).forEach(f => { if (pick.includes(f.gian || '')) f.gian = target; });
