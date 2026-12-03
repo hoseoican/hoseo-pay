@@ -424,12 +424,31 @@
   .tl-h .tl-nav { margin-left: auto; display: flex; gap: 4px; align-items: center; }
   .tl-h .tl-sync { padding: 4px 12px; font-size: 12.5px; margin-right: 8px; }
   .st-src { color: var(--mute); font-size: 12px; }
+  .stat .st-tl { margin-bottom: 14px; } .stat .st-tl .tl-h { flex-wrap: wrap; }
+  .stat .st-ysum { font-size: 12.5px; } .stat .st-ysum b { font-weight: 700; }
+  .stat .st-tl .st-menu { margin-left: 6px; } .stat .st-tl .tl-nav { display: flex; align-items: center; }
+  .tl-s .ok { color: #15803d; font-weight: 700; }
   .tl .st-lnk { background: none; box-shadow: none; color: var(--hs); padding: 2px 6px; font-size: 12.5px; font-weight: 600; }
   .tl-g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; }
   .tl-c { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: #FAF7F6; box-shadow: none; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
   .tl-c:hover { background: #F6F1F0; border-color: #e3cfcf; }
-  .tl-c.tl-cur { background: #fff; border: 2px solid var(--hs); padding: 6px 7px; }
   .tl-c.tl-next { background: #fff; border-style: dashed; }
+  .tl-c.tl-now { background: #fff; }
+  .tl-c.tl-cur { background: #fff; border: 2px solid var(--hs); border-style: solid; padding: 6px 7px; }
+  .ma { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: -2px 0 12px; }
+  .ma-h { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; font-size: 13px; }
+  .ma-h > b { font-size: 15px; } .ma-h span b { font-weight: 700; }
+  .ma-pill { display: inline-flex; padding: 2px 10px; border-radius: 99px; background: #F1EBEA; color: #6b6465; font-size: 12px; font-weight: 600; }
+  .ma-pill.ok { background: #E7F3EC; color: #15803d; } .ma-pill.warn { background: #FEF3C7; color: #92400E; }
+  .ma-h .ok { color: #15803d; font-weight: 700; font-size: 12px; } .ma-h .st-unpaid { color: #B42318; font-weight: 600; font-size: 12px; }
+  .ma-b { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ma-b > button, .ma-from > summary { padding: 6px 12px; font-size: 12.5px; }
+  .ma-from { position: relative; } .ma-from > summary { list-style: none; cursor: pointer; border: 1px solid var(--hs-200, #e8caca); border-radius: 6px; color: var(--hs); font-weight: 600; background: #fff; }
+  .ma-from > summary::-webkit-details-marker { display: none; } .ma-from > summary::after { content: ' ▾'; font-size: 10px; }
+  .ma-from > div { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 260px; max-height: 300px; overflow: auto; display: flex; flex-direction: column; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,.14); }
+  .ma-from > div button { background: none; box-shadow: none; color: var(--ink); text-align: left; padding: 6px 10px; font-size: 12.5px; display: flex; justify-content: space-between; gap: 10px; }
+  .ma-from > div button:hover { background: #FBF6F6; }
+  .ma-b .ma-danger { color: #B42318; border-color: #F1C3BF; }
   .tl-c.empty .tl-b { color: #c4bcbc; }
   .tl-c.sel { box-shadow: inset 0 -3px 0 var(--hs); }
   .tl-l { font-size: 11px; color: var(--mute); font-weight: 600; white-space: nowrap; }
@@ -469,6 +488,26 @@
   #gianBar .gs-empty { padding: 10px; color: var(--mute); font-size: 12.5px; }
   #gianBar .gs-cnt { font-size: 12px; color: var(--mute); }
   #gianBar .gadd { margin-left: auto; }
+  /* 전체 명부 */
+  .ra-seg { display: inline-flex; background: #F1EBEA; border-radius: 8px; padding: 2px; margin: 0 0 10px; }
+  .ra-seg button { background: none; box-shadow: none; color: #6b6465; padding: 5px 14px; font-size: 13px; border-radius: 6px; }
+  .ra-seg button.on { background: #fff; color: var(--hs); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .ra-top { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .ra-top input { margin-left: auto; width: 220px; padding: 6px 10px; font-size: 13px; }
+  table.ra-t { width: 100%; table-layout: auto; font-size: 12.5px; } table.ra-t td, table.ra-t th { text-align: left; padding: 4px 8px; white-space: nowrap; }
+  table.ra-t tbody tr { cursor: pointer; } table.ra-t tbody tr:hover td { background: #FBF6F6; } table.ra-t tr.on td { background: #FBF0F0; } table.ra-t tr.diff td { background: #FFFBEB; }
+  .ra-g { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; margin: 1px 0; }
+  .ra-ok { color: #15803d; font-weight: 700; } .ra-b { color: #B42318; font-weight: 600; } .ra-w { color: #92400E; font-weight: 700; }
+  .ra-ed { background: #FCFAFA; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; }
+  .ra-eh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .ra-eh button { padding: 5px 14px; font-size: 12.5px; }
+  .ra-ef { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .ra-ef label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: #5b4c4d; } .ra-ef input { padding: 6px 8px; font-size: 13px; }
+  .ra-ef label:has(.ra-addr) { grid-column: 1 / -1; } .ra-ef select { font-size: 12px; padding: 2px 4px; }
+  dialog.rp { border: 0; border-radius: 14px; padding: 20px 22px; width: min(520px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  dialog.rp::backdrop { background: rgba(30,10,10,.45); } dialog.rp h3 { margin: 0 0 10px; font-size: 16px; color: var(--hs-d); }
+  dialog.rp .rp-q { width: 100%; box-sizing: border-box; padding: 7px 10px; margin-bottom: 8px; }
+  dialog.rp .tm-list { max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 0; margin: 0 0 10px; }
+  dialog.rp .tm-list label { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer; } dialog.rp .tm-list small { margin-left: auto; color: var(--mute); }
+  dialog.rp .tm-act { display: flex; gap: 8px; align-items: center; font-size: 12px; }
   /* 기안 막대 */
   #gianBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #FCFAFA; font-size: 13px; }
   #gianBar[hidden] { display: none; }
@@ -585,8 +624,8 @@
   <div id="editRow" style="display:none;margin-bottom:10px">
     <span class="hint tip" tabindex="0">명부와 이번 달 수업만 입력하면 <b>모든 탭이 자동으로</b> 만들어집니다 · 자동 저장<i class="ti">i</i><span class="tipbody">엑셀 파일 없이 여기서 <b>강사 명부</b>와 <b>이번 달 수업</b>만 입력하면 청구액·차수·보험료·취득신고가 자동으로 계산되고, 다른 탭(강사정보·월별 수업일수·취득신고·보험료·대량청구 일괄등록·신청서)이 이 자료로 만들어집니다. 입력한 내용은 이 브라우저에 자동 저장됩니다.</span></span>
     <div class="row" style="margin:8px 0 6px">
-      <label><b>연도</b> <input type="text" id="eYear" class="small" style="width:60px"></label>
-      <label><b>월</b> <input type="text" id="eMonth" class="small"></label>
+      <label hidden><b>연도</b> <input type="text" id="eYear" class="small" style="width:60px"></label>
+      <label hidden><b>월</b> <input type="text" id="eMonth" class="small"></label>
       <label>강사 구분 <select id="eMain"><option>주강사</option><option>보조강사</option></select></label>
       <label>사업명 <input type="text" id="eProj" style="width:150px"></label>
       <button type="button" class="ghost" id="eClear">당월 일자 초기화</button>
@@ -847,7 +886,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-18';
+const APP_VERSION = '2026.12.03-19';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -3639,7 +3678,7 @@ function renderEdit() {
   $('eMain').value = work.mainLabel || '주강사';
   if (document.activeElement !== $('eProj')) $('eProj').value = work.proj || '';
   $('eApply').style.display = wb && !srcInternal ? '' : 'none';
-  ['eClear', 'eWipeLes'].forEach(id => { $(id).hidden = editView === 'ros'; }); $('eWipeRos').hidden = editView !== 'ros';   // 보기에 맞는 버튼만
+  ['eClear', 'eWipeLes'].forEach(id => { $(id).hidden = true; }); $('eWipeRos').hidden = editView !== 'ros';   // 일자 초기화·수업 삭제는 타임라인 아래 「그 달 작업 상자」로   // 보기에 맞는 버튼만
   const L = curLessons(), ML = work.mainLabel || '주강사';
   const inp = (t, i, f, v, o = {}) => `<input data-t="${t}" data-i="${i}" data-f="${f}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''} style="width:${o.w || 80}px" autocomplete="off">`;
   const ck = (t, i, r) => `<td class="bsel"><input type="checkbox" class="bsel" data-bs="${t}" data-i="${i}"${(t === 'les' ? selLes : selRos).has(r) ? ' checked' : ''}></td>`;
@@ -3685,13 +3724,16 @@ function renderEdit() {
       <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
     </table><div class="eadd"><button type="button" data-act="addLes">수업 추가</button></div></div>
     </div><div id="eRos"${editView === 'ros' ? '' : ' hidden'}>
+    <div class="ra-seg"><button type="button" data-rosv="cur" class="${rosView === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${rosView === 'all' ? 'on' : ''}">전체 명부</button></div>
+    ${rosView === 'all' ? `<div id="rosAll">${rosAllHtml()}</div>` : ''}
+    <div id="rosCur"${rosView === 'all' ? ' hidden' : ''}>
     <h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
     <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.</span></span>
     ${bulkBar('ros')}
     <div class="escroll"><table class="data m-edit${sec}"><thead><tr>
       <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>주민번호</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
       <tbody>${rosRows}</tbody>
-    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button></div></div></div>`;
+    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">전체 명부에서 가져오기</button></div></div></div></div>`;
   updateEditCalc(); updBulk();
   if (editView !== 'ros') { if (HIST) drawTimeline(); else histLoad().then(() => { if (mode === 'edit') drawTimeline(); }).catch(() => drawTimeline()); }
 }
@@ -3975,49 +4017,163 @@ async function syncMonthToHist(btn) {
   done(`${ymText(ym)} 「${gian}」을(를) 처리 현황에 반영했습니다 · ${specSumTxt(sp)}`);
 }
 
-/* --- 수기 입력 월 타임라인: 학년도(3월~2월) 달마다 지난 기록 · 이번 달 · 예정 --- */
+/* --- 수기 입력 월 타임라인: 학년도(3월~2월) 12달. 달을 누르면 아래 수업 표가 그 달로, 사이에 「그 달 작업 상자」 --- */
 var tlSel = '', tlYearOff = 0;
 function tlName() { return (typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력'; }
 function tlSpec(k) { try { const g = HIST && HIST.groups[histKey(biz, 'lec', k)]; return g && g.specs ? g.specs[tlName()] || null : null; } catch (e) { return null; } }
+const todayYm = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
+const syMonths = base => { const a = []; for (let i = 0; i < 12; i++) { const mm = (i + 2) % 12 + 1; a.push(`${mm >= 3 ? base : base + 1}-${pad2(mm)}`); } return a; };
+const syOf = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5); return m >= 3 ? y : y - 1; };
+const lesOf = k => (work.lessons[k] || []).filter(L => hasName(L.name));
+const lesTot = les => les.reduce((a, L) => { const c = lesCalc(L); return a + c.tot + c.sTot; }, 0);
 function drawTimeline() {
   const box = $('tlBox'); if (!box) return;
-  const { y, m } = ymParts(), base = (m >= 3 ? y : y - 1) + tlYearOff;
-  const months = []; for (let i = 0; i < 12; i++) { const mm = (i + 2) % 12 + 1, yy = mm >= 3 ? base : base + 1; months.push(`${yy}-${pad2(mm)}`); }
-  const cur = work.ym;
+  const base = syOf(work.ym) + tlYearOff, months = syMonths(base), cur = work.ym, today = todayYm();
   const cell = k => {
-    const les = (work.lessons[k] || []).filter(L => hasName(L.name)), sp = tlSpec(k), M = +k.slice(5);
-    const tot = les.reduce((a, L) => { const c = lesCalc(L); return a + c.tot + c.sTot; }, 0), spAmt = sp ? sumOf(sp.rows || [], r => r.amt) : 0;
-    const kind = k === cur ? 'cur' : k < cur ? 'past' : 'next';
-    const lab = kind === 'cur' ? '이번 달' : kind === 'past' ? '지난' : '예정';
-    const big = les.length ? `수업 ${les.length}건` : sp ? fmtN(spAmt) : kind === 'cur' ? '입력 전' : '–';
-    const sub = sp ? specPayTxt(sp) : les.length ? `<span>${fmtN(tot)}원</span>` : kind === 'next' ? '<span>미리 입력</span>' : '';
-    return `<button type="button" class="tl-c tl-${kind}${tlSel === k ? ' sel' : ''}${les.length || sp ? '' : ' empty'}" data-tl="${k}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
+    const les = lesOf(k), sp = tlSpec(k), M = +k.slice(5);
+    const kind = k === today ? 'now' : k < today ? 'past' : 'next';
+    const lab = k === cur ? '입력 중' : kind === 'now' ? '이번 달' : kind === 'past' ? '지난' : '예정';
+    const big = les.length ? `수업 ${les.length}건` : sp ? fmtN(sumOf(sp.rows || [], r => r.amt)) : '–';
+    const sub = sp ? specPayTxt(sp) : les.length ? `<span>${fmtN(lesTot(les))}원</span>` : '';
+    return `<button type="button" class="tl-c tl-${kind}${k === cur ? ' tl-cur' : ''}${les.length || sp ? '' : ' empty'}" data-tl="${k}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
   };
-  let det = '';
-  if (tlSel && tlSel !== cur) {
-    const les = (work.lessons[tlSel] || []).filter(L => hasName(L.name)), sp = tlSpec(tlSel), M = +tlSel.slice(5);
-    const lines = les.length ? les.flatMap(L => { const c = lesCalc(L); return [{ name: L.name, role: work.mainLabel || '주강사', prog: L.program, unit: amtOf(L), hrs: c.cha, amt: c.tot }, ...(c.hasSub ? [{ name: L.sName, role: '보조강사', prog: L.program, unit: sAmtOf(L), hrs: c.sCha, amt: c.sTot }] : [])]; }) : tlSpecLines(sp);
-    det = `<div class="tl-det"><div class="tl-dh"><b>${M}월 내역</b><span class="st-src">${les.length ? '수기 입력 수업' : sp ? (sp.src === 'ledger' ? '사용 현황표 기록' : '처리 현황 기록') + ' · 보기 전용' : ''}</span>
-      <span class="tl-da">${lines.length ? `<button type="button" class="ghost" data-tlcopy="${tlSel}">이 달 수업을 ${+cur.slice(5)}월로 복사</button>` : ''}<button type="button" class="ghost" data-tlgo="${tlSel}">${M}월 입력하러 가기</button></span></div>` +
-      (lines.length ? `<table class="tl-t"><thead><tr><th>강사</th><th>역할</th><th>프로그램</th><th class="num">단가</th><th class="num">시간</th><th class="num">총합</th></tr></thead><tbody>${lines.map(l => `<tr><td>${esc(dn(l.name))}</td><td>${esc(l.role || '')}</td><td>${esc(l.prog || '')}</td><td class="num">${l.unit ? fmtN(l.unit) : ''}</td><td class="num">${l.hrs || ''}</td><td class="num">${fmtN(l.amt)}</td></tr>`).join('')}<tr class="sum"><td colspan="5">합계 ${lines.length}줄</td><td class="num">${fmtN(sumOf(lines, l => l.amt))}</td></tr></tbody></table>` : '<div class="st-src" style="padding:6px 2px">이 달 내역이 없습니다.</div>') + `</div>`;
+  // 그 달 작업 상자
+  const les = lesOf(cur), sp = tlSpec(cur), tot = lesTot(les), M = +cur.slice(5);
+  const people = new Set(les.flatMap(L => [L.name, lesCalc(L).hasSub ? L.sName : ''].filter(hasName).map(exactName))).size;
+  let st = '<span class="ma-pill">처리 현황: 기록 없음</span>';
+  if (sp) {
+    const spAmt = sumOf(sp.rows || [], r => r.amt), same = les.length && spAmt === tot;
+    const srcT = sp.src === 'ledger' ? '사용 현황표 기록' : sp.from === 'manual' ? '반영한 기록' : '파일 저장 기록';
+    st = same ? `<span class="ma-pill ok">처리 현황: ${srcT}와 같음</span> ${specPayTxt(sp)}`
+      : `<span class="ma-pill warn">처리 현황: ${srcT} ${specSumTxt(sp)}${les.length ? ' (다름)' : ''}</span> ${specPayTxt(sp)}`;
   }
+  const srcs = [...new Set([...syMonths(base - 1), ...months])].filter(k => k !== cur && (lesOf(k).length || tlSpecLines(tlSpec(k)).length)).sort().reverse();
+  const act = `<div class="ma"><div class="ma-h"><b>${+cur.slice(0, 4)}년 ${M}월</b><span>수업 <b>${les.length}건</b></span><span>강사 <b>${people}명</b></span><span>총액 <b>${fmtN(tot)}원</b></span>${st}</div>
+    <div class="ma-b"><button type="button" class="ghost" data-tlsync="1">처리 현황에 반영</button>
+      <details class="ma-from"><summary>다른 달에서 가져오기</summary><div>${srcs.length ? srcs.map(k => `<button type="button" data-tlfrom="${k}">${ymText(k)} <span class="st-src">${lesOf(k).length ? '수업 ' + lesOf(k).length + '건' : '기록 ' + specSumTxt(tlSpec(k))}</span></button>`).join('') : '<span class="st-src" style="padding:6px">가져올 달이 없습니다</span>'}</div></details>
+      ${sp && tlSpecLines(sp).length ? `<button type="button" class="ghost" data-tlrec="1">기록에서 수업 가져오기</button>` : ''}
+      <span style="flex:1"></span>
+      <button type="button" class="ghost ma-danger" data-tlclear="1">일자 초기화</button><button type="button" class="ghost ma-danger" data-tlwipe="1">이 달 수업 삭제</button></div></div>`;
   box.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(tlName())}</b><span class="st-src">${base}학년도 (${base}. 3. ~ ${base + 1}. 2.)</span>
-      <span class="tl-nav"><button type="button" class="ghost tl-sync" data-tlsync="1" title="이 달 수기 입력 수업으로 처리 현황 명세를 만들거나 바꿉니다">${+cur.slice(5)}월 처리 현황에 반영</button><button type="button" class="st-lnk" data-tly="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-tly="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
-    <div class="tl-g">${months.map(cell).join('')}</div></div>${det}`;
+      <span class="tl-nav"><button type="button" class="st-lnk" data-tly="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-tly="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
+    <div class="tl-g">${months.map(cell).join('')}</div></div>${act}`;
 }
 $('paper').addEventListener('click', e => {
   if (mode !== 'edit') return;
-  const b = e.target.closest('[data-tl],[data-tly],[data-tlcopy],[data-tlgo],[data-tlsync]'); if (!b) return;
+  const b = e.target.closest('[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe]'); if (!b) return;
   if (b.dataset.tlsync) { syncMonthToHist(b); return; }
-  if (b.dataset.tly) { tlYearOff += +b.dataset.tly; tlSel = ''; drawTimeline(); return; }
-  if (b.dataset.tlcopy) { copyMonthTo(b.dataset.tlcopy); return; }
-  if (b.dataset.tlgo || b.dataset.tl) {
-    const k = b.dataset.tlgo || b.dataset.tl;
-    const hasData = (work.lessons[k] || []).some(L => hasName(L.name)) || tlSpec(k);
-    if (b.dataset.tl && k !== work.ym && hasData) { tlSel = tlSel === k ? '' : k; drawTimeline(); return; }   // 내역이 있는 다른 달: 아래에 보기
-    if (k === work.ym) { tlSel = ''; drawTimeline(); return; }
-    work.ym = k; tlSel = ''; tlYearOff = 0; saveWork(); if (srcInternal) maybeApplyInternal(); render();   // 빈 달(예정 등) 또는 「입력하러 가기」: 그 달 입력으로
+  if (b.dataset.tly) { tlYearOff += +b.dataset.tly; drawTimeline(); return; }
+  if (b.dataset.tlfrom) { const d = b.closest('details'); if (d) d.open = false; copyMonthTo(b.dataset.tlfrom); return; }
+  if (b.dataset.tlrec) { copySpecTo(work.ym); return; }
+  if (b.dataset.tlclear) { $('eClear').click(); return; }
+  if (b.dataset.tlwipe) { $('eWipeLes').click(); return; }
+  if (b.dataset.tl) {   // 그 달 수업 표로
+    const k = b.dataset.tl; if (k === work.ym) return;
+    work.ym = k; tlYearOff = 0; selLes.clear(); saveWork(); if (srcInternal) maybeApplyInternal(); render();
   }
+});
+
+/* --- 강사 명부: 이 기안 명부 / 전체 명부(지금 사업 구분의 모든 수기 기안을 한 사람당 한 줄로) ---
+   기안끼리는 따로 둠: 「이 기안 명부」에서 고치면 그 기안만. 「전체 명부」에서 고치면 그 강사가 든 모든 기안에 함께 반영 */
+var rosView = 'cur', rosQ = '', rosSel = '';
+const ROS_F = [['jumin', '주민번호'], ['tel', '연락처'], ['bank', '은행명'], ['acct', '계좌번호'], ['addr', '주소']];
+function rosKey(r) { const j = String(r.jumin || '').replace(/\D/g, ''); return j.length === 13 ? 'j' + j : 'n' + exactName(r.name); }
+function rosAll() {
+  const m = new Map();
+  (typeof wsReady !== 'undefined' && wsReady ? wsBizList() : []).forEach(w => (w.work.roster || []).forEach(r => {
+    if (!hasName(r.name)) return;
+    let k = rosKey(r);
+    if (k[0] === 'n' && !m.has(k)) { const hit = [...m.values()].find(p => p.name === exactName(r.name) && p.key[0] === 'j'); if (hit) k = hit.key; }   // 주민번호 없는 같은 이름 → 주민번호 있는 사람에 붙임
+    if (k[0] === 'j' && !m.has(k) && m.has('n' + exactName(r.name))) { const p = m.get('n' + exactName(r.name)); m.delete(p.key); p.key = k; m.set(k, p); }
+    const p = m.get(k) || { key: k, name: exactName(r.name), vals: {}, gians: [], refs: [] };
+    ROS_F.forEach(([f]) => { const v = exactName(r[f]); if (v) { p.vals[f] = p.vals[f] || new Map(); p.vals[f].set(v, (p.vals[f].get(v) || 0) + 1); } });
+    if (!p.gians.includes(w.name)) p.gians.push(w.name);
+    p.refs.push({ w, r }); m.set(k, p);
+  }));
+  const out = [...m.values()];
+  out.forEach(p => {
+    p.best = {}; p.diff = [];
+    ROS_F.forEach(([f]) => { const mv = p.vals[f]; if (!mv) { p.best[f] = ''; return; } const arr = [...mv.entries()].sort((a, b) => b[1] - a[1]); p.best[f] = arr[0][0]; if (arr.length > 1) p.diff.push(f); });
+    p.blank = ['jumin', 'tel', 'bank', 'acct'].filter(f => !p.best[f]);
+  });
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+function rosAllHtml() {
+  const all = rosAll(), mask = $('eSec').checked, q = rosQ.trim();
+  const list = all.filter(p => !q || p.name.includes(q) || p.gians.some(g => g.includes(q)));
+  const nBlank = all.filter(p => p.blank.length).length, nDiff = all.filter(p => p.diff.length).length;
+  const mAcct = v => mask && v ? v.replace(/\d(?=[\d-]{4})/g, '*') : v;
+  const row = p => {
+    const stt = p.diff.length ? `<span class="ra-w">${p.diff.map(f => ROS_F.find(x => x[0] === f)[1]).join('·')} 다름</span>` : p.blank.length ? `<span class="ra-b">빈칸 ${p.blank.length}</span>` : '<span class="ra-ok">완료</span>';
+    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : '<span class="ra-b">없음</span>'}</td><td>${esc(p.best.tel) || '<span class="ra-b">없음</span>'}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : '<span class="ra-b">없음</span>'}</td><td>${p.gians.map(g => `<span class="ra-g">${esc(g)}</span>`).join(' ')}</td><td>${stt}</td></tr>`;
+  };
+  let ed = '';
+  const sp = all.find(p => p.key === rosSel);
+  if (sp) {
+    const fld = ([f, l]) => {
+      const opts = sp.vals[f] ? [...sp.vals[f].keys()] : [];
+      return `<label>${l}${opts.length > 1 ? ` <select data-rpick="${f}">${opts.map(v => `<option${v === sp.best[f] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}<input data-rf="${f}" value="${eAttr(sp.best[f])}"${f === 'addr' ? ' class="ra-addr"' : ''} autocomplete="off"></label>`;
+    };
+    ed = `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} 고치기</b><span class="st-src">저장하면 소속 기안 ${sp.gians.length}곳(${esc(sp.gians.join(', '))}) 명부에 함께 반영</span><span style="flex:1"></span><button type="button" class="ghost" data-rclose="1">닫기</button><button type="button" data-rsave="1">저장</button></div>
+      <div class="ra-ef">${ROS_F.map(fld).join('')}</div>${sp.diff.length ? '<div class="st-src" style="margin-top:6px">값이 다른 칸은 목록에서 맞는 값을 고르면 입력 칸에 들어갑니다.</div>' : ''}</div>`;
+  }
+  return `<div class="ra-top"><span class="st-src">${all.length}명 · 빈칸 있음 ${nBlank} · 정보 다름 ${nDiff}</span><input type="search" id="raQ" placeholder="이름·기안 찾기" value="${eAttr(rosQ)}" autocomplete="off"></div>
+    ${ed}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>주민번호</th><th>연락처</th><th>은행·계좌</th><th>소속 기안</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || '<tr><td colspan="6">강사가 없습니다</td></tr>'}</tbody></table></div>`;
+}
+function rosAllSave() {
+  const p = rosAll().find(x => x.key === rosSel); if (!p) return;
+  const v = {}; document.querySelectorAll('#paper input[data-rf]').forEach(i => { v[i.dataset.rf] = i.value.trim(); });
+  const ch = ROS_F.filter(([f]) => (v[f] || '') !== (p.best[f] || '') || p.diff.includes(f));
+  if (!ch.length) { $('msg').textContent = '바뀐 내용이 없습니다.'; return; }
+  if (!confirm(`${p.name} 강사의 ${ch.map(x => x[1]).join('·')}을(를) 소속 기안 ${p.gians.length}곳(${p.gians.join(', ')}) 명부에 함께 반영할까요?`)) return;
+  const btn = document.querySelector('#paper [data-rsave]'); if (btn) { btn.textContent = '저장 중…'; btn.disabled = true; }
+  p.refs.forEach(({ r }) => { ch.forEach(([f]) => { r[f] = v[f] || ''; }); });
+  if (v.jumin) rosSel = rosKey({ jumin: v.jumin, name: p.name });
+  saveWork(); wsetsPersist();
+  setTimeout(() => { render(); $('msg').style.color = ''; $('msg').textContent = `${p.name} 강사 정보를 저장했습니다 · 기안 ${p.gians.length}곳에 반영`; }, 250);
+}
+// 이 기안 명부: 전체 명부에서 가져오기(이름을 고르면 빈칸을 채우거나 새로 추가)
+function rosPickOpen() {
+  const all = rosAll(); if (!all.length) { alert('전체 명부에 강사가 없습니다.'); return; }
+  let d = $('rpDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'rpDlg'; document.body.appendChild(d); }
+  const draw = q => {
+    const mine = new Map(work.roster.filter(r => hasName(r.name)).map(r => [exactName(r.name), r]));
+    const l = all.filter(p => !q || p.name.includes(q));
+    d.querySelector('.rp-l').innerHTML = l.map(p => { const m = mine.get(p.name), need = m && ROS_F.some(([f]) => !exactName(m[f]) && p.best[f]); return `<label><input type="checkbox" value="${eAttr(p.key)}"${m && !need ? ' disabled' : ''}>${esc(p.name)}<small>${m ? (need ? '이 기안에 있음 · 빈칸 채우기' : '이 기안에 있음') : esc(p.gians.join(', '))}${p.blank.length ? ' · 빈칸 ' + p.blank.length : ''}</small></label>`; }).join('') || '<div class="st-src" style="padding:8px">찾는 강사가 없습니다</div>';
+  };
+  d.innerHTML = `<h3>전체 명부에서 가져오기</h3><input type="search" class="rp-q" placeholder="이름 찾기" autocomplete="off"><div class="rp-l tm-list"></div><div class="tm-act"><span class="st-src">고른 강사의 주민번호·연락처·계좌·주소를 이 기안 명부에 넣습니다(이미 있는 칸은 그대로)</span><span style="flex:1"></span><button type="button" class="ghost" data-x="1">닫기</button><button type="button" data-ok="1">가져오기</button></div>`;
+  d.id = 'rpDlg'; d.className = 'rp'; draw('');
+  d.querySelector('.rp-q').oninput = e => draw(e.target.value.trim());
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.querySelector('[data-ok]').onclick = () => {
+    const keys = [...d.querySelectorAll('.rp-l input:checked')].map(x => x.value); if (!keys.length) { d.close(); return; }
+    let add = 0, fill = 0;
+    keys.forEach(k => {
+      const p = all.find(x => x.key === k); if (!p) return;
+      const r = work.roster.find(x => exactName(x.name) === p.name);
+      if (r) { let c = false; ROS_F.forEach(([f]) => { if (!exactName(r[f]) && p.best[f]) { r[f] = p.best[f]; c = true; } }); if (c) fill++; }
+      else { work.roster.push({ name: p.name, ...Object.fromEntries(ROS_F.map(([f]) => [f, p.best[f] || ''])) }); add++; }
+    });
+    d.close(); saveWork(); render();
+    $('msg').style.color = ''; $('msg').textContent = `전체 명부에서 ${add ? `${add}명 추가` : ''}${add && fill ? ' · ' : ''}${fill ? `${fill}명 빈칸 채움` : ''}${!add && !fill ? '가져올 내용이 없었습니다' : ''}.`;
+  };
+  d.showModal(); d.querySelector('.rp-q').focus();
+}
+$('paper').addEventListener('click', e => {
+  if (mode !== 'edit') return;
+  const t = e.target.closest('[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="rosPick"]'); if (!t) return;
+  if (t.dataset.rosv) { rosView = t.dataset.rosv; rosSel = ''; render(); return; }
+  if (t.dataset.act === 'rosPick') { rosPickOpen(); return; }
+  if (t.dataset.rsave) { rosAllSave(); return; }
+  if (t.dataset.rclose) { rosSel = ''; render(); return; }
+  if (t.dataset.rall) { rosSel = rosSel === t.dataset.rall ? '' : t.dataset.rall; render(); }
+});
+$('paper').addEventListener('input', e => {
+  if (e.target.id === 'raQ') { rosQ = e.target.value; const pos = e.target.selectionStart; render(); const q = $('raQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
+});
+$('paper').addEventListener('change', e => {
+  const s = e.target.closest && e.target.closest('[data-rpick]'); if (!s) return;
+  const i = document.querySelector(`#paper input[data-rf="${s.dataset.rpick}"]`); if (i) i.value = s.value;
 });
 
 /* --- 백업 파일 --- */
@@ -5967,7 +6123,7 @@ function drawStat(H) {
   const appsK = bizApps().filter(a => !!a.fee === isFee());
   const nowYm = statNowYm();
   const months = [...new Set([nowYm, ...groups.map(g => g.ym), ...appsK.map(a => a.ym)].filter(k => /^\d{4}-\d{2}$/.test(k)))].sort().reverse();
-  if (!statYm || !months.includes(statYm)) {   // 처음: 지금 작업 중인 달, 그 달에 아무 기록이 없으면 기록이 있는 가장 최근 달
+  if (!statYm) {   // 처음: 지금 작업 중인 달, 그 달에 아무 기록이 없으면 기록이 있는 가장 최근 달
     const has = k => groups.some(g => g.ym === k) || appsK.some(a => a.ym === k);
     statYm = has(nowYm) ? nowYm : (months.find(has) || nowYm);
   }
@@ -5979,16 +6135,26 @@ function drawStat(H) {
   if (!gians.length && ym === nowYm && (wb || isFee())) gians.push(histGian(part));
   const unpaidN = gians.filter(k => g && g.specs[k] && specUnpaid(g.specs[k])).length;
 
-  // 위쪽: 귀속 연월 · 보기 전환 · 사용 현황표
-  const top = `<div class="st-top">
-    <select id="stYm" aria-label="귀속 연월">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${ymText(k)}</option>`).join('')}</select>
-    <div class="st-seg"><button type="button" data-tab="month" class="${statTab === 'month' ? 'on' : ''}">월 현황</button><button type="button" data-tab="year" class="${statTab === 'year' ? 'on' : ''}">연간 이력</button></div>
-    <span class="st-src">${esc(bizName())} · ${KN}</span>
-    ${isFee() ? '' : `<details class="st-menu"><summary>사용 현황표</summary><div><button type="button" class="ghost" data-ledger="1">불러오기</button><button type="button" class="ghost" data-ledx="1">내보내기</button><button type="button" class="ghost" data-tomanual="1">기안을 수기 입력에 추가</button></div></details><input type="file" id="ledgerFile" accept=".xlsx,.xlsm,.xls" hidden>`}
-  </div>`;
+  // 위쪽: 학년도 타임라인(달마다 기안 수·청구액·지출 상태) + 학년도 합계 + 사용 현황표 메뉴
+  const base = syOf(ym), tms = syMonths(base), today = todayYm();
+  const gOf = k => H.groups[histKey(biz, part, k)];
+  const yRows = tms.flatMap(k => gOf(k) ? specRows(gOf(k)) : []);
+  const unM = tms.filter(k => { const x = gOf(k); return x && specList(x).some(([, sp]) => specUnpaid(sp)); }).length;
+  const scell = k => {
+    const x = gOf(k), sl = x ? specList(x) : [], r = x ? specRows(x) : [], M = +k.slice(5), un = sl.filter(([, sp]) => specUnpaid(sp)).length;
+    const kind = k === today ? 'now' : k < today ? 'past' : 'next';
+    const nA = appsK.filter(a => a.ym === k).length;
+    const sub = !sl.length ? (nA ? `<span>등록 ${nA}건</span>` : '') : !un ? '<span class="ok">지출 완료</span>' : un < sl.length ? `<span class="st-unpaid">일부 지출 ${sl.length - un}/${sl.length}</span>` : '<span class="st-unpaid">미지출</span>';
+    return `<button type="button" class="tl-c tl-${kind}${k === ym ? ' tl-cur' : ''}${sl.length ? '' : ' empty'}" data-sm="${k}"><span class="tl-l">${M}월${sl.length ? ' · 기안 ' + sl.length : kind === 'now' ? ' · 이번 달' : ''}</span><span class="tl-b">${r.length ? fmtN(sumOf(r, y => y.amt)) : '–'}</span><span class="tl-s">${sub}</span></button>`;
+  };
+  const top = `<div class="tl st-tl"><div class="tl-h"><b>${base}학년도</b><span class="st-src">${esc(bizName())} · ${KN}</span>
+      <span class="st-ysum">합계 <b>${fmtN(sumOf(yRows, y => y.amt))}원</b>${unM ? ` · 미지출 <span class="st-unpaid">${unM}개월</span>` : ''}</span>
+      <span class="tl-nav"><button type="button" class="st-lnk" data-smy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-smy="1" aria-label="다음 학년도">${base + 1} ›</button>
+      ${isFee() ? '' : `<details class="st-menu"><summary>사용 현황표</summary><div><button type="button" class="ghost" data-ledger="1">불러오기</button><button type="button" class="ghost" data-ledx="1">내보내기</button><button type="button" class="ghost" data-tomanual="1">기안을 수기 입력에 추가</button></div></details><input type="file" id="ledgerFile" accept=".xlsx,.xlsm,.xls" hidden>`}</span></div>
+    <div class="tl-g">${tms.map(scell).join('')}</div></div>`;
 
   let body = '';
-  if (statTab === 'year') {
+  if (false) {
     const hist = groups.slice().sort((a, b) => a.ym < b.ym ? 1 : -1);
     const rowsY = hist.map(x => {
       const r = specRows(x), sl = specList(x), un = sl.filter(([, sp]) => specUnpaid(sp)).length;
@@ -6286,8 +6452,10 @@ $('paper').addEventListener('change', async e => {
 });
 $('paper').addEventListener('click', async e => {
   if (mode !== 'stat') return;
-  const t = e.target.closest('button,[data-open]'); if (!t) return;
+  const t = e.target.closest('button,[data-open],[data-sm]'); if (!t) return;
   if (t.dataset.tab) { statTab = t.dataset.tab; render(); return; }
+  if (t.dataset.sm) { statYm = t.dataset.sm; render(); return; }
+  if (t.dataset.smy) { const y = +statYm.slice(0, 4) + +t.dataset.smy; statYm = `${y}-${statYm.slice(5)}`; render(); return; }
   const mn = t.closest('details.st-menu'); if (mn) mn.open = false;
   if (t.dataset.ledger) { $('ledgerFile').value = ''; $('ledgerFile').click(); return; }
   if (t.dataset.tomanual) { histToManual(); return; }
