@@ -797,7 +797,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-13';
+const APP_VERSION = '2026.12.03-14';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -950,7 +950,7 @@ function setMode(m) {
 function modeChrome(m) {   // 위쪽 제목·한 줄 설명과 오른쪽 위 저장 버튼을 탭에 맞춤
   document.querySelectorAll('#actBar [data-modes]').forEach(el => { el.hidden = !el.dataset.modes.split(' ').includes(m); });
   const mm = MODE_META[m] || ['', m, ''];
-  $('phStep').textContent = mm[0]; $('phName').textContent = mm[1];
+  $('phStep').textContent = mm[0]; $('phName').textContent = m === 'edit' && typeof editView !== 'undefined' && editView === 'ros' ? '강사 명부' : mm[1];
   // 탭 맨 앞 안내(ⓘ)는 화면 이름 옆으로
   const row = { stat: 'statRow', hwp: 'hwpRow', edit: 'editRow', ins: 'insRow', acq: 'acqRow', pay: 'payRow', app: 'appRow', reg: 'regRow' }[m];
   const tip = row && $(row).querySelector(':scope > .hint.tip');
@@ -3463,6 +3463,7 @@ function saveWork() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => idb.set('workData', work).catch(e => console.error(e)), 300);
   if (typeof wsetSync === 'function') wsetSync();
+  if (mode === 'edit' && typeof revFlow === 'function') revFlow();   // 단계 막대의 수업·강사 수
 }
 idb.get('workData').then(v => {
   if (v && Array.isArray(v.roster)) work = { ...work, ...v };
@@ -3588,6 +3589,7 @@ function renderEdit() {
   $('eMain').value = work.mainLabel || '주강사';
   if (document.activeElement !== $('eProj')) $('eProj').value = work.proj || '';
   $('eApply').style.display = wb && !srcInternal ? '' : 'none';
+  ['eCopy', 'eClear', 'eWipeLes'].forEach(id => { $(id).hidden = editView === 'ros'; }); $('eWipeRos').hidden = editView !== 'ros';   // 보기에 맞는 버튼만
   const L = curLessons(), ML = work.mainLabel || '주강사';
   const inp = (t, i, f, v, o = {}) => `<input data-t="${t}" data-i="${i}" data-f="${f}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''} style="width:${o.w || 80}px" autocomplete="off">`;
   const ck = (t, i, r) => `<td class="bsel"><input type="checkbox" class="bsel" data-bs="${t}" data-i="${i}"${(t === 'les' ? selLes : selRos).has(r) ? ' checked' : ''}></td>`;
@@ -3621,6 +3623,7 @@ function renderEdit() {
   paper.innerHTML = `
     <datalist id="rosNames">${[...new Set(work.roster.map(r => exactName(r.name)).filter(hasName))].map(n => `<option value="${eAttr(n)}">`).join('')}</datalist>
     <datalist id="bankNames2">${(payTpl ? [...payTpl.banks.keys()] : []).map(b => `<option value="${eAttr(b)}">`).join('')}</datalist>
+    <div id="eLes"${editView === 'ros' ? ' hidden' : ''}>
     <h3 class="eh">① ${y}년 ${m}월 수업 (${L.length}건)</h3>
     <span class="hint tip" tabindex="0">일자는 쉼표로 구분 (예: 7,14,21) · <b>노란 칸</b>은 공휴일·휴강 확인<i class="ti">i</i><span class="tipbody">일자는 쉼표로 구분합니다(예: 7,14,21). 차수 = 일자 개수 × 일일 차수(비우면 시간에서 계산: 2시간 수업 → 2), 총액 = 단가 × 차수. 단가를 비우면 기본값(${esc(ML)} ${fmtN(defMainAmt())}원, 보조강사 ${fmtN(DEF_SUB)}원)으로 계산합니다. 노란 칸은 지난달에서 복사해 요일에 맞춰 바꾼 일자이니 공휴일·휴강을 확인하세요.</span></span>
     ${bulkBar('les', ML)}
@@ -3630,13 +3633,14 @@ function renderEdit() {
       <tbody>${lesRows}</tbody>
       <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
     </table><div class="eadd"><button type="button" data-act="addLes">수업 추가</button></div></div>
+    </div><div id="eRos"${editView === 'ros' ? '' : ' hidden'}>
     <h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
     <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.</span></span>
     ${bulkBar('ros')}
     <div class="escroll"><table class="data m-edit${sec}"><thead><tr>
       <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>주민번호</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
       <tbody>${rosRows}</tbody>
-    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button></div></div>`;
+    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button></div></div></div>`;
   updateEditCalc(); updBulk();
 }
 /* ---------- 수기 입력: 선택 행 일괄 변경 · 일괄 삭제 ---------- */
@@ -6389,7 +6393,8 @@ var REVIEW_KINDS = { info: ['통합 저장', '강사 인적사항'], days: ['통
 function isReview(m) { return ['info', 'days', 'ins', 'acq'].includes(m); }
 var lastReview = 'info'; try { const v = localStorage.getItem('lastReview'); if (isReview(v)) lastReview = v; } catch (e) {}
 // 자료 등록: 왼쪽 메뉴 하나 + 위쪽 단계 막대(지급신청서 등록 · 수기 입력)
-var REG = [['hwp', '등록', '지급신청서 등록'], ['edit', '입력', '수기 입력']];
+var REG = [['hwp', '등록', '지급신청서 등록'], ['edit', '입력', '수기 입력'], ['ros', '명부', '강사 명부']];
+var editView = 'les'; try { if (localStorage.getItem('editView') === 'ros') editView = 'ros'; } catch (e) {}   // 수기 입력 화면: les = 수업, ros = 강사 명부
 function isReg(m) { return m === 'hwp' || m === 'edit'; }
 var lastReg = 'hwp'; try { const v = localStorage.getItem('lastReg'); if (isReg(v)) lastReg = v; } catch (e) {}
 function revFlow() {
@@ -6399,8 +6404,10 @@ function revFlow() {
     let nA = 0, nL = 0;
     try { nA = curApps().filter(a => !a.fee).length; } catch (e) {}
     try { nL = curLessons().filter(L => hasName(L.name)).length; } catch (e) {}
-    const fs = { hwp: nA ? `${aiswYM().m}월 신청서 ${nA}건` : '', edit: nL ? `수업 ${nL}건` : '' };
-    el.innerHTML = REG.map(([m, grp, name], i) => `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${fs[m] ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${esc(fs[m])}</span></button>`).join('');
+    let nR = 0; try { nR = (work.roster || []).filter(r => hasName(r.name)).length; } catch (e) {}
+    const fs = { hwp: nA ? `${aiswYM().m}월 신청서 ${nA}건` : '', edit: nL ? `수업 ${nL}건` : '', ros: nR ? `강사 ${nR}명` : '' };
+    const onOf = m => m === 'hwp' ? mode === 'hwp' : mode === 'edit' && (m === 'ros') === (editView === 'ros');
+    el.innerHTML = REG.map(([m, grp, name], i) => `<button type="button" data-rev="${m}" class="${onOf(m) ? 'on' : ''}${fs[m] ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${esc(fs[m])}</span></button>`).join('');
     return;
   }
   const show = isReview(mode) && !isFee();
@@ -6415,7 +6422,13 @@ function revFlow() {
 }
 $('revFlow').addEventListener('click', e => {
   const b = e.target.closest('[data-rev]'); if (!b) return;
-  const r = document.querySelector(`#modes input[value="${b.dataset.rev}"]`);
+  let v = b.dataset.rev;
+  if (v === 'edit' || v === 'ros') {   // 수기 입력 / 강사 명부 = 같은 화면의 두 보기
+    editView = v === 'ros' ? 'ros' : 'les'; try { localStorage.setItem('editView', editView); } catch (e) {}
+    if (mode === 'edit') { modeChrome('edit'); render(); return; }
+    v = 'edit';
+  }
+  const r = document.querySelector(`#modes input[value="${v}"]`);
   if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
 });
 histLoad().then(() => revFlow()).catch(() => {});
