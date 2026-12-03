@@ -418,6 +418,31 @@
   .flow button.done .fd { background: #E7F3EC; color: #15803d; }
   .flow .fs { font-size: 11.5px; color: var(--mute); min-height: 15px; }
   .flow button.done .fs { color: #15803d; font-weight: 600; }
+  /* 수기 입력 월 타임라인 */
+  .tl { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; }
+  .tl-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13.5px; }
+  .tl-h .tl-nav { margin-left: auto; display: flex; gap: 4px; }
+  .st-src { color: var(--mute); font-size: 12px; }
+  .tl .st-lnk { background: none; box-shadow: none; color: var(--hs); padding: 2px 6px; font-size: 12.5px; font-weight: 600; }
+  .tl-g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; }
+  .tl-c { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: #FAF7F6; box-shadow: none; color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
+  .tl-c:hover { background: #F6F1F0; border-color: #e3cfcf; }
+  .tl-c.tl-cur { background: #fff; border: 2px solid var(--hs); padding: 6px 7px; }
+  .tl-c.tl-next { background: #fff; border-style: dashed; }
+  .tl-c.empty .tl-b { color: #c4bcbc; }
+  .tl-c.sel { box-shadow: inset 0 -3px 0 var(--hs); }
+  .tl-l { font-size: 11px; color: var(--mute); font-weight: 600; white-space: nowrap; }
+  .tl-cur .tl-l { color: var(--hs); }
+  .tl-b { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tl-s { font-size: 11px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-height: 14px; }
+  .tl-s .ok { color: #15803d; font-weight: 700; } .tl-s .st-unpaid { color: #B42318; font-weight: 600; }
+  .tl-det { background: #FCFAFA; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: -4px 0 12px; }
+  .tl-dh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; font-size: 13.5px; }
+  .tl-da { margin-left: auto; display: flex; gap: 6px; } .tl-da button { padding: 5px 12px; font-size: 12.5px; }
+  .tl-t { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }
+  .tl-t th { text-align: left; font-weight: 700; color: #5b4c4d; padding: 5px 8px; border-bottom: 1px solid var(--line); background: #FBF6F6; }
+  .tl-t td { padding: 5px 8px; border-bottom: 1px solid #f1ecec; } .tl-t .num { text-align: right; } .tl-t tr.sum td { font-weight: 700; }
+  @media (max-width: 1100px) { .tl-g { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
   /* 기안 막대 */
   #gianBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #FCFAFA; font-size: 13px; }
   #gianBar[hidden] { display: none; }
@@ -538,7 +563,6 @@
       <label><b>월</b> <input type="text" id="eMonth" class="small"></label>
       <label>강사 구분 <select id="eMain"><option>주강사</option><option>보조강사</option></select></label>
       <label>사업명 <input type="text" id="eProj" style="width:150px"></label>
-      <button type="button" id="eCopy">전월 수업 복사</button>
       <button type="button" class="ghost" id="eClear">당월 일자 초기화</button>
       <button type="button" id="eWipeLes" style="background:#dc2626">수업 내역 삭제</button>
       <button type="button" id="eWipeRos" style="background:#dc2626">강사 명부 삭제</button>
@@ -797,7 +821,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-14';
+const APP_VERSION = '2026.12.03-15';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -3589,7 +3613,7 @@ function renderEdit() {
   $('eMain').value = work.mainLabel || '주강사';
   if (document.activeElement !== $('eProj')) $('eProj').value = work.proj || '';
   $('eApply').style.display = wb && !srcInternal ? '' : 'none';
-  ['eCopy', 'eClear', 'eWipeLes'].forEach(id => { $(id).hidden = editView === 'ros'; }); $('eWipeRos').hidden = editView !== 'ros';   // 보기에 맞는 버튼만
+  ['eClear', 'eWipeLes'].forEach(id => { $(id).hidden = editView === 'ros'; }); $('eWipeRos').hidden = editView !== 'ros';   // 보기에 맞는 버튼만
   const L = curLessons(), ML = work.mainLabel || '주강사';
   const inp = (t, i, f, v, o = {}) => `<input data-t="${t}" data-i="${i}" data-f="${f}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''} style="width:${o.w || 80}px" autocomplete="off">`;
   const ck = (t, i, r) => `<td class="bsel"><input type="checkbox" class="bsel" data-bs="${t}" data-i="${i}"${(t === 'les' ? selLes : selRos).has(r) ? ' checked' : ''}></td>`;
@@ -3624,6 +3648,7 @@ function renderEdit() {
     <datalist id="rosNames">${[...new Set(work.roster.map(r => exactName(r.name)).filter(hasName))].map(n => `<option value="${eAttr(n)}">`).join('')}</datalist>
     <datalist id="bankNames2">${(payTpl ? [...payTpl.banks.keys()] : []).map(b => `<option value="${eAttr(b)}">`).join('')}</datalist>
     <div id="eLes"${editView === 'ros' ? ' hidden' : ''}>
+    <div id="tlBox"></div>
     <h3 class="eh">① ${y}년 ${m}월 수업 (${L.length}건)</h3>
     <span class="hint tip" tabindex="0">일자는 쉼표로 구분 (예: 7,14,21) · <b>노란 칸</b>은 공휴일·휴강 확인<i class="ti">i</i><span class="tipbody">일자는 쉼표로 구분합니다(예: 7,14,21). 차수 = 일자 개수 × 일일 차수(비우면 시간에서 계산: 2시간 수업 → 2), 총액 = 단가 × 차수. 단가를 비우면 기본값(${esc(ML)} ${fmtN(defMainAmt())}원, 보조강사 ${fmtN(DEF_SUB)}원)으로 계산합니다. 노란 칸은 지난달에서 복사해 요일에 맞춰 바꾼 일자이니 공휴일·휴강을 확인하세요.</span></span>
     ${bulkBar('les', ML)}
@@ -3642,6 +3667,7 @@ function renderEdit() {
       <tbody>${rosRows}</tbody>
     </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button></div></div></div>`;
   updateEditCalc(); updBulk();
+  if (editView !== 'ros') { if (HIST) drawTimeline(); else histLoad().then(() => { if (mode === 'edit') drawTimeline(); }).catch(() => drawTimeline()); }
 }
 /* ---------- 수기 입력: 선택 행 일괄 변경 · 일괄 삭제 ---------- */
 const selLes = new Set(), selRos = new Set();   // 선택한 행(행 객체 그대로 기억)
@@ -3844,11 +3870,12 @@ $('eWipeRos').addEventListener('click', () => {
 });
 
 /* --- 지난달 복사: 같은 요일로 일자를 바꿔서 가져옴 --- */
-$('eCopy').addEventListener('click', () => {
-  const keys = Object.keys(work.lessons).filter(k => k < work.ym && work.lessons[k].some(L => hasName(L.name))).sort();
-  if (!keys.length) { alert('복사할 이전 달 수업이 없습니다.'); return; }
-  const src = keys[keys.length - 1], [sy, sm] = src.split('-').map(Number), { y, m } = ymParts();
-  if (curLessons().length && !confirm(`${y}년 ${m}월에 이미 수업 ${curLessons().length}건이 있습니다. ${sy}년 ${sm}월 수업으로 바꿀까요?`)) return;
+// 고른 달(타임라인)의 수업을 지금 입력 중인 달로 복사: 수기 입력 수업이면 같은 요일로 일자까지, 처리 현황 기록(사용 현황표 등)이면 강사·프로그램·단가만
+function copyMonthTo(src) {
+  const [sy, sm] = src.split('-').map(Number), { y, m } = ymParts();
+  const les = (work.lessons[src] || []).filter(L => hasName(L.name));
+  if (!les.length) { copySpecTo(src); return; }
+  if (!confirm(`${sy}년 ${sm}월 수업 ${les.length}건을 ${y}년 ${m}월로 복사할까요?` + (curLessons().length ? `\n※ ${m}월에 이미 있는 수업 ${curLessons().length}건은 복사한 내용으로 바뀝니다.` : ''))) return;
   const nDays = new Date(y, m, 0).getDate();
   const conv = ds => {
     const wd = new Set(dateList(ds).map(d => new Date(sy, sm - 1, d).getDay()));
@@ -3856,9 +3883,75 @@ $('eCopy').addEventListener('click', () => {
     for (let d = 1; d <= nDays; d++) if (wd.has(new Date(y, m - 1, d).getDay())) out.push(d);
     return out.join(',');
   };
-  work.lessons[work.ym] = work.lessons[src].filter(L => hasName(L.name)).map(L => ({ ...L, dates: conv(L.dates), sDates: exactName(L.sDates) ? conv(L.sDates) : '', stale: true }));
-  saveWork(); render();
+  work.lessons[work.ym] = les.map(L => ({ ...L, dates: conv(L.dates), sDates: exactName(L.sDates) ? conv(L.sDates) : '', stale: true }));
+  tlSel = ''; saveWork(); render();
   $('msg').textContent = `${sy}년 ${sm}월 수업 ${work.lessons[work.ym].length}건을 복사했습니다. 일자는 같은 요일로 ${m}월 달력에 맞춰 바꿨습니다 — 노란 칸을 눌러 공휴일·휴강을 확인하세요.`;
+}
+function tlSpecLines(sp) {   // 처리 현황 명세 → 수업별 줄
+  if (!sp) return [];
+  if (sp.src === 'ledger') return (sp.rows || []).flatMap(r => (r.lines || []).map(l => ({ name: r.name, role: l.role, school: '', prog: l.prog, unit: l.unit, hrs: l.hrs, amt: l.amt })));
+  return (sp.lines || []).slice();
+}
+function copySpecTo(src) {
+  const sp = tlSpec(src), lines = tlSpecLines(sp), [sy, sm] = src.split('-').map(Number), { y, m } = ymParts();
+  if (!lines.length) { alert('복사할 수업이 없습니다.'); return; }
+  if (!confirm(`${sy}년 ${sm}월 기록의 수업 ${lines.length}줄을 ${y}년 ${m}월 수업으로 복사할까요?\n강사·프로그램·단가만 옮기고 일자·시간은 비워 둡니다.` + (curLessons().length ? `\n※ ${m}월에 이미 있는 수업 ${curLessons().length}건은 복사한 내용으로 바뀝니다.` : ''))) return;
+  const rows = [];
+  lines.filter(l => l.role !== '보조강사').forEach(l => rows.push({ name: l.name, school: l.school || '', program: l.prog || '', dates: '', time: '', amt: l.unit ? fmtN(l.unit) : '', per: '', stale: true }));
+  lines.filter(l => l.role === '보조강사').forEach(l => {
+    const r = rows.find(x => x.program === (l.prog || '') && !x.sName);
+    if (r) { r.sName = l.name; r.sAmt = l.unit ? fmtN(l.unit) : ''; }
+    else rows.push({ name: '', school: l.school || '', program: l.prog || '', dates: '', time: '', amt: '', per: '', sName: l.name, sAmt: l.unit ? fmtN(l.unit) : '', stale: true });
+  });
+  const have = new Set(work.roster.map(r => exactName(r.name)));
+  lines.forEach(l => { if (!have.has(l.name)) { work.roster.push({ name: l.name, jumin: '', tel: '', bank: '', acct: '', addr: '' }); have.add(l.name); } });
+  work.lessons[work.ym] = rows; tlSel = ''; saveWork(); render();
+  $('msg').textContent = `${sy}년 ${sm}월 기록에서 수업 ${rows.length}건을 복사했습니다 — 일자·시간을 입력하세요.`;
+}
+
+
+/* --- 수기 입력 월 타임라인: 학년도(3월~2월) 달마다 지난 기록 · 이번 달 · 예정 --- */
+var tlSel = '', tlYearOff = 0;
+function tlName() { return (typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력'; }
+function tlSpec(k) { try { const g = HIST && HIST.groups[histKey(biz, 'lec', k)]; return g && g.specs ? g.specs[tlName()] || null : null; } catch (e) { return null; } }
+function drawTimeline() {
+  const box = $('tlBox'); if (!box) return;
+  const { y, m } = ymParts(), base = (m >= 3 ? y : y - 1) + tlYearOff;
+  const months = []; for (let i = 0; i < 12; i++) { const mm = (i + 2) % 12 + 1, yy = mm >= 3 ? base : base + 1; months.push(`${yy}-${pad2(mm)}`); }
+  const cur = work.ym;
+  const cell = k => {
+    const les = (work.lessons[k] || []).filter(L => hasName(L.name)), sp = tlSpec(k), M = +k.slice(5);
+    const tot = les.reduce((a, L) => { const c = lesCalc(L); return a + c.tot + c.sTot; }, 0), spAmt = sp ? sumOf(sp.rows || [], r => r.amt) : 0;
+    const kind = k === cur ? 'cur' : k < cur ? 'past' : 'next';
+    const lab = kind === 'cur' ? '이번 달' : kind === 'past' ? '지난' : '예정';
+    const big = les.length ? `수업 ${les.length}건` : sp ? fmtN(spAmt) : kind === 'cur' ? '입력 전' : '–';
+    const sub = sp ? specPayTxt(sp) : les.length ? `<span>${fmtN(tot)}원</span>` : kind === 'next' ? '<span>미리 입력</span>' : '';
+    return `<button type="button" class="tl-c tl-${kind}${tlSel === k ? ' sel' : ''}${les.length || sp ? '' : ' empty'}" data-tl="${k}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
+  };
+  let det = '';
+  if (tlSel && tlSel !== cur) {
+    const les = (work.lessons[tlSel] || []).filter(L => hasName(L.name)), sp = tlSpec(tlSel), M = +tlSel.slice(5);
+    const lines = les.length ? les.flatMap(L => { const c = lesCalc(L); return [{ name: L.name, role: work.mainLabel || '주강사', prog: L.program, unit: amtOf(L), hrs: c.cha, amt: c.tot }, ...(c.hasSub ? [{ name: L.sName, role: '보조강사', prog: L.program, unit: sAmtOf(L), hrs: c.sCha, amt: c.sTot }] : [])]; }) : tlSpecLines(sp);
+    det = `<div class="tl-det"><div class="tl-dh"><b>${M}월 내역</b><span class="st-src">${les.length ? '수기 입력 수업' : sp ? (sp.src === 'ledger' ? '사용 현황표 기록' : '처리 현황 기록') + ' · 보기 전용' : ''}</span>
+      <span class="tl-da">${lines.length ? `<button type="button" class="ghost" data-tlcopy="${tlSel}">이 달 수업을 ${+cur.slice(5)}월로 복사</button>` : ''}<button type="button" class="ghost" data-tlgo="${tlSel}">${M}월 입력하러 가기</button></span></div>` +
+      (lines.length ? `<table class="tl-t"><thead><tr><th>강사</th><th>역할</th><th>프로그램</th><th class="num">단가</th><th class="num">시간</th><th class="num">총합</th></tr></thead><tbody>${lines.map(l => `<tr><td>${esc(dn(l.name))}</td><td>${esc(l.role || '')}</td><td>${esc(l.prog || '')}</td><td class="num">${l.unit ? fmtN(l.unit) : ''}</td><td class="num">${l.hrs || ''}</td><td class="num">${fmtN(l.amt)}</td></tr>`).join('')}<tr class="sum"><td colspan="5">합계 ${lines.length}줄</td><td class="num">${fmtN(sumOf(lines, l => l.amt))}</td></tr></tbody></table>` : '<div class="st-src" style="padding:6px 2px">이 달 내역이 없습니다.</div>') + `</div>`;
+  }
+  box.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(tlName())}</b><span class="st-src">${base}학년도 (${base}. 3. ~ ${base + 1}. 2.)</span>
+      <span class="tl-nav"><button type="button" class="st-lnk" data-tly="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-tly="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
+    <div class="tl-g">${months.map(cell).join('')}</div></div>${det}`;
+}
+$('paper').addEventListener('click', e => {
+  if (mode !== 'edit') return;
+  const b = e.target.closest('[data-tl],[data-tly],[data-tlcopy],[data-tlgo]'); if (!b) return;
+  if (b.dataset.tly) { tlYearOff += +b.dataset.tly; tlSel = ''; drawTimeline(); return; }
+  if (b.dataset.tlcopy) { copyMonthTo(b.dataset.tlcopy); return; }
+  if (b.dataset.tlgo || b.dataset.tl) {
+    const k = b.dataset.tlgo || b.dataset.tl;
+    const hasData = (work.lessons[k] || []).some(L => hasName(L.name)) || tlSpec(k);
+    if (b.dataset.tl && k !== work.ym && hasData) { tlSel = tlSel === k ? '' : k; drawTimeline(); return; }   // 내역이 있는 다른 달: 아래에 보기
+    if (k === work.ym) { tlSel = ''; drawTimeline(); return; }
+    work.ym = k; tlSel = ''; tlYearOff = 0; saveWork(); if (srcInternal) maybeApplyInternal(); render();   // 빈 달(예정 등) 또는 「입력하러 가기」: 그 달 입력으로
+  }
 });
 
 /* --- 백업 파일 --- */
@@ -6393,10 +6486,10 @@ var REVIEW_KINDS = { info: ['통합 저장', '강사 인적사항'], days: ['통
 function isReview(m) { return ['info', 'days', 'ins', 'acq'].includes(m); }
 var lastReview = 'info'; try { const v = localStorage.getItem('lastReview'); if (isReview(v)) lastReview = v; } catch (e) {}
 // 자료 등록: 왼쪽 메뉴 하나 + 위쪽 단계 막대(지급신청서 등록 · 수기 입력)
-var REG = [['hwp', '등록', '지급신청서 등록'], ['edit', '입력', '수기 입력'], ['ros', '명부', '강사 명부']];
+var REG = [['edit', '입력', '수기 입력'], ['ros', '명부', '강사 명부'], ['hwp', '등록', '지급신청서 등록']];
 var editView = 'les'; try { if (localStorage.getItem('editView') === 'ros') editView = 'ros'; } catch (e) {}   // 수기 입력 화면: les = 수업, ros = 강사 명부
 function isReg(m) { return m === 'hwp' || m === 'edit'; }
-var lastReg = 'hwp'; try { const v = localStorage.getItem('lastReg'); if (isReg(v)) lastReg = v; } catch (e) {}
+var lastReg = 'edit'; try { const v = localStorage.getItem('lastReg'); if (isReg(v)) lastReg = v; } catch (e) {}
 function revFlow() {
   const el = $('revFlow'); if (!el || typeof REVIEW === 'undefined' || !REVIEW || printing) return;   // 강사정보 계산 중(captureInfoRows)에는 건드리지 않음
   if (isReg(mode)) {   // 자문료는 수기 입력이 없어 막대를 숨김
@@ -6627,7 +6720,7 @@ bkShow();
 setTimeout(() => { const c = bkCfg(); if (c.mode === 'daily') bkAuto(); else if (c.mode === 'dir') idb.get('bkDir').then(h => h && h.queryPermission({ mode: 'readwrite' }).then(p => { if (p !== 'granted') bkShow('자동 백업: 폴더 권한 허용 필요'); })).catch(() => {}); }, 8000);
 if (lsGet('payKind', 'lec') === 'fee') setAppPart('fee');
 // 처음 접속: 「지급신청서 등록」 / 다시 접속: 마지막에 보던 화면
-(() => { let m = 'hwp'; try { m = localStorage.getItem('lastMode') || 'hwp'; } catch (e) {} if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = 'hwp'; setMode(m); })();
+(() => { let m = 'edit'; try { m = localStorage.getItem('lastMode') || 'edit'; } catch (e) {} if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = isFee() ? 'hwp' : 'edit'; setMode(m); })();
 </script>
 </body>
 </html>
