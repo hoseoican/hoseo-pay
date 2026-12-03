@@ -355,7 +355,15 @@
   .stat .st-menu summary::-webkit-details-marker { display: none; }
   .stat .st-menu summary::after { content: ' ▾'; font-size: 10px; }
   .stat .st-menu > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); min-width: 110px; }
-  .stat .st-menu > div button { width: 100%; padding: 6px 10px; font-size: 12.5px; }
+  .stat .st-menu > div button { width: 100%; padding: 6px 10px; font-size: 12.5px; white-space: nowrap; }
+  #tmDlg { border: 0; border-radius: 14px; padding: 20px 22px; width: min(520px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  #tmDlg::backdrop { background: rgba(30,10,10,.45); }
+  #tmDlg h3 { margin: 0 0 10px; font-size: 16px; color: var(--hs-d); }
+  #tmDlg .tm-list { max-height: 50vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 0; margin: 0 0 10px; }
+  #tmDlg .tm-list label { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+  #tmDlg .tm-list label:hover { background: #FBF6F6; }
+  #tmDlg .tm-list small { margin-left: auto; color: var(--mute); }
+  #tmDlg .tm-act { display: flex; gap: 8px; justify-content: flex-end; align-items: center; font-size: 13px; }
   .stat .st-kpi { display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 18px; }
   .stat .st-kpi > div { padding: 11px 16px; border-left: 1px solid #f1ecec; }
   .stat .st-kpi > div:first-child { border-left: 0; }
@@ -468,8 +476,6 @@
   </div>
   <nav id="nav">
     <div class="modes" id="modes">
-      <div class="navg"><span>⓪</span>현황</div>
-      <label><input type="radio" name="mode" value="stat">처리 현황</label>
       <div class="navg"><span>①</span>자료 등록</div>
       <label id="navReg"><input type="radio" name="mode" value="hwp">자료 등록</label>
       <label class="subm" hidden><input type="radio" name="mode" value="edit">수기 입력</label>
@@ -482,6 +488,8 @@
       <label><input type="radio" name="mode" value="pay">대량청구 일괄등록</label>
       <label><input type="radio" name="mode" value="app">지급신청서(증빙)</label>
       <label><input type="radio" name="mode" value="reg">인력 등록</label>
+      <div class="navg"><span>④</span>현황</div>
+      <label><input type="radio" name="mode" value="stat">처리 현황</label>
     </div>
   </nav>
   <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><button type="button" id="dbBtn" class="dbbtn" title="데이터베이스(Supabase) 연결"><i></i><span id="dbState">DB 미연결</span></button><div class="ver" id="verSide"></div></div>
@@ -789,7 +797,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-12';
+const APP_VERSION = '2026.12.03-13';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -955,7 +963,7 @@ const BIZ_LOGO = {
 };
 function showBizLogo() { const l = BIZ_LOGO[biz] || BIZ_LOGO.nb, im = document.getElementById('bizLogo'); if (im) { im.src = l[0]; im.alt = l[1]; im.className = 'biz-' + biz; } }
 var MODE_META = {
-  stat: ['⓪ 현황', '처리 현황', '귀속 연월별 등록·지급 진행과 저장한 파일·지급 명세를 봅니다.'],
+  stat: ['④ 현황', '처리 현황', '귀속 연월별 등록·지급 진행과 저장한 파일·지급 명세를 봅니다.'],
   hwp:  ['① 자료 등록', '지급신청서 등록', '강사가 낸 인건비 지급 신청서(.hwpx·.hwp)를 넣으면 강사정보부터 신청서까지 모든 탭이 만들어집니다.'],
   edit: ['① 자료 등록', '수기 입력', '엑셀 없이 강사 명단과 이번 달 수업만 입력하면 모든 탭이 자동으로 계산됩니다.'],
   info: ['② 내역 검토', '강사 인적사항', '불러온 자료의 강사별 인적사항과 청구액을 확인합니다. 체크를 끈 사람은 인쇄·저장에서 빠집니다.'],
@@ -5795,7 +5803,7 @@ function drawStat(H) {
     <select id="stYm" aria-label="귀속 연월">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${ymText(k)}</option>`).join('')}</select>
     <div class="st-seg"><button type="button" data-tab="month" class="${statTab === 'month' ? 'on' : ''}">월 현황</button><button type="button" data-tab="year" class="${statTab === 'year' ? 'on' : ''}">연간 이력</button></div>
     <span class="st-src">${esc(bizName())} · ${KN}</span>
-    ${isFee() ? '' : `<details class="st-menu"><summary>사용 현황표</summary><div><button type="button" class="ghost" data-ledger="1">불러오기</button><button type="button" class="ghost" data-ledx="1">내보내기</button></div></details><input type="file" id="ledgerFile" accept=".xlsx,.xlsm,.xls" hidden>`}
+    ${isFee() ? '' : `<details class="st-menu"><summary>사용 현황표</summary><div><button type="button" class="ghost" data-ledger="1">불러오기</button><button type="button" class="ghost" data-ledx="1">내보내기</button><button type="button" class="ghost" data-tomanual="1">기안을 수기 입력에 추가</button></div></details><input type="file" id="ledgerFile" accept=".xlsx,.xlsm,.xls" hidden>`}
   </div>`;
 
   let body = '';
@@ -6101,6 +6109,7 @@ $('paper').addEventListener('click', async e => {
   if (t.dataset.tab) { statTab = t.dataset.tab; render(); return; }
   const mn = t.closest('details.st-menu'); if (mn) mn.open = false;
   if (t.dataset.ledger) { $('ledgerFile').value = ''; $('ledgerFile').click(); return; }
+  if (t.dataset.tomanual) { histToManual(); return; }
   if (t.dataset.ledx) { ledgerExport().catch(err => { console.error(err); alert('내보내지 못했습니다: ' + (err.message || err)); }); return; }
   const H = await histLoad(), part = isFee() ? 'fee' : 'lec', openYm = statOpen || statYm, og = H.groups[histKey(biz, part, openYm)];
   if (t.dataset.go) {
@@ -6340,6 +6349,37 @@ function wsetDelete(id) {
   if (!wsets.list.length) { const nid = 'w' + Date.now().toString(36); wsets.list.push({ id: nid, name: '수기 입력', work: wsNewWork(''), state: null }); }
   if (wsets.cur === id) { wsets.cur = ''; wsetOpen(wsets.list[0].id, srcInternal); }
   wsetsPersist(); render();
+}
+
+// 처리 현황의 기안 이름 → 수기 입력 기안으로 한꺼번에 추가 (이름 + 마지막 달 강사 이름만, 수업은 비어 있음)
+async function histToManual() {
+  if (!wsReady) { alert('수기 입력 자료를 아직 불러오는 중입니다. 잠시 뒤 다시 누르세요.'); return; }
+  const H = await histLoad(), info = new Map();
+  Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => specList(g).forEach(([k, sp]) => {
+    if (!k || k === '기타') return;
+    const o = info.get(k) || { last: '', names: [] };
+    if (g.ym >= o.last) { o.last = g.ym; o.names = [...new Set((sp.rows || []).map(r => r.name))]; }
+    info.set(k, o);
+  }));
+  const have = new Set(wsets.list.map(x => x.name));
+  const list = [...info.entries()].filter(([k]) => !have.has(k)).sort((a, b) => b[1].last.localeCompare(a[1].last) || a[0].localeCompare(b[0], 'ko'));
+  if (!list.length) { alert('수기 입력에 추가할 새 기안이 없습니다. (처리 현황의 기안이 이미 모두 수기 입력 기안에 있습니다)'); return; }
+  let d = $('tmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'tmDlg'; document.body.appendChild(d); }
+  d.innerHTML = `<h3>기안을 수기 입력에 추가</h3>
+    <div class="tm-list">${list.map(([k, o]) => `<label><input type="checkbox" value="${eAttr(k)}" checked>${esc(k)}<small>${ymText(o.last)} · 강사 ${o.names.length}명</small></label>`).join('')}</div>
+    <div class="tm-act"><label><input type="checkbox" id="tmNames" checked> 마지막 달 강사 이름 넣기</label><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">추가</button></div>`;
+  d.showModal();
+  d.querySelector('#tmNo').onclick = () => d.close();
+  d.querySelector('#tmOk').onclick = () => {
+    const pick = [...d.querySelectorAll('.tm-list input:checked')].map(x => x.value), withNames = d.querySelector('#tmNames').checked;
+    pick.forEach(k => {
+      const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      const roster = withNames ? info.get(k).names.map(n => ({ name: n, jumin: '', tel: '', bank: '', acct: '', addr: '' })) : [];
+      wsets.list.push({ id, name: k, work: wsNewWork(k, roster), state: null });
+    });
+    wsetsPersist(); d.close(); draftBar();
+    $('msg').style.color = ''; $('msg').textContent = pick.length ? `수기 입력 기안 ${pick.length}개를 추가했습니다 (${pick.join(', ')}) — 「자료 등록 › 수기 입력」에서 기안을 골라 수업을 입력하세요.${withNames ? ' 강사 명단은 이름만 들어 있으니 주민번호·계좌를 채워 주세요.' : ''}` : '추가하지 않았습니다.';
+  };
 }
 idb.get('workSets').then(v => { wsRaw = v || null; wsetsInit(); }).catch(() => { wsRaw = null; wsetsInit(); });
 
