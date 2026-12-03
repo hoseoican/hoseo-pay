@@ -469,8 +469,8 @@
       <div class="navg"><span>⓪</span>현황</div>
       <label><input type="radio" name="mode" value="stat">처리 현황</label>
       <div class="navg"><span>①</span>자료 등록</div>
-      <label id="tabHwp"><input type="radio" name="mode" value="hwp">지급신청서 접수</label>
-      <label><input type="radio" name="mode" value="edit">수기 입력</label>
+      <label id="navReg"><input type="radio" name="mode" value="hwp">자료 등록</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="edit">수기 입력</label>
       <div class="navg"><span>②</span>내역 검토</div>
       <label class="on" id="navReview"><input type="radio" name="mode" value="info" checked>내역 검토</label>
       <label class="subm" hidden><input type="radio" name="mode" value="days">월별 출강 내역</label>
@@ -787,7 +787,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-9';
+const APP_VERSION = '2026.12.03-10';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -901,6 +901,7 @@ function setMode(m) {
     l.classList.toggle('on', r.checked);
   });
   if (isReview(m)) { $('navReview').classList.add('on'); lastReview = m; try { localStorage.setItem('lastReview', m); } catch (e) {} }
+  if (isReg(m)) { $('navReg').classList.add('on'); lastReg = m; try { localStorage.setItem('lastReg', m); } catch (e) {} }
   revFlow();
   $('title').value = m === 'info' || m === 'days' ? curTitle() : titles[m] ?? '';
   const ins = m === 'ins', pay = m === 'pay', edit = m === 'edit', acq = m === 'acq', reg = m === 'reg', app = m === 'app', hwp = m === 'hwp', stat = m === 'stat';
@@ -1007,6 +1008,10 @@ $('closeFile').addEventListener('click', e => {
 document.querySelectorAll('#modes input').forEach(r => r.addEventListener('change', e => {
   if (e.isTrusted && r.closest('#navReview') && lastReview !== 'info') {   // 왼쪽 「내역 검토」 → 마지막에 보던 단계
     const t = document.querySelector(`#modes input[value="${lastReview}"]`);
+    if (t) { t.checked = true; t.dispatchEvent(new Event('change')); return; }
+  }
+  if (e.isTrusted && r.closest('#navReg') && lastReg !== 'hwp' && !isFee()) {   // 왼쪽 「자료 등록」 → 마지막에 보던 화면
+    const t = document.querySelector(`#modes input[value="${lastReg}"]`);
     if (t) { t.checked = true; t.dispatchEvent(new Event('change')); return; }
   }
   if (biz === 'aisw') { if (r.value !== 'hwp') maybeApplyAisw(); }
@@ -6262,8 +6267,21 @@ var REVIEW = [['info', '내역', '강사 인적사항'], ['days', '내역', '월
 var REVIEW_KINDS = { info: ['통합 저장', '강사 인적사항'], days: ['통합 저장', '월별 출강 내역'], ins: ['통합 저장', '보험료 집계'], acq: ['통합 저장', '피보험자격 취득신고'] };
 function isReview(m) { return ['info', 'days', 'ins', 'acq'].includes(m); }
 var lastReview = 'info'; try { const v = localStorage.getItem('lastReview'); if (isReview(v)) lastReview = v; } catch (e) {}
+// 자료 등록: 왼쪽 메뉴 하나 + 위쪽 단계 막대(지급신청서 접수 · 수기 입력)
+var REG = [['hwp', '접수', '지급신청서 접수'], ['edit', '입력', '수기 입력']];
+function isReg(m) { return m === 'hwp' || m === 'edit'; }
+var lastReg = 'hwp'; try { const v = localStorage.getItem('lastReg'); if (isReg(v)) lastReg = v; } catch (e) {}
 function revFlow() {
   const el = $('revFlow'); if (!el || typeof REVIEW === 'undefined' || !REVIEW || printing) return;   // 강사정보 계산 중(captureInfoRows)에는 건드리지 않음
+  if (isReg(mode)) {   // 자문료는 수기 입력이 없어 막대를 숨김
+    el.hidden = isFee(); if (isFee()) return;
+    let nA = 0, nL = 0;
+    try { nA = curApps().filter(a => !a.fee).length; } catch (e) {}
+    try { nL = curLessons().filter(L => hasName(L.name)).length; } catch (e) {}
+    const fs = { hwp: nA ? `${aiswYM().m}월 신청서 ${nA}건` : '', edit: nL ? `수업 ${nL}건` : '' };
+    el.innerHTML = REG.map(([m, grp, name], i) => `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${fs[m] ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${esc(fs[m])}</span></button>`).join('');
+    return;
+  }
   const show = isReview(mode) && !isFee();
   el.hidden = !show; if (!show) return;
   // 이 기안·이 달에 그 단계 파일을 저장했으면 표시 (기록을 이미 읽어 둔 때만)
