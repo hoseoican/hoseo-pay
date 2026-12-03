@@ -452,6 +452,11 @@
   .ma-from > div button { background: none; box-shadow: none; color: var(--ink); text-align: left; padding: 6px 10px; font-size: 12.5px; display: flex; justify-content: space-between; gap: 10px; }
   .ma-from > div button:hover { background: #FBF6F6; }
   .ma-b .ma-danger { color: #B42318; border-color: #F1C3BF; }
+  .ma-pay { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 8px 10px; border: 1px solid #EBD9D9; border-radius: 10px; background: #FCF8F8; font-size: 13px; }
+  .ma-pay .mp-un { color: #B42318; font-weight: 700; } .ma-pay .mp-ok { color: #15803d; font-weight: 700; }
+  .ma-pay input[type=date] { padding: 4px 8px; font-size: 13px; }
+  .ma-pay > button { padding: 6px 14px; font-size: 12.5px; }
+  .ma-pay .ma-danger { color: #B42318; border-color: #F1C3BF; }
   .tl-c.empty .tl-b { color: #c4bcbc; }
   .tl-c.sel { box-shadow: inset 0 -3px 0 var(--hs); }
   .tl-l { font-size: 11px; color: var(--mute); font-weight: 600; white-space: nowrap; }
@@ -906,7 +911,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-24';
+const APP_VERSION = '2026.12.03-25';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4046,6 +4051,49 @@ const syMonths = base => { const a = []; for (let i = 0; i < 12; i++) { const mm
 const syOf = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5); return m >= 3 ? y : y - 1; };
 const lesOf = k => (work.lessons[k] || []).filter(L => hasName(L.name));
 const lesTot = les => les.reduce((a, L) => { const c = lesCalc(L); return a + c.tot + c.sTot; }, 0);
+// 그 달 작업 상자의 지출 처리 줄: 지출일자 + [지출 처리] / [지출 취소]. 처리 현황에 반영 전이면 [반영하고 지출 처리]
+var tlPayDate = {};
+function tlPayRow(k, les, sp, tot) {
+  const di = `<label>지출일자 <input type="date" id="tlPayD" value="${eAttr(tlPayDate[k] || bkDay())}"></label>`;
+  if (sp) {
+    const rs = sp.rows || [], un = rs.filter(r => !rowPaid(sp, r)), ok = rs.filter(r => rowPaid(sp, r));
+    if (!rs.length) return '';
+    const pd = specPayTxt(sp).replace(/<[^>]+>/g, '').replace(/^\s*지출\s*/, '').trim();
+    const okTxt = ok.length ? `<span class="mp-ok">${un.length ? `지출 ${ok.length}명` : `지출 완료 ${ok.length}명${pd ? ' · ' + esc(pd) : ''}`}</span>` : '';
+    return `<div class="ma-pay">${un.length ? `<span class="mp-un">미지출 ${un.length}명 · ${fmtN(sumOf(un, r => r.amt))}원</span>` : ''}${okTxt}<span style="flex:1"></span>` +
+      (un.length ? `${di}<button type="button" data-tlpay="1">지출 처리</button>` : '') + (ok.length ? `<button type="button" class="ghost ma-danger" data-tlunpay="1">지출 취소</button>` : '') + `</div>`;
+  }
+  if (!les.length) return '';
+  return `<div class="ma-pay"><span class="mp-un">처리 현황 반영 전 · ${fmtN(tot)}원</span><span style="flex:1"></span>${di}<button type="button" data-tlpay="sync">반영하고 지출 처리</button></div>`;
+}
+async function tlPay(btn, undo) {
+  const ym = work.ym, gian = tlName(), d = ($('tlPayD') && $('tlPayD').value) || tlPayDate[ym] || '';
+  const say = t => { $('msg').style.color = ''; $('msg').textContent = t; };
+  if (!undo && !/^\d{4}-\d{2}-\d{2}$/.test(d)) { alert('지출일자를 고르세요.'); return; }
+  let H = await histLoad(), g = H.groups[histKey(biz, 'lec', ym)], sp = g && g.specs ? g.specs[gian] : null;
+  if (undo) {
+    if (!sp) return; const n = (sp.rows || []).filter(r => rowPaid(sp, r)).length;
+    if (!confirm(`${ymText(ym)} 「${gian}」: 지출로 표시한 ${n}명을 모두 미지출로 되돌릴까요?`)) return;
+    btn.textContent = '저장 중…'; btn.disabled = true;
+    sp.rows.forEach(r => { r.paid = false; r.payDate = ''; }); specPaySync(sp); await histSave(); render();
+    say(`${ymText(ym)} 「${gian}」 지출 ${n}명을 미지출로 되돌렸습니다.`); return;
+  }
+  if (!sp) {
+    if (!confirm(`${ymText(ym)} 「${gian}」 수업을 처리 현황에 반영하고, 모두 ${dText(d)} 지출로 표시할까요?`)) return;
+    tlPayDate[ym] = d; btn.textContent = '저장 중…'; btn.disabled = true;
+    await syncMonthToHist(null);
+    H = await histLoad(); g = H.groups[histKey(biz, 'lec', ym)]; sp = g && g.specs ? g.specs[gian] : null;
+    if (!sp) { render(); say('처리 현황에 반영하지 못했습니다(강사 명부·수업을 확인하세요).'); return; }
+  } else {
+    const n = (sp.rows || []).filter(r => !rowPaid(sp, r)).length;
+    if (!confirm(`${ymText(ym)} 「${gian}」: 미지출 ${n}명을 ${dText(d)} 지출로 표시할까요?`)) return;
+    btn.textContent = '저장 중…'; btn.disabled = true;
+  }
+  specPaySync(sp); let n = 0;
+  sp.rows.forEach(r => { if (!r.paid) { r.paid = true; r.payDate = d; n++; } });
+  specPaySync(sp); await histSave(); render();
+  say(`${ymText(ym)} 「${gian}」 ${n}명을 ${dText(d)} 지출로 표시했습니다 · 처리 현황에도 반영됨`);
+}
 function drawTimeline() {
   const box = $('tlBox'); if (!box) return;
   const base = syOf(work.ym) + tlYearOff, months = syMonths(base), cur = work.ym, today = todayYm();
@@ -4069,6 +4117,7 @@ function drawTimeline() {
   }
   const srcs = [...new Set([...syMonths(base - 1), ...months])].filter(k => k !== cur && (lesOf(k).length || tlSpecLines(tlSpec(k)).length)).sort().reverse();
   const act = `<div class="ma"><div class="ma-h"><b>${+cur.slice(0, 4)}년 ${M}월</b><span>수업 <b>${les.length}건</b></span><span>강사 <b>${people}명</b></span><span>총액 <b>${fmtN(tot)}원</b></span>${st}</div>
+    ${tlPayRow(cur, les, sp, tot)}
     <div class="ma-b"><button type="button" class="ghost" data-tlsync="1">처리 현황에 반영</button>
       <details class="ma-from"><summary>다른 달에서 가져오기</summary><div>${srcs.length ? srcs.map(k => `<button type="button" data-tlfrom="${k}">${ymText(k)} <span class="st-src">${lesOf(k).length ? '수업 ' + lesOf(k).length + '건' : '기록 ' + specSumTxt(tlSpec(k))}</span></button>`).join('') : '<span class="st-src" style="padding:6px">가져올 달이 없습니다</span>'}</div></details>
       ${sp && tlSpecLines(sp).length ? `<button type="button" class="ghost" data-tlrec="1">기록에서 수업 가져오기</button>` : ''}
@@ -4078,9 +4127,12 @@ function drawTimeline() {
       <span class="tl-nav"><button type="button" class="st-lnk" data-tly="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-tly="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
     <div class="tl-g">${months.map(cell).join('')}</div></div>${act}`;
 }
+$('paper').addEventListener('change', e => { if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value; });
 $('paper').addEventListener('click', e => {
   if (mode !== 'edit') return;
-  const b = e.target.closest('[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe]'); if (!b) return;
+  const b = e.target.closest('[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay]'); if (!b) return;
+  if (b.dataset.tlpay) { tlPay(b, false); return; }
+  if (b.dataset.tlunpay) { tlPay(b, true); return; }
   if (b.dataset.tlsync) { syncMonthToHist(b); return; }
   if (b.dataset.tly) { tlYearOff += +b.dataset.tly; drawTimeline(); return; }
   if (b.dataset.tlfrom) { const d = b.closest('details'); if (d) d.open = false; copyMonthTo(b.dataset.tlfrom); return; }
