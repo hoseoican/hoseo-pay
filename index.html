@@ -787,7 +787,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-8';
+const APP_VERSION = '2026.12.03-9';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -5872,7 +5872,7 @@ function ledParse(wbk) {
   for (const sn of wbk.SheetNames) {
     const rows = XLSX.utils.sheet_to_json(wbk.Sheets[sn], { header: 1, raw: true, defval: null });
     if (!main) { const f = ledFind(rows, { use: /^사용일자$/, pay: /^지출일자$/, name: /^세부내용$|^성명$|^강사명$/, amt: /^총합$|^금액$|^청구액$/, opt_role: /^역할$/, opt_kind: /^구분$/, opt_prog: /^프로그램$/, opt_unit: /^단가$/, opt_hrs: /^시간$/, opt_done: /^지출여부$/, opt_note: /^비고$/ }); if (f) { main = { sn, rows, ...f }; continue; } }
-    if (!ins) { const f = ledFind(rows, { use: /^사용일자$/, name: /^이름$|^성명$/, amt: /^총합$|^금액$/, opt_id: /^식별번호$/, opt_pay: /^지출일자$/ }); if (f) ins = { sn, rows, ...f }; }
+    if (!ins) { const f = ledFind(rows, { use: /^사용일자$/, name: /^이름$|^성명$/, amt: /^총합$|^금액$/, opt_id: /^식별번호$/, opt_pay: /^지출일자$/, opt_done: /^지출여부$/, opt_note: /^비고$/ }); if (f) ins = { sn, rows, ...f }; }
   }
   if (!main) throw new Error('사용 현황표 머리글(사용일자·지출일자·세부내용·총합)을 찾지 못했습니다');
   // 보험료: 같은 달·같은 이름 → 산재·고용 합계, 식별번호 앞 6자리
@@ -5885,8 +5885,11 @@ function ledParse(wbk) {
       if (!mm || !amt) return;
       if (!name) { insSkip++; insSkipAmt += amt; return; }
       const ty = String(typeCol >= 0 ? r[typeCol] ?? '' : '');
-      const k = mm.m + '|' + name, o = insMap.get(k) || { i: 0, g: 0 };
+      const k = mm.m + '|' + name, o = insMap.get(k) || { i: 0, g: 0, pd: '', paid: true, note: '' };
       if (/고용/.test(ty)) o.g += amt; else o.i += amt;
+      o.pd = o.pd || (ins.idx.pay >= 0 ? ledDate(r[ins.idx.pay]) : '');
+      if (ins.idx.done >= 0) o.paid = o.paid && (r[ins.idx.done] === true || /^(true|o|○|y|예|완료)$/i.test(String(r[ins.idx.done] ?? '').trim()));
+      if (!o.note && ins.idx.note >= 0) o.note = String(r[ins.idx.note] ?? '').trim();
       insMap.set(k, o);
       const id = String(ins.idx.id >= 0 ? r[ins.idx.id] ?? '' : '').replace(/\D/g, '');
       if (id.length >= 6 && !birth.has(name)) birth.set(name, id.length === 12 ? '0' + id.slice(0, 5) : id.slice(0, 6));
@@ -5922,7 +5925,8 @@ function ledParse(wbk) {
     out[ym] = [...M.values()].sort((a, b) => (a.pd || '9') < (b.pd || '9') ? -1 : (a.pd || '9') > (b.pd || '9') ? 1 : a.name.localeCompare(b.name, 'ko')).map(o => {
       const t = otherTax(o.amt), ik = m + '|' + o.name, I = !used.has(ik) && insMap.get(ik) || { i: 0, g: 0 };
       used.add(ik);
-      return { name: o.name, jumin: birth.get(o.name) || '', kind: [...o.roles].join('·'), amt: o.amt, it: t.it, lt: t.lt, ins1: I.i, ins2: I.g, net: o.amt - t.it - t.lt - I.i - I.g,
+      const insX = I.i || I.g ? { insPd: I.pd || '', insPaid: !!I.paid, insNote: I.note || '' } : {};
+      return { ...insX, name: o.name, jumin: birth.get(o.name) || '', kind: [...o.roles].join('·'), amt: o.amt, it: t.it, lt: t.lt, ins1: I.i, ins2: I.g, net: o.amt - t.it - t.lt - I.i - I.g,
         bank: '', acct: '', detail: o.lines.map(l => `${l.role ? l.role + ' ' : ''}${l.prog}${l.unit && l.hrs ? ` ${fmtN(l.unit)}원×${l.hrs}시간` : ''} = ${fmtN(l.amt)}원`).join('\n'),
         payDate: o.pd, paid: o.done, prog: [...o.progs].join(', '), place: o.note, kindPlace: [...o.kinds].join(', '), lines: o.lines };
     });
@@ -5970,51 +5974,103 @@ async function ledgerImport(file) {
     msg.style.color = ''; msg.textContent = `사용 현황표를 반영했습니다 · ${yms.length}개월 · 기안 ${nG}개 · ${L.n}줄 · ${L.people}명 · ${fmtN(L.total)}원` + (L.skip ? ` · 금액·사용일자가 없어 뺀 줄 ${L.skip}개` : '') + (L.insSkip ? ` · 보험료 시트에서 이름이 없는 ${L.insSkip}줄(${fmtN(L.insSkipAmt)}원)은 사람에 붙이지 못해 뺌` : '');
   } catch (e) { console.error(e); msg.style.color = '#dc2626'; msg.textContent = '사용 현황표를 읽지 못했습니다: ' + (e.message || e); }
 }
-// 쌓인 기록 → 사용 현황표 모양 엑셀 (강사료 · 강사보험료 시트)
+// 쌓인 기록 → 센터 「사용 현황표」 양식 엑셀(시트 「강사료_지차체」 · 「강사보험료」, 머리글·서식·합계 수식 그대로)
+// gs = 내보낼 달 기록(강사료). 연번 = 학년도 달 순서(3월 1 … 2월 12)
+const ledNo = ym => (+ym.slice(5) - 3 + 12) % 12 + 1;
+function ledgerRowsOf(gs) {
+  const L = [], I = [];
+  gs.forEach(g => {
+    const no = ledNo(g.ym), use = `${+g.ym.slice(5)}월`;
+    specList(g).forEach(([gk, sp]) => {
+      (sp.rows || []).forEach(r => {
+        const pd = rowPd(sp, r), paid = rowPaid(sp, r), note = sp.src === 'ledger' ? (r.place || '') : (gk || '');
+        const ipd = r.insPd !== undefined ? r.insPd : pd, ipaid = r.insPaid !== undefined ? r.insPaid : paid;   // 보험료는 사용 현황표의 보험료 지출일자·지출여부가 있으면 그것
+        const lines = sp.src === 'ledger' ? (r.lines || []) : (sp.lines || []).filter(l => l.name === r.name);
+        const kindOf = l => l.kind || (/초등학교$/.test(l.school || '') ? '초등학교' : l.school ? '센터' : '');
+        if (lines.length) lines.forEach(l => L.push({ ym: g.ym, no, use, pd, kind: kindOf(l), role: l.role || r.kind || '', name: r.name, prog: l.prog || '', unit: l.unit || 0, hrs: l.hrs || 0, amt: l.amt || 0, paid, note }));
+        else L.push({ ym: g.ym, no, use, pd, kind: '', role: r.kind || '', name: r.name, prog: r.prog || '', unit: 0, hrs: 0, amt: r.amt, paid, note });
+        const role = lines[0] ? lines[0].role || r.kind || '' : r.kind || '', kd = lines[0] ? kindOf(lines[0]) : '';
+        if (r.ins1) I.push({ ym: g.ym, no, use, pd: ipd, kind: kd, role, type: '산재보험료(0.33%)', name: r.name, id: String(r.jumin || '').slice(0, 6), amt: r.ins1, paid: ipaid, note: r.insNote !== undefined ? r.insNote : note });
+        if (r.ins2) I.push({ ym: g.ym, no, use, pd: ipd, kind: kd, role, type: '고용보험료(0.8%)', name: r.name, id: String(r.jumin || '').slice(0, 6), amt: r.ins2, paid: ipaid, note: r.insNote !== undefined ? r.insNote : note });
+      });
+    });
+  });
+  const ord = (a, b) => a.ym.localeCompare(b.ym) || (a.pd || '9').localeCompare(b.pd || '9') || a.note.localeCompare(b.note, 'ko') || a.name.localeCompare(b.name, 'ko');
+  L.sort(ord); I.sort(ord);
+  return { L, I };
+}
+async function ledgerBook(gs) {
+  const { L, I } = ledgerRowsOf(gs);
+  const wbx = new ExcelJS.Workbook();
+  const AR = { name: 'Arial', size: 11 }, MG = { name: '맑은 고딕', size: 11 }, thin = { style: 'thin', color: { argb: 'FF000000' } }, box = { top: thin, left: thin, bottom: thin, right: thin };
+  const WON = '[$₩-412]#,##0', C = { horizontal: 'center', vertical: 'middle' };
+  const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } });
+  const isNb = biz === 'nb';
+  const setCell = (ws, ref, v, st = {}) => { const c = ws.getCell(ref); c.value = v; Object.assign(c, st); return c; };
+  const head = (ws, cols, from = 2) => cols.forEach((t, i) => { const c = ws.getRow(4).getCell(from + i); c.value = t; c.font = { ...AR, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = fill('FF134F5C'); c.alignment = C; c.border = box; });
+  const title = (ws, text, to) => { ws.mergeCells(`B2:${to}2`); setCell(ws, 'B2', text, { font: { name: 'Arial', size: 18, bold: true, color: { argb: 'FF0C343D' } }, alignment: C }); };
+  const dv = (ws, col, from, to, list) => { for (let r = from; r <= to; r++) ws.getCell(`${col}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${list}"`], showErrorMessage: true }; };
+  const dText2 = d => d ? `${+d.slice(0, 4)}. ${+d.slice(5, 7)}. ${+d.slice(8)}.` : '';
+
+  // 강사료_지차체
+  const ws = wbx.addWorksheet('강사료_지차체', { views: [{ state: 'frozen', ySplit: 5, showGridLines: true }] });
+  [4.3, 6, 15.9, 16.1, 14.3, 12.7, 10.3, 32.6, 11.7, 8.8, 15.4, 13.9, 16.6].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  ws.getRow(1).height = 12.75; ws.getRow(2).height = 51; ws.getRow(3).height = 15; ws.getRow(4).height = 15; ws.getRow(5).height = 19.5;
+  title(ws, isNb ? '호서대 강사료_지차체 사용 현황표 (교육ㆍ연구 프로그램 개발ㆍ운영비)' : `호서대 강사료 사용 현황표 (${bizName()})`, 'M');
+  head(ws, ['연번', '사용일자', '지출일자', '구분', '역할', '세부내용', '프로그램', '단가', '시간', '총합', '지출여부', '비고']);
+  const last = 5 + Math.max(L.length, 1);
+  const tot = L.reduce((a, x) => a + x.amt, 0), spent = L.reduce((a, x) => a + (x.paid ? x.amt : 0), 0);
+  setCell(ws, 'K5', { formula: `SUM(K6:K${last})`, result: tot }, { font: { ...AR, size: 13, bold: true }, fill: fill('FFCFE2F3'), border: box, numFmt: WON, alignment: { horizontal: 'right', vertical: 'middle' } });
+  setCell(ws, 'L5', { formula: `SUMIF(L6:L${last},TRUE,K6:K${last})`, result: spent }, { font: { ...AR, size: 13, bold: true }, fill: fill('FFCFE2F3'), border: box, numFmt: WON, alignment: { vertical: 'middle' } });
+  L.forEach((x, k) => {
+    const r = 6 + k, row = ws.getRow(r); row.height = 19.5;
+    const put = (col, v, st = {}) => { const c = row.getCell(col); c.value = v === '' ? null : v; c.font = st.font || AR; c.border = box; c.alignment = st.alignment || C; if (st.numFmt) c.numFmt = st.numFmt; if (st.fill) c.fill = st.fill; };
+    put(2, x.no, { font: { ...AR, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fill('FF45818E') });
+    put(3, x.use); put(4, dText2(x.pd)); put(5, x.kind); put(6, x.role);
+    put(7, x.name, { font: MG }); put(8, x.prog, { font: MG });
+    put(9, x.unit || '', { numFmt: WON }); put(10, x.hrs || '', { numFmt: '#,##0' });
+    put(11, x.unit && x.hrs && x.unit * x.hrs === x.amt ? { formula: `PRODUCT(I${r}:J${r})`, result: x.amt } : x.amt, { font: { ...AR, bold: true }, numFmt: WON, alignment: { horizontal: 'right', vertical: 'middle' } });
+    put(12, !!x.paid); put(13, x.note);
+  });
+  dv(ws, 'E', 6, last, '초등학교,집합교육,센터'); dv(ws, 'F', 6, last, '주강사,보조강사');
+  ws.autoFilter = `B4:M${last}`;
+
+  // 강사보험료
+  const wi = wbx.addWorksheet('강사보험료', { views: [{ state: 'frozen', ySplit: 4 }] });
+  [4.3, 6, 15.9, 16.1, 14.4, 12.7, 20.9, 10.3, 14.3, 15.4, 10.3, 26, 32.3].forEach((w, i) => { wi.getColumn(i + 1).width = w; });
+  for (let r = 1; r <= 5; r++) wi.getRow(r).height = r === 1 ? 12.75 : 15.75;
+  title(wi, isNb ? '호서대 강사보험료 사용 현황표 (교육ㆍ연구 프로그램 개발ㆍ운영비)' : `호서대 강사보험료 사용 현황표 (${bizName()})`, 'L');
+  head(wi, ['연번', '사용일자', '지출일자', '구분', '역할', '구분', '이름', '식별번호', '총합', '지출여부', '비고', '개인 합계']);
+  const lastI = 5 + Math.max(I.length, 1);
+  const itot = I.reduce((a, x) => a + x.amt, 0), ispent = I.reduce((a, x) => a + (x.paid ? x.amt : 0), 0);
+  setCell(wi, 'J5', { formula: `SUM(J6:J${lastI})`, result: itot }, { font: { ...AR, size: 13, bold: true }, fill: fill('FFCFE2F3'), border: box, numFmt: WON });
+  setCell(wi, 'K5', { formula: `SUMIF(K6:K${lastI},TRUE,J6:J${lastI})`, result: ispent }, { font: { ...AR, size: 13, bold: true }, fill: fill('FFCFE2F3'), border: box, numFmt: WON });
+  setCell(wi, 'L5', null, { font: { ...AR, size: 13, bold: true }, fill: fill('FFCFE2F3'), border: box });
+  // 개인 합계: 달마다 첫 줄에 그 달 보험료 합계, 둘째 줄에 「○월」(센터 양식과 같은 모양)
+  const firstOf = {}, lastOf = {}; I.forEach((x, k) => { if (firstOf[x.ym] === undefined) firstOf[x.ym] = k; lastOf[x.ym] = k; });
+  I.forEach((x, k) => {
+    const r = 6 + k, row = wi.getRow(r); row.height = 15.75;
+    const put = (col, v, st = {}) => { const c = row.getCell(col); c.value = v === '' ? null : v; c.font = st.font || AR; c.border = st.border === false ? undefined : box; c.alignment = st.alignment || C; if (st.numFmt) c.numFmt = st.numFmt; if (st.fill) c.fill = st.fill; };
+    put(2, x.no, { font: { ...AR, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fill('FF45818E') });
+    put(3, x.use); put(4, dText2(x.pd)); put(5, x.kind); put(6, x.role);
+    put(7, x.type, { fill: fill('FFFFFFFF') }); put(8, x.name, { fill: fill('FFFFFFFF') }); put(9, x.id, { fill: fill('FFFFFFFF') });
+    put(10, x.amt, { font: MG, numFmt: WON, alignment: { horizontal: 'right', vertical: 'middle' } });
+    put(11, !!x.paid); put(12, x.note);
+    if (k === firstOf[x.ym]) { const c = row.getCell(13); c.value = { formula: `SUM(J${r}:J${6 + lastOf[x.ym]})`, result: I.slice(k, lastOf[x.ym] + 1).reduce((a, y) => a + y.amt, 0) }; c.font = { name: 'Arial', size: 10 }; c.fill = fill('FFFFFF00'); c.numFmt = WON; }
+    else if (k === firstOf[x.ym] + 1) { const c = row.getCell(13); c.value = x.use; c.font = { name: 'Arial', size: 10 }; }
+  });
+  dv(wi, 'E', 6, lastI, '초등학교,월봉센터,센터,입찰수수료'); dv(wi, 'F', 6, lastI, '주강사,보조강사'); dv(wi, 'G', 6, lastI, '고용보험료(0.8%),산재보험료(0.33%)');
+  wi.autoFilter = `B4:L${lastI}`;
+  return { buf: await wbx.xlsx.writeBuffer(), nL: L.length, nI: I.length };
+}
 async function ledgerExport() {
   const H = await histLoad();
   const gs = Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec' && Object.keys(g.specs).length).sort((a, b) => a.ym < b.ym ? -1 : 1);
   if (!gs.length) { alert('내보낼 지급 명세가 없습니다.'); return; }
   if (typeof ExcelJS === 'undefined') { alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; }
-  const L = [], I = [];
-  gs.forEach((g, gi) => {
-    const no = gi + 1, use = `${+g.ym.slice(5)}월`;
-    specList(g).forEach(([gk, sp]) => {
-      const note = gk || '';
-      const payOf = r => ({ pd: rowPd(sp, r), paid: rowPaid(sp, r) });
-      (sp.rows || []).forEach(r => {
-        const P = payOf(r);
-        const lines = sp.src === 'ledger' ? (r.lines || []) : (sp.lines || []).filter(l => l.name === r.name);
-        const kindOf = l => l.kind || (/초등학교$/.test(l.school || '') ? '초등학교' : l.school ? '센터' : '');
-        if (lines.length) lines.forEach(l => L.push([no, use, P.pd ? dText(P.pd) : '', kindOf(l), l.role || r.kind || '', r.name, l.prog || '', l.unit || '', l.hrs || '', l.amt, P.paid, sp.src === 'ledger' ? (r.place || note) : note]));
-        else L.push([no, use, P.pd ? dText(P.pd) : '', '', r.kind || '', r.name, r.prog || '', '', '', r.amt, P.paid, note]);
-        const role = lines[0] ? lines[0].role || r.kind || '' : r.kind || '', kd = lines[0] ? kindOf(lines[0]) : '';
-        if (r.ins1) I.push([no, use, P.pd ? dText(P.pd) : '', kd, role, '산재보험료(0.33%)', r.name, String(r.jumin || '').slice(0, 6), r.ins1, P.paid, note]);
-        if (r.ins2) I.push([no, use, P.pd ? dText(P.pd) : '', kd, role, '고용보험료(0.8%)', r.name, String(r.jumin || '').slice(0, 6), r.ins2, P.paid, note]);
-      });
-    });
-  });
-  const wbx = new ExcelJS.Workbook(), font = { name: '맑은 고딕', size: 10 }, thin = { style: 'thin', color: { argb: 'FF999999' } }, box = { top: thin, left: thin, bottom: thin, right: thin };
-  const sheet = (name, title, head, widths, rows, iAmt, iDone) => {
-    const ws = wbx.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 5 }] });
-    ws.getColumn(1).width = 2; widths.forEach((w, i) => { ws.getColumn(i + 2).width = w; });
-    ws.getCell('B2').value = title; ws.getCell('B2').font = { ...font, size: 14, bold: true };
-    const h = ws.getRow(4); head.forEach((t, i) => { const c = h.getCell(i + 2); c.value = t; c.font = { ...font, bold: true }; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = box; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } }; });
-    const tot = ws.getRow(5);
-    tot.getCell(iAmt + 2).value = rows.reduce((a, r) => a + (+r[iAmt] || 0), 0);
-    tot.getCell(iDone + 2).value = rows.reduce((a, r) => a + (r[iDone] ? +r[iAmt] || 0 : 0), 0);
-    [iAmt, iDone].forEach(i => { const c = tot.getCell(i + 2); c.numFmt = '#,##0'; c.font = { ...font, bold: true }; });
-    rows.forEach((r, k) => {
-      const row = ws.getRow(6 + k);
-      r.forEach((v, i) => { const c = row.getCell(i + 2); c.value = v === '' ? null : v; c.font = font; c.border = box; if (typeof v === 'number') c.numFmt = '#,##0'; c.alignment = { vertical: 'middle', horizontal: typeof v === 'number' || typeof v === 'boolean' ? (typeof v === 'boolean' ? 'center' : 'right') : 'left' }; });
-    });
-    return ws;
-  };
-  sheet('강사료', `호서대 강사료 사용 현황표 (${bizName()})`, ['연번', '사용일자', '지출일자', '구분', '역할', '세부내용', '프로그램', '단가', '시간', '총합', '지출여부', '비고'], [6, 9, 13, 10, 10, 10, 30, 9, 7, 11, 9, 20], L, 9, 10);
-  sheet('강사보험료', `호서대 강사보험료 사용 현황표 (${bizName()})`, ['연번', '사용일자', '지출일자', '구분', '역할', '구분', '이름', '식별번호', '총합', '지출여부', '비고'], [6, 9, 13, 10, 10, 18, 10, 11, 10, 9, 20], I, 8, 9);
-  const buf = await wbx.xlsx.writeBuffer(), y = gs[gs.length - 1].ym.slice(0, 4);
+  const { buf, nL, nI } = await ledgerBook(gs), y = gs[gs.length - 1].ym.slice(0, 4);
   startDownload(new Blob([buf], { type: XLSX_MIME }), `강사료_사용현황표_${bizName()}_${y}_${bkDay()}.xlsx`);
-  $('msg').style.color = ''; $('msg').textContent = `사용 현황표로 내보냈습니다 · ${gs.length}개월 · 강사료 ${L.length}줄 · 보험료 ${I.length}줄 — [다운로드] 폴더(Ctrl+J)`;
+  $('msg').style.color = ''; $('msg').textContent = `사용 현황표로 내보냈습니다 · ${gs.length}개월 · 강사료 ${nL}줄 · 보험료 ${nI}줄 — [다운로드] 폴더(Ctrl+J)`;
 }
 $('paper').addEventListener('change', async e => {
   const t = e.target;
@@ -6078,6 +6134,14 @@ $('paper').addEventListener('click', async e => {
     for (const f of og.files) await idb.del('hf:' + f.id).catch(() => {});
     delete H.groups[histKey(biz, part, openYm)]; statOpen = '';
     await histSave(); render(); return;
+  }
+  if (t.dataset.specx && !isFee()) {   // 강사료: 센터 사용 현황표 양식으로 이 달만
+    if (typeof ExcelJS === 'undefined') { alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; }
+    const { buf, nL, nI } = await ledgerBook([og]);
+    const nm = `강사료_사용현황표_${bizName()}_${openYm.replace('-', '년')}월.xlsx`;
+    startDownload(new Blob([buf], { type: XLSX_MIME }), nm);
+    $('msg').style.color = ''; $('msg').textContent = `「${nm}」(으)로 저장했습니다 · 강사료 ${nL}줄 · 보험료 ${nI}줄 — [다운로드] 폴더(Ctrl+J)`;
+    return;
   }
   if (t.dataset.specx) {
     if (typeof XLSX === 'undefined') { alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; }
