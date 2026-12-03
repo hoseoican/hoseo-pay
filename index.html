@@ -846,7 +846,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-16';
+const APP_VERSION = '2026.12.03-17';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4866,8 +4866,14 @@ function loadBizFields() {
 function setBiz(b) {
   if (b === biz) return;
   const wasHwp = srcHwp;
+  const wasDraft = draftOn();
+  draftLastBy[biz] = wasDraft ? draftCur : '';   // 사업마다 마지막에 열던 엑셀 기안
   biz = b; lsSet('biz', biz); syncBizUI(); loadBizFields(); fixYm();
   dropAiswWb();   // 신청서 자료는 사업마다 따로이므로 다른 사업의 표는 비움
+  if (wasDraft) { wb = null; lastSig = ''; singleText = ''; loadedFname = ''; noteMemo = {}; excluded = new Set(); linkedOff = new Set(); forcedOn = new Set(); $('sheet').innerHTML = ''; clearAutoFname(); }   // 기안(엑셀)은 사업 구분별
+  wsetBizSwitch(true); gbOpen = false;
+  const back = draftLastBy[b] && drafts.find(x => x.id === draftLastBy[b] && x.biz === b);
+  if (back && !srcHwp) { draftCur = ''; draftOpen(back.id); return; }   // 돌아오면 그 사업에서 열던 엑셀 기안을 다시
   if (b === 'aisw') {
     if (curApps().length && (wasHwp || srcInternal || !wb)) applyAisw();
   } else {
@@ -6301,7 +6307,7 @@ $('paper').addEventListener('click', async e => {
    IndexedDB 'drafts' = { cur, list:[{id, biz, name, fname, state:{ex, lo, fo, note, titleUser, fname}, at}] }, 파일 내용은 'dbuf:' + id
    ===================================================================== */
 let drafts = [], draftCur = '', draftTimer = null;
-var draftsLoaded = false, hwpAutoStart = false;   // hwpAutoStart: 시작할 때 신청서 자료를 자동으로 적용했는지
+var draftsLoaded = false, hwpAutoStart = false, draftLastBy = {};   // hwpAutoStart: 시작할 때 신청서 자료를 자동으로 적용했는지
 const draftNow = () => drafts.find(d => d.id === draftCur) || null;
 function draftOn() { try { return !!(wb && !srcInternal && !srcHwp && draftNow()); } catch (e) { return false; } }
 function gianName(fname) {   // 파일 이름에서 연·월·「강사료」를 뺀 나머지
@@ -6370,7 +6376,7 @@ function gianEntries() {
   const m = new Map();
   const get = n => { if (!m.has(n)) m.set(n, { name: n, ex: null, man: null }); return m.get(n); };
   drafts.filter(d => d.biz === biz).forEach(d => { const e = get(d.name); if (!e.ex || (d.at || '') > (e.ex.at || '')) e.ex = d; });
-  if (typeof wsReady !== 'undefined' && wsReady) wsets.list.forEach(w => { const e = get(w.name); if (!e.man) e.man = w; });
+  if (typeof wsReady !== 'undefined' && wsReady) wsBizList().forEach(w => { const e = get(w.name); if (!e.man) e.man = w; });
   const out = [...m.values()];
   out.forEach(e => {
     e.at = [e.ex && e.ex.at, e.man && e.man.at].filter(Boolean).sort().pop() || '';
@@ -6423,7 +6429,7 @@ function gianOpenEntry(name, src) {
   gbOpen = false; gbMenu = ''; gbQ = '';
   let use = src || (mode === 'edit' ? 'man' : e.ex && e.man ? ((e.ex.at || '') >= (e.man.at || '') ? 'ex' : 'man') : e.ex ? 'ex' : 'man');
   if (use === 'man' && !e.man) {   // 수기 입력 화면에서 엑셀만 있는 기안 → 같은 이름의 빈 수기 기안을 만듦
-    const id = 'w' + Date.now().toString(36); wsets.list.push({ id, name, work: wsNewWork(name), state: null }); e.man = wsets.list[wsets.list.length - 1];
+    const id = 'w' + Date.now().toString(36); wsets.list.push({ id, biz, name, work: wsNewWork(name), state: null }); e.man = wsets.list[wsets.list.length - 1];
   }
   if (use === 'ex') { e.ex.at = new Date().toISOString(); draftOpen(e.ex.id); }
   else { e.man.at = new Date().toISOString(); wsetOpen(e.man.id, mode !== 'edit'); }
@@ -6499,15 +6505,32 @@ var wsets = { cur: '', list: [] }, wsRaw, wsReady = false, wsTimer = null;
 const wsetNow = () => wsets.list.find(x => x.id === wsets.cur) || null;
 const wsetHasLessons = it => !!(it && it.work && Object.values(it.work.lessons || {}).some(L => (L || []).some(x => hasName(x.name))));
 const wsNewWork = (proj, roster) => ({ ym: (work && work.ym) || prevYM(), mainLabel: (work && work.mainLabel) || '주강사', proj: proj || '', roster: roster || [], lessons: {} });
-function wsetsPersist() { clearTimeout(wsTimer); wsTimer = setTimeout(() => idb.set('workSets', { cur: wsets.cur, list: wsets.list.map(({ sig, ...x }) => x) }).catch(e => console.error(e)), 500); }
+const wsBizList = () => wsets.list.filter(x => (x.biz || 'nb') === biz);   // 지금 사업 구분의 수기 기안
+function wsetsPersist() { clearTimeout(wsTimer); if (wsets.cur) { wsets.curBy = wsets.curBy || {}; const it = wsetNow(); if (it) wsets.curBy[it.biz || 'nb'] = it.id; } wsTimer = setTimeout(() => idb.set('workSets', { cur: wsets.cur, curBy: wsets.curBy || {}, list: wsets.list.map(({ sig, ...x }) => x) }).catch(e => console.error(e)), 500); }
 function wsetsInit() {
   if (wsReady || !workLoaded || wsRaw === undefined) return;
-  if (wsRaw && Array.isArray(wsRaw.list) && wsRaw.list.length) { wsets = { cur: wsRaw.cur, list: wsRaw.list }; if (!wsetNow()) wsets.cur = wsets.list[0].id; }
-  else { const id = 'w' + Date.now().toString(36); wsets = { cur: id, list: [{ id, name: exactName(work.proj) || '수기 입력', work, state: null }] }; }
-  wsetNow().work = work;   // 지금 기안 = workData(가장 최근 내용)
+  if (wsRaw && Array.isArray(wsRaw.list) && wsRaw.list.length) { wsets = { cur: wsRaw.cur, curBy: wsRaw.curBy || {}, list: wsRaw.list }; }
+  else { const id = 'w' + Date.now().toString(36); wsets = { cur: id, curBy: {}, list: [{ id, biz: 'nb', name: exactName(work.proj) || '수기 입력', work, state: null }] }; }
+  wsets.list.forEach(x => { if (!x.biz) x.biz = 'nb'; });   // 예전 수기 기안은 초등돌봄·교육 것으로
+  const curIt = wsetNow();
+  if (curIt) { curIt.work = work; if (!wsets.curBy[curIt.biz]) wsets.curBy[curIt.biz] = curIt.id; }   // 지금 기안 = workData(가장 최근 내용)
+  if (!curIt || curIt.biz !== biz) { wsReady = true; wsetBizSwitch(true); draftBar(); return; }   // 시작 사업이 다르면 그 사업의 기안으로
   wsReady = true; wsetsPersist(); draftBar();
 }
 function wsetSync() { if (!wsReady) return; const it = wsetNow(); if (it) { it.work = work; wsetsPersist(); } }
+// 사업 구분을 바꾸면 그 사업의 수기 기안(마지막에 보던 것)으로 work를 바꿈 — 없으면 빈 기안을 만듦
+function wsetBizSwitch(quiet) {
+  if (!wsReady) return;
+  const cur = wsetNow(); if (cur && cur.biz === biz) return;
+  if (cur) { cur.work = work; wsets.curBy[cur.biz || 'nb'] = cur.id; }
+  let it = wsets.list.find(x => x.id === wsets.curBy[biz] && x.biz === biz) || wsBizList()[0];
+  if (!it) { it = { id: 'w' + Date.now().toString(36), biz, name: '수기 입력', work: wsNewWork(''), state: null, at: new Date().toISOString() }; it.work.roster = []; it.work.lessons = {}; wsets.list.push(it); }
+  wsets.cur = it.id; selLes.clear(); selRos.clear();
+  work = it.work; if (!/^\d{4}-\d{2}$/.test(work.ym || '')) work.ym = prevYM(); work.roster = work.roster || []; work.lessons = work.lessons || {};
+  idb.set('workData', work).catch(() => {}); wsetsPersist();
+  if (srcInternal) { if (hasLessons()) { lastSig = ''; applyInternal(); } else { wb = null; srcInternal = false; lastSig = ''; loadedFname = ''; singleText = ''; $('sheet').innerHTML = ''; } }
+  if (!quiet) draftBar();
+}
 function wsetOpen(id, apply) {
   const it = wsets.list.find(x => x.id === id); if (!it) return;
   if (id === wsets.cur && !(apply && !srcInternal)) { draftBar(); return; }   // 이미 열린 기안
@@ -6534,7 +6557,7 @@ function wsetAdd() {
   const name = v.trim(), cur = wsetNow();
   const copy = cur && (cur.work.roster || []).length && confirm(`지금 기안 「${cur.name}」의 강사 명단 ${cur.work.roster.length}명을 새 기안에 복사할까요?\n(수업은 비어 있는 상태로 시작합니다)`);
   const id = 'w' + Date.now().toString(36);
-  wsets.list.push({ id, name, work: wsNewWork(name, copy ? JSON.parse(JSON.stringify(cur.work.roster)) : []), state: null, at: new Date().toISOString() });
+  wsets.list.push({ id, biz, name, work: wsNewWork(name, copy ? JSON.parse(JSON.stringify(cur.work.roster)) : []), state: null, at: new Date().toISOString() });
   wsetOpen(id, false);
 }
 function wsetRename(id) {
@@ -6548,8 +6571,8 @@ function wsetDelete(id, skipAsk) {
   const nR = (it.work.roster || []).length, nL = Object.values(it.work.lessons || {}).reduce((a, L) => a + (L || []).filter(x => hasName(x.name)).length, 0);
   if (!skipAsk && !confirm(`수기 입력 기안 「${it.name}」을(를) 지울까요?\n강사 명단 ${nR}명과 수업 ${nL}건이 함께 지워집니다. (처리 현황의 기록은 그대로)`)) return;
   wsets.list = wsets.list.filter(x => x !== it);
-  if (!wsets.list.length) { const nid = 'w' + Date.now().toString(36); wsets.list.push({ id: nid, name: '수기 입력', work: wsNewWork(''), state: null }); }
-  if (wsets.cur === id) { wsets.cur = ''; wsetOpen(wsets.list[0].id, srcInternal); }
+  if (!wsBizList().length) { const nid = 'w' + Date.now().toString(36); const nw = wsNewWork(''); nw.roster = []; wsets.list.push({ id: nid, biz, name: '수기 입력', work: nw, state: null }); }
+  if (wsets.cur === id) { wsets.cur = ''; wsetOpen(wsBizList()[0].id, srcInternal); }
   wsetsPersist(); render();
 }
 
@@ -6563,7 +6586,7 @@ async function histToManual() {
     if (g.ym >= o.last) { o.last = g.ym; o.names = [...new Set((sp.rows || []).map(r => r.name))]; }
     info.set(k, o);
   }));
-  const have = new Set(wsets.list.map(x => x.name));
+  const have = new Set(wsBizList().map(x => x.name));
   const list = [...info.entries()].filter(([k]) => !have.has(k)).sort((a, b) => b[1].last.localeCompare(a[1].last) || a[0].localeCompare(b[0], 'ko'));
   if (!list.length) { alert('수기 입력에 추가할 새 기안이 없습니다. (처리 현황의 기안이 이미 모두 수기 입력 기안에 있습니다)'); return; }
   let d = $('tmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'tmDlg'; document.body.appendChild(d); }
@@ -6577,7 +6600,7 @@ async function histToManual() {
     pick.forEach(k => {
       const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
       const roster = withNames ? info.get(k).names.map(n => ({ name: n, jumin: '', tel: '', bank: '', acct: '', addr: '' })) : [];
-      wsets.list.push({ id, name: k, work: wsNewWork(k, roster), state: null });
+      wsets.list.push({ id, biz, name: k, work: wsNewWork(k, roster), state: null });
     });
     wsetsPersist(); d.close(); draftBar();
     $('msg').style.color = ''; $('msg').textContent = pick.length ? `수기 입력 기안 ${pick.length}개를 추가했습니다 (${pick.join(', ')}) — 「자료 등록 › 수기 입력」에서 기안을 골라 수업을 입력하세요.${withNames ? ' 강사 명단은 이름만 들어 있으니 주민번호·계좌를 채워 주세요.' : ''}` : '추가하지 않았습니다.';
