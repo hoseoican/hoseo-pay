@@ -406,7 +406,10 @@
   /* 내역 검토 단계 막대 (강사서류 흐름 탭과 같은 모양) */
   .flow { display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 5px; overflow-x: auto; margin: 0 0 12px; }
   .flow[hidden] { display: none; }
-  @media print { .flow, #gianBar { display: none !important; } }
+  @media print { .flow, #gianBar, #rvMonths { display: none !important; } }
+  #rvMonths { margin: -4px 0 12px; }
+  #rvMonths .tl { margin: 0; }
+  #rvMonths .tl-c.rv-file .tl-b { color: #6b4040; }
   .flow button { flex: 1 0 150px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 9px 14px 11px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; text-align: left; cursor: pointer; color: var(--ink); }
   .flow button:hover { background: #F6F1F0; }
   .flow button.on { background: #FBF0F0; box-shadow: inset 0 -3px 0 var(--hs); }
@@ -630,6 +633,7 @@
     <button type="button" id="closeFile" style="display:none;margin-left:12px;padding:3px 12px;font-size:12px;background:#dc2626">업로드 파일 삭제</button></div>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.hwpx,.hwp" multiple style="display:none">
   <div id="gianBar" hidden></div>
+  <div id="rvMonths" hidden></div>
 
   <div id="optCard">
   <div class="row" id="viewRow">
@@ -902,7 +906,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-22';
+const APP_VERSION = '2026.12.03-23';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -1868,7 +1872,7 @@ const DEF = {
 function render() {
   const paper = $('paper'), msg = $('msg');
   if ((mode === 'info' || mode === 'days') && document.activeElement !== $('title')) $('title').value = curTitle();
-  draftTrack(); draftBar(); revFlow();
+  draftTrack(); draftBar(); revFlow(); rvMonths();
   updCloseBtn();
   msg.style.color = '';
   lastDays = null; lastInfo = null;
@@ -6774,6 +6778,62 @@ async function gianMergeOpen(target) {
     $('msg').style.color = ''; $('msg').textContent = `「${target}」에 ${pick.join(', ')}을(를) 합쳤습니다.` + (left.length ? ` 같은 이름의 기안이 이미 있어 그대로 둔 것: ${left.join(', ')} — 필요 없으면 보관하세요.` : '');
   };
 }
+/* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
+   수기 기안 = 그 달 수업(work.ym), 엑셀 기안 = 같은 이름으로 불러온 그 달 파일(파일 이름의 ○월), 기록만 있는 달 = 처리 현황 그 달 */
+var rvYearOff = 0;
+function rvMonthOfDraft(d) { const m = /(\d{1,2})\s*월/.exec(d.fname || ''); return m ? +m[1] : 0; }
+function rvData(name, k) {
+  const w = (typeof wsReady !== 'undefined' && wsReady) ? wsBizList().find(x => x.name === name) : null;
+  const W = w ? (w.id === wsets.cur ? work : w.work) : null;
+  const les = W ? (W.lessons[k] || []).filter(L => hasName(L.name)) : [];
+  const M = +k.slice(5), ex = drafts.filter(d => d.biz === biz && d.name === name && rvMonthOfDraft(d) === M).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0] || null;
+  let sp = null; try { const g = HIST && HIST.groups[histKey(biz, 'lec', k)]; sp = g && g.specs ? g.specs[name] || null : null; } catch (e) {}
+  return { w, les, ex, sp };
+}
+function rvMonths() { try { rvDraw(); } catch (e) { const el = $('rvMonths'); if (el) el.hidden = true; } }   // 처음 불러오는 중(아직 정의 전)에는 숨김
+function rvDraw() {
+  const el = $('rvMonths'); if (!el) return;
+  const name = (typeof gianCurName === 'function') ? gianCurName() : '';
+  const show = isReview(mode) && !isFee() && !printing && !!name && (draftOn() || srcInternal);
+  el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
+  const { y, m } = curYM(), cur = `${y}-${pad2(m)}`, today = todayYm();
+  const base = syOf(cur) + (rvYearOff || 0), months = syMonths(base);
+  const cell = k => {
+    const { les, ex, sp } = rvData(name, k), M = +k.slice(5);
+    const kind = k === today ? 'now' : k < today ? 'past' : 'next';
+    const lab = k === cur ? '검토 중' : kind === 'now' ? '이번 달' : kind === 'past' ? '지난' : '예정';
+    const big = les.length ? `수업 ${les.length}건` : ex ? '엑셀 파일' : sp ? fmtN(sumOf(sp.rows || [], r => r.amt)) : '–';
+    const sub = sp ? specPayTxt(sp) : les.length ? `<span>${fmtN(lesTot(les))}원</span>` : ex ? `<span>${esc(ex.fname)}</span>` : '';
+    const has = les.length || ex || sp;
+    return `<button type="button" class="tl-c tl-${kind}${k === cur ? ' tl-cur' : ''}${has ? '' : ' empty'}${!les.length && ex ? ' rv-file' : ''}" data-rvm="${k}" title="${has ? ymText(k) + ' 내역 보기' : '자료 없음'}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
+  };
+  el.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(name)}</b><span class="st-src">${base}학년도 · 검토할 달을 고르세요</span>
+      <span class="tl-nav"><button type="button" class="st-lnk" data-rvy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-rvy="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
+    <div class="tl-g">${months.map(cell).join('')}</div></div>`;
+}
+async function rvGo(k) {
+  const name = gianCurName(), { y, m } = curYM(), cur = `${y}-${pad2(m)}`; if (!name || k === cur) return;
+  const { w, les, ex, sp } = rvData(name, k), say = t => { $('msg').style.color = ''; $('msg').textContent = t; };
+  const toMan = () => {   // 수기 기안의 그 달 수업으로
+    if (!srcInternal || !wsetNow() || wsetNow().id !== w.id) gianOpenEntry(name, 'man');
+    work.ym = k; selLes.clear(); saveWork(); maybeApplyInternal(); rvYearOff = 0; render();
+    say(`「${name}」 ${ymText(k)} 수업으로 검토합니다.`);
+  };
+  if (srcInternal && les.length) return toMan();
+  if (ex) { rvYearOff = 0; await draftOpen(ex.id); render(); say(`「${name}」 ${ymText(k)} 엑셀 파일(${ex.fname})로 검토합니다.`); return; }
+  if (les.length) return toMan();
+  if (sp) {
+    statYm = k; statOpenG.add(name);
+    const r = document.querySelector('#modes input[value="stat"]'); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
+    render(); say(`${ymText(k)}에는 「${name}」 수업·파일이 없어 처리 현황 기록을 펼쳤습니다.`); return;
+  }
+  say(`${ymText(k)}에는 「${name}」 자료가 없습니다. 수기 입력에서 그 달 수업을 넣거나 그 달 엑셀 파일을 불러오세요.`);
+}
+$('rvMonths').addEventListener('click', e => {
+  const b = e.target.closest('[data-rvm],[data-rvy]'); if (!b) return;
+  if (b.dataset.rvy) { rvYearOff += +b.dataset.rvy; rvMonths(); return; }
+  rvGo(b.dataset.rvm);
+});
 $('gianBar').addEventListener('click', e => {
   e.stopPropagation();   // 목록을 다시 그려도 바깥 클릭으로 보아 닫히지 않게
   const x = e.target.closest('#gsBtn,#gsArch,[data-gsrc],[data-gmenu],[data-gact],.gs-row,#gianAdd,#wAdd,#gsQ'); if (!x) return;
