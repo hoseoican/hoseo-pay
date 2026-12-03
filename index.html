@@ -313,6 +313,48 @@
   .dbbtn i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.35); }
   .dbbtn.on i { background: #4ade80; } .dbbtn.bad i { background: #f87171; }
   .dbbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 처리 현황 */
+  #paper.statp { background: none; box-shadow: none; padding: 0; font-family: inherit; }
+  .stat { font-size: 13.5px; color: var(--ink); }
+  .stat .st-top { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; flex-wrap: wrap; }
+  .stat .st-top select { padding: 6px 9px; font-size: 14px; font-weight: 700; }
+  .stat .st-src { color: var(--mute); font-size: 12.5px; }
+  .stat .st-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 16px; }
+  .stat .st-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat .st-card small { display: block; color: var(--mute); font-size: 12px; font-weight: 600; }
+  .stat .st-card b { display: block; font-size: 21px; margin-top: 3px; letter-spacing: -.3px; }
+  .stat .st-card b.warn { color: #B42318; }
+  .stat .st-card span { color: var(--mute); font-size: 12px; }
+  .stat h4 { margin: 18px 0 8px; font-size: 14.5px; color: var(--hs-d); }
+  .stat table.st { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stat table.st th { background: #FBF6F6; color: #5b4c4d; font-size: 12.5px; font-weight: 700; padding: 7px 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  .stat table.st td { padding: 7px 9px; border-bottom: 1px solid #f1ecec; vertical-align: middle; }
+  .stat table.st td.num, .stat table.st th.num { text-align: right; white-space: nowrap; }
+  .stat table.st tr:last-child td { border-bottom: 0; }
+  .stat table.st tr.sum td { font-weight: 700; background: #FCFAFA; }
+  .stat table.st tr.sel td { background: #FBF0F0; }
+  .stat table.st button { padding: 3px 10px; font-size: 12px; }
+  .stat .ok { color: #15803d; font-weight: 700; }
+  .stat .no { color: #9ca3af; }
+  .stat .st-act { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 0; }
+  .stat .st-empty { padding: 18px; text-align: center; color: var(--mute); background: #fff; border: 1px dashed var(--line); border-radius: 10px; }
+  .stat .st-det { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #FCFAFA; }
+  .stat .st-det h5 { margin: 0 0 8px; font-size: 13.5px; }
+  .stat .st-scroll { overflow-x: auto; }
+  /* 백업 */
+  .bkbtn span small { opacity: .75; font-weight: 500; margin-left: 4px; }
+  .bkbtn.warn i { background: #fbbf24; }
+  #bkDlg { border: 0; border-radius: 14px; padding: 22px 24px; width: min(540px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  #bkDlg::backdrop { background: rgba(30,10,10,.45); }
+  #bkDlg h3 { margin: 0 0 6px; font-size: 17px; color: var(--hs-d); }
+  #bkDlg h4 { margin: 14px 0 6px; font-size: 13.5px; }
+  #bkDlg .bknote { margin: 0 0 4px; font-size: 12.5px; color: #B42318; }
+  #bkDlg .opt { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; margin: 0 0 6px; font-size: 13px; cursor: pointer; }
+  #bkDlg .opt input { margin-top: 3px; }
+  #bkDlg .opt small { display: block; color: var(--mute); font-size: 12px; }
+  #bkDlg .bkrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  #bkDlg .bkrow button { padding: 7px 13px; font-size: 13px; }
+  #bkMsg { min-height: 18px; margin: 10px 0 8px; font-size: 12.5px; }
   #dbDlg { border: 0; border-radius: 14px; padding: 22px 24px; width: min(520px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   #dbDlg::backdrop { background: rgba(30,10,10,.45); }
   #dbDlg h3 { margin: 0 0 6px; font-size: 17px; color: var(--hs-d); }
@@ -341,6 +383,8 @@
   </div>
   <nav id="nav">
     <div class="modes" id="modes">
+      <div class="navg"><span>⓪</span>현황</div>
+      <label><input type="radio" name="mode" value="stat">처리 현황</label>
       <div class="navg"><span>①</span>자료 등록</div>
       <label id="tabHwp"><input type="radio" name="mode" value="hwp">지급신청서 접수</label>
       <label><input type="radio" name="mode" value="edit">수기 입력</label>
@@ -356,7 +400,7 @@
       <label><input type="radio" name="mode" value="reg">인력 등록</label>
     </div>
   </nav>
-  <div class="sidefoot"><button type="button" id="dbBtn" class="dbbtn" title="데이터베이스(Supabase) 연결"><i></i><span id="dbState">DB 미연결</span></button><div class="ver" id="verSide"></div></div>
+  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><button type="button" id="dbBtn" class="dbbtn" title="데이터베이스(Supabase) 연결"><i></i><span id="dbState">DB 미연결</span></button><div class="ver" id="verSide"></div></div>
 </aside>
 <main id="main">
 <div class="panel">
@@ -414,6 +458,9 @@
     </div>
   </div>
 
+  <div id="statRow" style="display:none;margin-bottom:10px">
+    <span class="hint tip" tabindex="0">귀속 연월별 접수·지급 진행과 저장한 파일<i class="ti">i</i><span class="tipbody">위쪽 「사업 구분」과 강사료/자문료 구분별로 봅니다.<br><b>진행 현황</b>: 고른 달에 접수한 지급신청서 건수, 「확인」 표시가 남은 건수, 각 단계 파일을 저장했는지와 저장한 때.<br><b>월별 지급 이력</b>: 파일을 저장할 때마다 그 달(파일의 귀속 연월) 기록에 <b>지급 명세</b>(사람별 청구액·기타소득세·산재·고용·실지급액)와 <b>저장한 파일</b>이 함께 남습니다. 같은 이름의 파일을 다시 저장하면 새 파일로 바뀝니다. 기록은 이 PC 브라우저에만 있으므로 「데이터 백업·복원」으로 백업하세요.</span></span>
+  </div>
   <div id="hwpRow" style="display:none;margin-bottom:10px">
     <span class="hint tip" tabindex="0">강사별 <b>인건비 지급 신청서(.hwpx·.hwp)</b>를 한꺼번에 끌어다 놓으면 <b>모든 탭이 자동으로</b> 만들어집니다 · 자동 저장<i class="ti">i</i><span class="tipbody">주강사·보조강사가 낸 <b>인건비 지급 신청서(한글 .hwpx·.hwp)</b>를 여러 개 한꺼번에 끌어다 놓으세요. 넣은 신청서는 맨 위에서 고른 <b>사업(초등돌봄·교육/AISW)</b>의 자료로 저장됩니다. 신청서의 인적사항·일시·장소·내용·산출근거·금액·계좌번호를 읽어 강사정보·월별 수업일수·대량청구 일괄등록·대량청구 신청서를 만듭니다.<br>같은 학교·프로그램·일자의 주강사와 보조강사는 월별 수업일수에서 한 줄로 묶입니다. 같은 사람의 같은 수업 신청서를 다시 넣으면 새 내용으로 바뀝니다(고친 파일을 다시 넣으면 됩니다).<br>넣은 자료는 달별로 이 브라우저에 저장되어 아래 「연간 지급 내역」에서 확인할 수 있습니다. 주민번호·계좌번호가 들어 있으니 공용 PC에서는 주의하세요. 암호를 건 문서와 배포용 문서는 읽을 수 없습니다.</span></span>
     <div class="row" style="margin:8px 0 6px">
@@ -617,6 +664,23 @@
 <footer class="copy"><img src="data:image/png;base64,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" alt="" style="height:16px;vertical-align:-3px;margin-right:5px">© 호서대학교 앵커늘봄총괄센터 · 만든이 이지훈 · <span id="verFoot"></span></footer>
 </main>
 </div>
+<dialog id="bkDlg">
+  <form method="dialog">
+    <h3>데이터 백업·복원</h3>
+    <p class="bknote">주민등록번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.</p>
+    <h4>지금 백업 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">이 PC 브라우저에 저장된 자료를 파일 하나(.zip)로 저장합니다: 접수한 지급신청서·강사 이력, 수기 입력, 인력 등록 직접 입력, 월별 지급 이력(명세·파일), 등록한 양식, 화면 설정. 데이터베이스 연결 정보·암호 문구는 넣지 않습니다.</span></span></h4>
+    <div class="bkrow"><button type="button" id="bkNow" autofocus>백업 파일 다운로드</button><span id="bkLast" class="hint"></span></div>
+    <h4>자동 백업</h4>
+    <label class="opt"><input type="radio" name="bkMode" value="off"><span>끄기</span></label>
+    <label class="opt"><input type="radio" name="bkMode" value="dir"><span>지정 폴더 자동 저장<small>자료가 바뀌고 2분 뒤 고른 폴더에 그날 파일로 저장 · 14일 지난 백업은 지움</small></span></label>
+    <div class="bkrow" style="margin:0 0 6px 28px"><button type="button" class="ghost" id="bkPickDir">폴더 선택</button><span id="bkDirName" class="hint"></span></div>
+    <label class="opt"><input type="radio" name="bkMode" value="daily"><span>하루 1회 자동 다운로드<small>그날 처음 자료가 바뀌거나 프로그램을 열 때 [다운로드] 폴더로 저장</small></span></label>
+    <h4>복원 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody"><b>합치기</b>: 지금 자료는 그대로 두고 백업에만 있는 신청서·강사·달·기록·설정을 더합니다.<br><b>덮어쓰기</b>: 지금 이 PC의 자료를 모두 지우고 백업 파일 내용으로 바꿉니다.<br>복원이 끝나면 화면을 다시 엽니다.</span></span></h4>
+    <div class="bkrow"><label><input type="radio" name="bkHow" value="merge" checked> 합치기</label><label><input type="radio" name="bkHow" value="over"> 덮어쓰기</label><button type="button" class="ghost" id="bkRestoreBtn">백업 파일 선택</button><input type="file" id="bkFile" accept=".zip" hidden></div>
+    <div id="bkMsg"></div>
+    <div class="bkrow" style="justify-content:flex-end"><button type="submit" class="ghost">닫기</button></div>
+  </form>
+</dialog>
 <dialog id="dbDlg">
   <form method="dialog" id="dbForm">
     <h3>데이터베이스 연결 (Supabase)</h3>
@@ -639,7 +703,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03';
+const APP_VERSION = '2026.12.03-2';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -753,7 +817,8 @@ function setMode(m) {
     l.classList.toggle('on', r.checked);
   });
   $('title').value = m === 'info' || m === 'days' ? curTitle() : titles[m] ?? '';
-  const ins = m === 'ins', pay = m === 'pay', edit = m === 'edit', acq = m === 'acq', reg = m === 'reg', app = m === 'app', hwp = m === 'hwp';
+  const ins = m === 'ins', pay = m === 'pay', edit = m === 'edit', acq = m === 'acq', reg = m === 'reg', app = m === 'app', hwp = m === 'hwp', stat = m === 'stat';
+  $('statRow').style.display = stat ? 'block' : 'none';
   $('noteRow').style.display = m === 'days' ? 'flex' : 'none';
   $('priv').style.display = m === 'info' ? 'flex' : 'none';
   $('btnXlsx').style.display = m === 'days' ? '' : 'none';
@@ -765,10 +830,12 @@ function setMode(m) {
   $('regRow').style.display = reg ? 'block' : 'none';
   $('appRow').style.display = app ? 'block' : 'none';
   $('hwpRow').style.display = hwp ? 'block' : 'none';
-  $('btnPrint').style.display = pay || edit || reg || app || hwp ? 'none' : '';
-  $('allRow').style.display = pay || edit || reg || app || hwp ? 'none' : 'flex';
-  $('saveRow').style.display = edit || hwp ? 'none' : 'flex';
-  const plain = ins || pay || edit || acq || reg || app || hwp;
+  $('btnPrint').style.display = pay || edit || reg || app || hwp || stat ? 'none' : '';
+  $('allRow').style.display = pay || edit || reg || app || hwp || stat ? 'none' : 'flex';
+  $('saveRow').style.display = edit || hwp || stat ? 'none' : 'flex';
+  $('paper').classList.toggle('statp', stat);
+  $('optCard').style.display = stat ? 'none' : '';
+  const plain = ins || pay || edit || acq || reg || app || hwp || stat;
   $('sheetLbl').style.display = plain ? 'none' : '';
   $('titleLbl').style.display = plain ? 'none' : '';
   $('searchRow').style.display = plain ? 'none' : 'flex';
@@ -788,7 +855,7 @@ function modeChrome(m) {   // 위쪽 제목·한 줄 설명과 오른쪽 위 저
   const mm = MODE_META[m] || ['', m, ''];
   $('phStep').textContent = mm[0]; $('phName').textContent = mm[1];
   // 탭 맨 앞 안내(ⓘ)는 화면 이름 옆으로
-  const row = { hwp: 'hwpRow', edit: 'editRow', ins: 'insRow', acq: 'acqRow', pay: 'payRow', app: 'appRow', reg: 'regRow' }[m];
+  const row = { stat: 'statRow', hwp: 'hwpRow', edit: 'editRow', ins: 'insRow', acq: 'acqRow', pay: 'payRow', app: 'appRow', reg: 'regRow' }[m];
   const tip = row && $(row).querySelector(':scope > .hint.tip');
   if (tip) tip.dataset.intro = '1';
   $('phTip').innerHTML = tip ? tip.outerHTML : '';
@@ -799,6 +866,7 @@ const BIZ_LOGO = {
 };
 function showBizLogo() { const l = BIZ_LOGO[biz] || BIZ_LOGO.nb, im = document.getElementById('bizLogo'); if (im) { im.src = l[0]; im.alt = l[1]; im.className = 'biz-' + biz; } }
 var MODE_META = {
+  stat: ['⓪ 현황', '처리 현황', '귀속 연월별 접수·지급 진행과 저장한 파일·지급 명세를 봅니다.'],
   hwp:  ['① 자료 등록', '지급신청서 접수', '강사가 낸 인건비 지급 신청서(.hwpx·.hwp)를 넣으면 강사정보부터 신청서까지 모든 탭이 만들어집니다.'],
   edit: ['① 자료 등록', '수기 입력', '엑셀 없이 강사 명단과 이번 달 수업만 입력하면 모든 탭이 자동으로 계산됩니다.'],
   info: ['② 내역 검토', '강사 인적사항', '불러온 자료의 강사별 인적사항과 청구액을 확인합니다. 체크를 끈 사람은 인쇄·저장에서 빠집니다.'],
@@ -1321,6 +1389,7 @@ async function downloadXlsx(buf, defName, ext = '.xlsx', suffix = '_전체') {
       });
       const w = await h.createWritable(); await w.write(blob); await w.close();
       rememberSave(h.name, blob, 'pick');
+      histAdd(blob, h.name, defName, ext);
       return h.name;
     } catch (err) {
       if (err && err.name === 'AbortError') return null;      // 사용자가 [취소]
@@ -1330,6 +1399,7 @@ async function downloadXlsx(buf, defName, ext = '.xlsx', suffix = '_전체') {
   }
   startDownload(blob, name);
   rememberSave(name, blob, 'dl', pickErr);
+  histAdd(blob, name, defName, ext);
   return name;
 }
 /* --- 저장 확인: 탭마다 마지막으로 저장한 파일이 어디로 갔는지 보여 주고, 다운로드 폴더로 다시 받을 수 있게 --- */
@@ -1612,7 +1682,8 @@ function render() {
   paper.style.setProperty('--fs', fsz + 'px');
   paper.style.width = '';
   updKindCounts();
-  $('drop').hidden = isFee() && mode !== 'hwp';   // 자문료는 지급신청서로만 접수
+  $('drop').hidden = (isFee() && mode !== 'hwp') || mode === 'stat';   // 자문료는 지급신청서로만 접수
+  if (mode === 'stat') { renderStat(); return; }
   if (mode === 'ins') { renderIns(); return; }
   if (mode === 'pay') { renderPay(); return; }
   if (mode === 'edit') { renderEdit(); return; }
@@ -2310,7 +2381,7 @@ function fillInsSheet(wbx, groups) {
 const PAY_FMT_DEFAULT = '<25.P4C.25.N2>_{지출일}_앵커늘봄_외부인건비(지자체)_{월}월_{이름}({학급}_2학기)';
 let payTpl = null;   // { name, buf, wb, banks: Map(은행명→코드), rate76 }
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} if (bkLsKey(k)) bkDirty(); };
 const lsJson = k => { try { return JSON.parse(lsGet(k, '{}')) || {}; } catch (e) { return {}; } };
 let payClassMemo = lsJson('payClassByName');   // 이름 → 학급
 let payBankMemo = lsJson('payBankByName');     // 이름 → 고친 은행명
@@ -2323,7 +2394,8 @@ const idb = {
     q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
   }),
   async get(k) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => ok(t.result); t.onerror = () => no(t.error); }); },
-  async set(k, v) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }); },
+  async set(k, v) { const db = await this.open(); if (!bkSkip(k)) bkDirty(); return new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }); },
+  async keys() { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('kv').objectStore('kv').getAllKeys(); t.onsuccess = () => ok(t.result); t.onerror = () => no(t.error); }); },
   async del(k) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }); }
 };
 
@@ -2886,7 +2958,7 @@ function appDefaults() {
 let appPart = 'lec';   // 지급 구분(모든 화면 공통): lec = 강사료, fee = 자문료(지급신청서의 지급구분 ☑ 가 강사료가 아닌 것)
 const isFee = () => appPart === 'fee';
 const bizName = () => biz === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육';
-const FEE_MODES = ['hwp', 'pay', 'app', 'reg'];   // 자문료에서 쓰는 화면
+const FEE_MODES = ['stat', 'hwp', 'pay', 'app', 'reg'];   // 자문료에서 쓰는 화면
 const kindApps = () => curApps().filter(a => !!a.fee === isFee());
 function feePeopleNow() { const P = aiswPersons(curApps().filter(a => a.fee)); P.forEach(p => { p.kind = [...new Set(p.apps.map(a => a.kind))].join('·'); }); return P; }
 const appTitleKey = () => bk(appPart === 'fee' ? 'appFeeTitle' : 'appTitle');
@@ -5437,6 +5509,374 @@ $('dbConnect').addEventListener('click', dbConnect);
 $('dbSyncNow').addEventListener('click', () => dbOn() ? dbSync() : dbStatus('먼저 연결하세요', true));
 $('dbOff').addEventListener('click', () => { DB.key = DB.mac = null; dbSetSes(null); lsSet('dbPass', ''); $('dbPass').value = ''; dbStatus('DB 미연결 (이 PC의 자료는 그대로 남습니다)'); $('dbState').textContent = 'DB 미연결'; });
 $('dbSqlCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(DB_SQL); dbStatus('초기 설정 SQL을 복사했습니다 — Supabase의 SQL Editor에 붙여 넣고 실행하세요'); } catch (e) { prompt('아래 내용을 복사하세요', DB_SQL); } });
+
+/* =====================================================================
+   월별 지급 이력: 파일을 저장할 때마다 (사업 · 강사료/자문료 · 귀속 연월) 기록에
+   지급 명세(사람별 청구액·공제·실지급액)와 저장한 파일을 함께 남김
+   IndexedDB 'payHist' = { groups: { 'nb|lec|2026-11': { biz, part, ym, spec, files:[{id, kind, name, at, size}] } } }
+   파일 내용은 'hf:' + id 키에 Blob으로
+   ===================================================================== */
+let HIST = null;
+async function histLoad() { if (!HIST) { HIST = (await idb.get('payHist').catch(() => null)) || {}; HIST.groups = HIST.groups || {}; } return HIST; }
+function histYM() {   // 파일의 귀속 연월: 탭의 연·월 칸, 없으면 지금 작업 중인 달
+  const g = (a, b) => { const y = parseInt($(a).value, 10), m = parseInt($(b).value, 10); return y > 2000 && m >= 1 && m <= 12 ? `${y}-${pad2(m)}` : ''; };
+  const v = { pay: () => g('payYear', 'payMonth'), reg: () => g('regYear', 'regMonth'), app: () => g('appYear', 'appMonth'), acq: () => g('acqY', 'acqM') }[mode];
+  const r = v ? v() : '';
+  if (r) return r;
+  const { y, m } = curYM(); return `${y}-${pad2(m)}`;
+}
+const histPart = () => FEE_MODES.includes(mode) && isFee() ? 'fee' : 'lec';
+const histKey = (b, part, ym) => `${b}|${part}|${ym}`;
+function histKind(defName, ext) {
+  if (ext === '.hwpx' || ext === '.zip') return '개인별 지급신청서(한글)';
+  if (/통합/.test(defName || '')) return '통합 저장';
+  return (MODE_META[mode] || [])[1] || mode;
+}
+// 지급 명세: 대량청구 일괄등록과 같은 계산(청구액·기타소득세·산재·고용)
+function histSpec() {
+  if (!wb && !isFee()) return null;
+  const msg = $('msg'), mt = msg.textContent, mc = msg.style.color;
+  let b = null;
+  try { b = buildPayRows(); } catch (e) { console.error(e); }
+  try { render(); } catch (e) { console.error(e); }   // 강사정보 계산에 쓴 화면을 원래대로
+  msg.textContent = mt; msg.style.color = mc;
+  if (!b || !b.rows || !b.rows.length) return null;
+  return { at: new Date().toISOString(), rows: b.rows.map(p => {
+    const t = otherTax(p.amt), d1 = p.ded1 || 0, d2 = p.ded2 || 0;
+    return { name: dn(p.name), jumin: p.jumin || '', kind: p.fee ? (p.feeKind || '자문료') : '', amt: p.amt || 0, it: t.it, lt: t.lt, ins1: d1, ins2: d2, net: (p.amt || 0) - t.it - t.lt - d1 - d2,
+      bank: (p.bank && p.bank.name) || p.bankSrc || '', acct: p.acct || '', detail: p.detail || '' };
+  }) };
+}
+function histAdd(blob, name, defName, ext) {
+  let ym, part, kind, sp;
+  try { ym = histYM(); part = histPart(); kind = histKind(defName, ext); sp = part === 'lec' && !['pay', 'reg', 'app'].includes(mode) && !wb ? null : histSpec(); }
+  catch (e) { console.error(e); return; }
+  const b0 = biz;
+  (async () => {
+    const H = await histLoad(), key = histKey(b0, part, ym);
+    const g = H.groups[key] || (H.groups[key] = { biz: b0, part, ym, spec: null, files: [] });
+    const old = g.files.filter(f => f.kind === kind && f.name === name);
+    for (const f of old) await idb.del('hf:' + f.id).catch(() => {});
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await idb.set('hf:' + id, blob);
+    g.files = g.files.filter(f => !old.includes(f));
+    g.files.push({ id, kind, name, at: new Date().toISOString(), size: blob.size });
+    if (sp) g.spec = sp;
+    g.updated = new Date().toISOString();
+    await idb.set('payHist', H);
+    if (mode === 'stat') render();
+  })().catch(e => console.error('지급 이력 기록 실패', e));
+}
+
+/* --- 처리 현황 화면 --- */
+let statYm = '', statOpen = '';
+const ymText = k => `${+k.slice(0, 4)}년 ${+k.slice(5)}월`;
+const atText = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}. ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+function statNowYm() {   // 지금 작업 중인 달: 지급신청서 → 수기 입력 → 불러온 엑셀 순
+  if (srcHwp) return aisw.ym || prevYM();
+  if (srcInternal || wb) { const { y, m } = curYM(); return `${y}-${pad2(m)}`; }
+  if (aisw.ym && bizApps().length) return aisw.ym;
+  if (/^\d{4}-\d{2}$/.test(work.ym || '') && hasLessons()) return work.ym;
+  return prevYM();
+}
+function statSteps() {
+  if (isFee()) return [
+    ['pay', '대량청구 일괄등록', ['대량청구 일괄등록']],
+    ['app', '지급신청서(증빙)', ['지급신청서(증빙)', '개인별 지급신청서(한글)']],
+    ['reg', '인력 등록', ['인력 등록']]];
+  const S = [['days', '강사 인적사항 · 월별 출강 내역', ['통합 저장', '월별 출강 내역', '강사 인적사항']]];
+  if (insOn()) S.push(['ins', '보험료 집계', ['보험료 집계', '통합 저장']]);
+  S.push(['acq', '피보험자격 취득신고', ['피보험자격 취득신고', '통합 저장']],
+    ['pay', '대량청구 일괄등록', ['대량청구 일괄등록']],
+    ['app', '지급신청서(증빙)', ['지급신청서(증빙)', '개인별 지급신청서(한글)']],
+    ['reg', '인력 등록', ['인력 등록']]);
+  return S;
+}
+function renderStat() {
+  const paper = $('paper'), msg = $('msg');
+  paper.style.width = 'calc(100% - 32px)';
+  msg.style.color = ''; msg.textContent = '';
+  histLoad().then(H => { if (mode === 'stat') drawStat(H); }).catch(e => { console.error(e); paper.innerHTML = '<div class="stat"><div class="st-empty">기록을 읽지 못했습니다.</div></div>'; });
+}
+function drawStat(H) {
+  const paper = $('paper'), part = isFee() ? 'fee' : 'lec', KN = isFee() ? '자문료' : '강사료';
+  const groups = Object.values(H.groups).filter(g => g.biz === biz && g.part === part);
+  const appsK = bizApps().filter(a => !!a.fee === isFee());
+  const nowYm = statNowYm();
+  const months = [...new Set([nowYm, ...groups.map(g => g.ym), ...appsK.map(a => a.ym)].filter(k => /^\d{4}-\d{2}$/.test(k)))].sort().reverse();
+  if (!statYm || !months.includes(statYm)) {   // 처음: 지금 작업 중인 달, 그 달에 아무 기록이 없으면 기록이 있는 가장 최근 달
+    const has = k => groups.some(g => g.ym === k) || appsK.some(a => a.ym === k);
+    statYm = has(nowYm) ? nowYm : (months.find(has) || nowYm);
+  }
+  const ym = statYm, g = H.groups[histKey(biz, part, ym)];
+  const apps = appsK.filter(a => a.ym === ym), chk = apps.filter(a => a.notes && a.notes.length).length;
+  const sp = g && g.spec, R = sp ? sp.rows : [];
+  const sum = f => R.reduce((a, r) => a + (f(r) || 0), 0);
+  const src = ym !== nowYm ? '' : srcHwp ? '지금 작업 자료: 지급신청서' : srcInternal ? '지금 작업 자료: 수기 입력' : wb ? `지금 작업 자료: ${loadedFname || '엑셀 파일'}` : '';
+  const files = g ? g.files.slice().sort((a, b) => a.at < b.at ? 1 : -1) : [];
+  const stepRows = statSteps().map(([m, label, kinds]) => {
+    const f = files.find(x => kinds.includes(x.kind));
+    return `<tr><td>${esc(label)}</td><td>${f ? `<span class="ok">저장</span> ${esc(atText(f.at))}` : '<span class="no">미저장</span>'}</td><td>${f ? esc(f.name) : ''}</td><td><button type="button" class="ghost" data-go="${m}">이동</button></td></tr>`;
+  }).join('');
+  const hist = groups.slice().sort((a, b) => a.ym < b.ym ? 1 : -1);
+  const histRows = hist.map(x => {
+    const r = x.spec ? x.spec.rows : [], s = f => r.reduce((a, y) => a + (f(y) || 0), 0), last = x.files.reduce((a, f) => f.at > a ? f.at : a, '');
+    return `<tr class="${x.ym === (statOpen || ym) ? 'sel' : ''}"><td><b>${ymText(x.ym)}</b></td><td class="num">${x.spec ? r.length + '명' : '-'}</td><td class="num">${x.spec ? fmtN(s(y => y.amt)) : '-'}</td><td class="num">${x.spec ? fmtN(s(y => y.it + y.lt + y.ins1 + y.ins2)) : '-'}</td><td class="num">${x.spec ? fmtN(s(y => y.net)) : '-'}</td><td class="num">${x.files.length}개</td><td>${esc(atText(last))}</td><td><button type="button" class="ghost" data-open="${x.ym}">보기</button></td></tr>`;
+  }).join('');
+  const openYm = statOpen || ym, og = H.groups[histKey(biz, part, openYm)];
+  let det = '';
+  if (og) {
+    const r = og.spec ? og.spec.rows : [], s = f => r.reduce((a, y) => a + (f(y) || 0), 0), ins = r.some(y => y.ins1 || y.ins2);
+    det = `<div class="st-det"><h5>${ymText(openYm)} ${KN} 지급 명세${og.spec ? ` <span class="st-src">(${esc(atText(og.spec.at))} 저장 기준)</span>` : ''}</h5>` +
+      (og.spec ? `<div class="st-scroll"><table class="st"><thead><tr><th>순번</th><th>성명</th><th>생년월일</th>${isFee() ? '<th>구분</th>' : ''}<th class="num">청구액</th><th class="num">소득세</th><th class="num">지방소득세</th>${ins ? '<th class="num">산재</th><th class="num">고용</th>' : ''}<th class="num">실지급액</th><th>은행</th><th>계좌번호</th></tr></thead><tbody>` +
+        r.map((y, i) => `<tr><td>${i + 1}</td><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td></tr>`).join('') +
+        `<tr class="sum"><td colspan="${isFee() ? 4 : 3}">합계 ${r.length}명</td><td class="num">${fmtN(s(y => y.amt))}</td><td class="num">${fmtN(s(y => y.it))}</td><td class="num">${fmtN(s(y => y.lt))}</td>${ins ? `<td class="num">${fmtN(s(y => y.ins1))}</td><td class="num">${fmtN(s(y => y.ins2))}</td>` : ''}<td class="num">${fmtN(s(y => y.net))}</td><td colspan="2"></td></tr></tbody></table></div>`
+        : '<div class="st-empty">지급 명세가 없습니다. 지급 청구 단계 파일을 저장하면 기록됩니다.</div>') +
+      `<h5 style="margin-top:12px">저장한 파일</h5>` +
+      (og.files.length ? `<table class="st"><thead><tr><th>구분</th><th>파일 이름</th><th>저장</th><th class="num">크기</th><th></th></tr></thead><tbody>` +
+        og.files.slice().sort((a, b) => a.at < b.at ? 1 : -1).map(f => `<tr><td>${esc(f.kind)}</td><td>${esc(f.name)}</td><td>${esc(atText(f.at))}</td><td class="num">${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(f.size / 1024)) + 'KB'}</td><td style="white-space:nowrap"><button type="button" data-dl="${f.id}">다운로드</button> <button type="button" class="ghost" data-del="${f.id}">삭제</button></td></tr>`).join('') + '</tbody></table>'
+        : '<div class="st-empty">저장한 파일이 없습니다.</div>') +
+      `<div class="st-act">${og.spec ? '<button type="button" class="ghost" data-specx="1">지급 명세 엑셀 저장</button>' : ''}<button type="button" class="ghost" data-delg="1">이 달 기록 삭제</button></div></div>`;
+  }
+  paper.innerHTML = `<div class="stat">
+    <div class="st-top"><label><b>귀속 연월</b> <select id="stYm">${months.map(k => `<option value="${k}"${k === ym ? ' selected' : ''}>${ymText(k)}</option>`).join('')}</select></label><span class="st-src">${esc(bizName())} · ${KN}${src ? ' · ' + esc(src) : ''}</span></div>
+    <div class="st-cards">
+      <div class="st-card"><small>접수 지급신청서</small><b>${apps.length}건</b><span>${apps.length ? fmtN(apps.reduce((a, x) => a + (x.amt || 0), 0)) + '원' : '지급신청서 접수 화면에서 등록'}</span></div>
+      <div class="st-card"><small>확인 필요</small><b class="${chk ? 'warn' : ''}">${chk}건</b><span>${chk ? '「확인」 표시가 남은 신청서' : '없음'}</span></div>
+      <div class="st-card"><small>지급 인원 · 청구액</small><b>${sp ? R.length + '명' : '-'}</b><span>${sp ? fmtN(sum(r => r.amt)) + '원' : '지급 청구 파일 저장 전'}</span></div>
+      <div class="st-card"><small>실지급액</small><b>${sp ? fmtN(sum(r => r.net)) : '-'}</b><span>${sp ? '공제 ' + fmtN(sum(r => r.it + r.lt + r.ins1 + r.ins2)) + '원' : ''}</span></div>
+    </div>
+    <h4>진행 현황</h4>
+    <table class="st"><thead><tr><th style="width:30%">단계</th><th style="width:16%">저장</th><th>마지막 파일</th><th style="width:70px"></th></tr></thead><tbody>
+      <tr><td>지급신청서 접수</td><td>${apps.length ? `<span class="ok">${apps.length}건</span>` : '<span class="no">없음</span>'}</td><td>${chk ? `<span style="color:#B42318">확인 필요 ${chk}건</span>` : ''}</td><td><button type="button" class="ghost" data-go="hwp">이동</button></td></tr>
+      ${stepRows}</tbody></table>
+    <h4>월별 지급 이력</h4>
+    ${hist.length ? `<table class="st"><thead><tr><th>귀속 연월</th><th class="num">인원</th><th class="num">청구액</th><th class="num">공제</th><th class="num">실지급액</th><th class="num">파일</th><th>마지막 저장</th><th></th></tr></thead><tbody>${histRows}</tbody></table>` : '<div class="st-empty">아직 기록이 없습니다. 각 단계에서 파일을 저장하면 귀속 연월별로 기록됩니다.</div>'}
+    ${det}</div>`;
+}
+$('paper').addEventListener('change', e => { if (e.target.id === 'stYm') { statYm = e.target.value; statOpen = ''; render(); } });
+$('paper').addEventListener('click', async e => {
+  if (mode !== 'stat') return;
+  const t = e.target.closest('button'); if (!t) return;
+  const H = await histLoad(), part = isFee() ? 'fee' : 'lec', openYm = statOpen || statYm, og = H.groups[histKey(biz, part, openYm)];
+  if (t.dataset.go) {
+    const m = t.dataset.go;
+    if (m !== 'hwp' && m !== 'edit') { if (biz === 'aisw' || srcHwp || (!wb && aiswLoaded && curApps().length)) maybeApplyAisw(); else maybeApplyInternal(); }
+    setMode(m); render(); return;
+  }
+  if (t.dataset.open) { statOpen = t.dataset.open; render(); return; }
+  if (!og) return;
+  if (t.dataset.dl) {
+    const f = og.files.find(x => x.id === t.dataset.dl), b = f && await idb.get('hf:' + f.id).catch(() => null);
+    if (!b) { alert('파일 내용을 찾지 못했습니다.'); return; }
+    startDownload(b, f.name); $('msg').textContent = `「${f.name}」을(를) [다운로드] 폴더로 보냈습니다.`; return;
+  }
+  if (t.dataset.del) {
+    const f = og.files.find(x => x.id === t.dataset.del); if (!f || !confirm(`「${f.name}」 기록을 삭제할까요?`)) return;
+    og.files = og.files.filter(x => x !== f); await idb.del('hf:' + f.id).catch(() => {});
+    await idb.set('payHist', H); render(); return;
+  }
+  if (t.dataset.delg) {
+    if (!confirm(`${ymText(openYm)} ${isFee() ? '자문료' : '강사료'} 지급 명세와 저장한 파일 ${og.files.length}개 기록을 모두 삭제할까요?`)) return;
+    for (const f of og.files) await idb.del('hf:' + f.id).catch(() => {});
+    delete H.groups[histKey(biz, part, openYm)]; statOpen = '';
+    await idb.set('payHist', H); render(); return;
+  }
+  if (t.dataset.specx) {
+    if (typeof XLSX === 'undefined') { alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; }
+    const r = og.spec.rows, ins = r.some(y => y.ins1 || y.ins2);
+    const head = ['순번', '성명', '생년월일', ...(isFee() ? ['구분'] : []), '청구액', '소득세', '지방소득세', ...(ins ? ['산재', '고용'] : []), '실지급액', '은행', '계좌번호', '청구내역'];
+    const aoa = [[`${ymText(openYm)} ${bizName()} ${isFee() ? '자문료' : '강사료'} 지급 명세`], [], head,
+      ...r.map((y, i) => [i + 1, y.name, String(y.jumin).slice(0, 6), ...(isFee() ? [y.kind] : []), y.amt, y.it, y.lt, ...(ins ? [y.ins1, y.ins2] : []), y.net, y.bank, y.acct, y.detail])];
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = head.map((h, i) => ({ wch: [5, 10, 9][i] || (h === '청구내역' ? 40 : 13) }));
+    const w = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w, ws, '지급 명세');
+    const blob = new Blob([XLSX.write(w, { type: 'array', bookType: 'xlsx' })], { type: XLSX_MIME });
+    startDownload(blob, `지급명세_${bizName()}_${isFee() ? '자문료' : '강사료'}_${openYm.replace('-', '년')}월.xlsx`);
+  }
+});
+
+/* =====================================================================
+   데이터 백업·복원 (IndexedDB 전체 + 이 프로그램의 설정)
+   ===================================================================== */
+function bkSkip(k) { return /^(dbSynced|bkDir)$/.test(k); }   // 백업·자동 저장 대상에서 뺄 IndexedDB 키
+function bkLsKey(k) {   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
+  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|regLec|regFee|insRatePct|pickSave)(_aisw)?$/.test(k);
+}
+function bkCfg() { try { return Object.assign({ mode: 'off', last: '' }, JSON.parse(localStorage.getItem('bkCfg') || '{}')); } catch (e) { return { mode: 'off', last: '' }; } }
+const bkCfgSet = c => { try { localStorage.setItem('bkCfg', JSON.stringify(c)); } catch (e) {} };
+function bkDay(d = new Date()) { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
+var bkTimer = null;
+function bkDirty() {
+  try {
+    const c = bkCfg();
+    if (c.mode === 'off' || (c.mode === 'daily' && c.last && c.last.slice(0, 10) === bkDay())) return;
+    clearTimeout(bkTimer); bkTimer = setTimeout(() => bkAuto(), 120000);
+  } catch (e) {}
+}
+async function bkEnc(v, bins) {
+  if (v instanceof Blob) { bins.push(v); return { $bin: bins.length - 1, t: 'Blob', type: v.type }; }
+  if (v instanceof ArrayBuffer) { bins.push(new Blob([v])); return { $bin: bins.length - 1, t: 'ArrayBuffer' }; }
+  if (ArrayBuffer.isView(v)) { bins.push(new Blob([v])); return { $bin: bins.length - 1, t: v.constructor.name }; }
+  if (v instanceof Date) return { $date: v.toISOString() };
+  if (Array.isArray(v)) { const o = []; for (const x of v) o.push(await bkEnc(x, bins)); return o; }
+  if (v && typeof v === 'object') { if (typeof FileSystemHandle !== 'undefined' && v instanceof FileSystemHandle) return null; const o = {}; for (const k of Object.keys(v)) o[k] = await bkEnc(v[k], bins); return o; }
+  return v;
+}
+async function bkDec(v, zip) {
+  if (Array.isArray(v)) { const o = []; for (const x of v) o.push(await bkDec(x, zip)); return o; }
+  if (v && typeof v === 'object') {
+    if ('$date' in v) return new Date(v.$date);
+    if ('$bin' in v) {
+      const f = zip.file('bin/' + v.$bin); const ab = f ? await f.async('arraybuffer') : new ArrayBuffer(0);
+      if (v.t === 'Blob') return new Blob([ab], { type: v.type || '' });
+      if (v.t === 'ArrayBuffer') return ab;
+      const C = self[v.t]; return C ? new C(ab) : new Uint8Array(ab);
+    }
+    const o = {}; for (const k of Object.keys(v)) o[k] = await bkDec(v[k], zip); return o;
+  }
+  return v;
+}
+async function bkMake() {
+  if (noZip()) throw new Error('압축 라이브러리를 불러오지 못했습니다');
+  const bins = [], kv = {};
+  for (const k of await idb.keys()) { if (bkSkip(k)) continue; kv[k] = await bkEnc(await idb.get(k), bins); }
+  const ls = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (bkLsKey(k)) ls[k] = localStorage.getItem(k); } } catch (e) {}
+  const zip = new JSZip();
+  const nApps = (kv.aiswData && kv.aiswData.apps || []).length;
+  zip.file('backup.json', JSON.stringify({ app: 'hoseo-pay', format: 1, version: APP_VERSION, created: new Date().toISOString(), apps: nApps, kv, ls }));
+  bins.forEach((b, i) => zip.file('bin/' + i, b));
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+}
+function bkShow(warn) {
+  const c = bkCfg(), last = c.last ? atText(c.last) : '';
+  $('bkState').innerHTML = `데이터 백업·복원<small>${warn ? esc(warn) : last ? '마지막 ' + esc(last) : '백업한 적 없음'}</small>`;
+  $('bkBtn').className = 'dbbtn bkbtn' + (warn ? ' warn' : c.last ? ' on' : '');
+  $('bkLast').textContent = c.last ? `마지막 백업 ${bkDay(new Date(c.last))} ${atText(c.last).split(' ').pop()}` : '백업한 적 없음';
+  document.querySelectorAll('input[name=bkMode]').forEach(r => { r.checked = r.value === c.mode; });
+}
+function bkDone() { const c = bkCfg(); c.last = new Date().toISOString(); bkCfgSet(c); bkShow(); }
+const bkMsg = (t, bad) => { $('bkMsg').textContent = t; $('bkMsg').style.color = bad ? '#B42318' : ''; };
+async function bkHasData() { try { return (await idb.keys()).some(k => !bkSkip(k)); } catch (e) { return false; } }
+async function bkAuto() {
+  const c = bkCfg();
+  try {
+    if (c.mode === 'dir') {
+      const h = await idb.get('bkDir').catch(() => null);
+      if (!h) { bkShow('자동 백업 폴더를 다시 선택하세요'); return; }
+      if (await h.queryPermission({ mode: 'readwrite' }) !== 'granted') { bkShow('자동 백업: 폴더 권한 허용 필요'); return; }
+      const blob = await bkMake(), name = `강사료시스템_백업_${bkDay()}.zip`;
+      const fh = await h.getFileHandle(name, { create: true }), w = await fh.createWritable(); await w.write(blob); await w.close();
+      const old = bkDay(new Date(Date.now() - 14 * 864e5));
+      for await (const [n, x] of h.entries()) { const m = /^강사료시스템_백업_(\d{4}-\d{2}-\d{2})\.zip$/.exec(n); if (x.kind === 'file' && m && m[1] < old) await h.removeEntry(n).catch(() => {}); }
+      bkDone();
+    } else if (c.mode === 'daily') {
+      if (c.last && c.last.slice(0, 10) === bkDay()) return;
+      if (!await bkHasData()) return;
+      startDownload(await bkMake(), `강사료시스템_백업_${bkDay()}.zip`); bkDone();
+    }
+  } catch (e) { console.error(e); bkShow('자동 백업 실패'); }
+}
+$('bkBtn').addEventListener('click', async () => {
+  bkShow(); bkMsg('');
+  const h = await idb.get('bkDir').catch(() => null);
+  $('bkDirName').textContent = h ? `「${h.name}」` : '';
+  if (typeof window.showDirectoryPicker !== 'function') { const r = document.querySelector('input[name=bkMode][value=dir]'); r.disabled = true; $('bkPickDir').disabled = true; $('bkDirName').textContent = '이 브라우저는 폴더 저장을 지원하지 않습니다(Chrome·Edge 사용)'; }
+  if (bkCfg().mode === 'dir' && h && await h.queryPermission({ mode: 'readwrite' }) !== 'granted') $('bkDirName').textContent = `「${h.name}」 — [폴더 선택]을 눌러 권한을 다시 허용하세요`;
+  $('bkDlg').showModal();
+});
+$('bkNow').addEventListener('click', async () => {
+  bkMsg('백업 파일을 만드는 중…');
+  try {
+    const blob = await bkMake(), d = new Date(), name = `강사료시스템_백업_${bkDay(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}.zip`;
+    let how = 'dl';
+    if (canPick && $('pick').checked) {
+      try { const fh = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: '백업 파일', accept: { 'application/zip': ['.zip'] } }] }); const w = await fh.createWritable(); await w.write(blob); await w.close(); how = 'pick'; }
+      catch (e) { if (e && e.name === 'AbortError') { bkMsg('백업을 취소했습니다.'); return; } }
+    }
+    if (how === 'dl') startDownload(blob, name);
+    bkDone(); bkMsg(`「${name}」(으)로 저장했습니다${how === 'dl' ? ' — [다운로드] 폴더(Ctrl+J)' : ''}.`);
+  } catch (e) { console.error(e); bkMsg('백업하지 못했습니다: ' + (e.message || e), true); }
+});
+document.querySelectorAll('input[name=bkMode]').forEach(r => r.addEventListener('change', async () => {
+  const c = bkCfg(); c.mode = r.value; bkCfgSet(c);
+  if (r.value === 'dir' && !await idb.get('bkDir').catch(() => null)) { bkMsg('[폴더 선택]으로 백업을 저장할 폴더를 고르세요.'); }
+  else bkMsg(r.value === 'off' ? '자동 백업을 껐습니다.' : r.value === 'daily' ? '하루 한 번 자동으로 백업 파일을 내려받습니다.' : '자료가 바뀌면 2분 뒤 고른 폴더에 저장합니다.');
+  bkShow(); if (r.value !== 'off') bkDirty();
+}));
+$('bkPickDir').addEventListener('click', async () => {
+  try {
+    let h = await idb.get('bkDir').catch(() => null);
+    if (h && await h.queryPermission({ mode: 'readwrite' }) !== 'granted' && await h.requestPermission({ mode: 'readwrite' }) === 'granted') { /* 같은 폴더 권한만 다시 허용 */ }
+    else h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'hoseo-pay-backup' });
+    await idb.set('bkDir', h);
+    const c = bkCfg(); c.mode = 'dir'; bkCfgSet(c);
+    $('bkDirName').textContent = `「${h.name}」`; bkShow();
+    bkMsg('저장 중…'); await bkAuto(); bkMsg(`「${h.name}」 폴더에 백업했습니다. 이후 자료가 바뀌면 2분 뒤 자동 저장합니다.`);
+  } catch (e) { if (e && e.name === 'AbortError') return; console.error(e); bkMsg('폴더를 고르지 못했습니다: ' + (e.message || e), true); }
+});
+$('bkRestoreBtn').addEventListener('click', () => { $('bkFile').value = ''; $('bkFile').click(); });
+$('bkFile').addEventListener('change', async () => {
+  const f = $('bkFile').files[0]; if (!f) return;
+  const over = document.querySelector('input[name=bkHow]:checked').value === 'over';
+  try {
+    if (noZip()) return;
+    const zip = await JSZip.loadAsync(await f.arrayBuffer()), jf = zip.file('backup.json');
+    if (!jf) throw new Error('이 프로그램의 백업 파일이 아닙니다');
+    const B = JSON.parse(await jf.async('string'));
+    if (B.app !== 'hoseo-pay') throw new Error('이 프로그램의 백업 파일이 아닙니다');
+    const when = B.created ? `${bkDay(new Date(B.created))} ${atText(B.created).split(' ').pop()}` : '';
+    if (!confirm(`백업 파일: ${when} (버전 ${B.version || '?'}) · 지급신청서 ${B.apps || 0}건\n\n` + (over ? '지금 이 PC의 자료를 모두 지우고 백업 내용으로 바꿉니다. 계속할까요?' : '지금 자료에 백업에만 있는 내용을 더합니다. 계속할까요?'))) return;
+    bkMsg('복원 중…');
+    const kv = {}; for (const k of Object.keys(B.kv || {})) kv[k] = await bkDec(B.kv[k], zip);
+    if (over) {
+      for (const k of await idb.keys()) if (!bkSkip(k)) await idb.del(k);
+      for (const k of Object.keys(kv)) await idb.set(k, kv[k]);
+      try { Object.keys(localStorage).filter(bkLsKey).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+      Object.entries(B.ls || {}).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch (e) {} });
+    } else {
+      for (const k of Object.keys(kv)) {
+        const cur = await idb.get(k).catch(() => undefined), v = kv[k];
+        if (cur === undefined || cur === null) { await idb.set(k, v); continue; }
+        if (k === 'aiswData') {
+          const ids = new Set((cur.apps || []).map(a => a.id));
+          cur.apps = [...(cur.apps || []), ...(v.apps || []).filter(a => !ids.has(a.id))];
+          cur.cv = { ...(v.cv || {}), ...(cur.cv || {}) };
+          await idb.set(k, cur);
+        } else if (k === 'workData') {
+          const key = r => (r.name || '') + '|' + String(r.jumin || '').replace(/\D/g, '');
+          const have = new Set((cur.roster || []).map(key));
+          cur.roster = [...(cur.roster || []), ...(v.roster || []).filter(r => !have.has(key(r)))];
+          cur.lessons = cur.lessons || {};
+          Object.entries(v.lessons || {}).forEach(([m, L]) => { if (!cur.lessons[m] || !cur.lessons[m].length) cur.lessons[m] = L; });
+          await idb.set(k, cur);
+        } else if (k === 'payHist') {
+          cur.groups = cur.groups || {};
+          Object.entries(v.groups || {}).forEach(([gk, g]) => {
+            const c = cur.groups[gk];
+            if (!c) { cur.groups[gk] = g; return; }
+            const ids = new Set(c.files.map(x => x.id)); c.files.push(...g.files.filter(x => !ids.has(x.id)));
+            if (g.spec && (!c.spec || g.spec.at > c.spec.at)) c.spec = g.spec;
+          });
+          await idb.set(k, cur);
+        } else if (k === 'hwpOutTpl' && typeof cur === 'object') {
+          await idb.set(k, { ...v, ...cur });
+        }   // 그 밖의 키(양식·파일)는 지금 것을 그대로
+      }
+      Object.entries(B.ls || {}).forEach(([k, v]) => {
+        try {
+          const c = localStorage.getItem(k);
+          if (c === null || c === '' || c === '[]' || c === '{}') { localStorage.setItem(k, v); return; }
+          const a = JSON.parse(c), b = JSON.parse(v);
+          if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) localStorage.setItem(k, JSON.stringify({ ...b, ...a }));
+        } catch (e) {}
+      });
+    }
+    bkMsg('복원했습니다. 화면을 다시 엽니다…');
+    setTimeout(() => location.reload(), 800);
+  } catch (e) { console.error(e); bkMsg('복원하지 못했습니다: ' + (e.message || e), true); }
+});
+bkShow();
+setTimeout(() => { const c = bkCfg(); if (c.mode === 'daily') bkAuto(); else if (c.mode === 'dir') idb.get('bkDir').then(h => h && h.queryPermission({ mode: 'readwrite' }).then(p => { if (p !== 'granted') bkShow('자동 백업: 폴더 권한 허용 필요'); })).catch(() => {}); }, 8000);
 if (lsGet('payKind', 'lec') === 'fee') setAppPart('fee');
 // 처음 접속: 「지급신청서 접수」 / 다시 접속: 마지막에 보던 화면
 (() => { let m = 'hwp'; try { m = localStorage.getItem('lastMode') || 'hwp'; } catch (e) {} if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = 'hwp'; setMode(m); })();
