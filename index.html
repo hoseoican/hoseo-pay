@@ -464,6 +464,22 @@
   .tl-t td { padding: 5px 8px; border-bottom: 1px solid #f1ecec; } .tl-t .num { text-align: right; } .tl-t tr.sum td { font-weight: 700; }
   @media (max-width: 1100px) { .tl-g { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
   /* 기안 선택 상자 */
+  #gianBar .sr-sp { flex: 1; }
+  #gianBar .sr { position: relative; }
+  #gianBar .sr input[type=search] { width: 230px; padding: 6px 10px 6px 30px; font-size: 13px; border: 1px solid #d9c9c9; border-radius: 8px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 10px center; }
+  #gianBar .sr input[type=search]:focus { border-color: var(--hs); outline: none; box-shadow: 0 0 0 3px rgba(122,26,26,.1); }
+  #gianBar .sr-dd { position: absolute; z-index: 31; top: calc(100% + 4px); right: 0; width: 500px; max-height: 60vh; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.14); padding: 8px; }
+  #gianBar .sr-cap { font-size: 11px; color: var(--mute); padding: 6px 8px 4px; font-weight: 600; }
+  #gianBar .sr-row { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  #gianBar .sr-row:hover { background: #F7EFEF; }
+  #gianBar .sr-n { font-weight: 700; white-space: nowrap; }
+  #gianBar .sr-gs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+  #gianBar .sr-g { padding: 1px 7px; font-size: 11.5px; font-weight: 500; background: #F3EEEE; color: #6b4040; border: 0; border-radius: 6px; box-shadow: none; }
+  #gianBar .sr-g:hover { background: #E9DADA; }
+  #gianBar .sr-m { color: var(--mute); font-size: 12px; white-space: nowrap; }
+  #gianBar .sr-empty, #gianBar .sr-more { color: var(--mute); font-size: 12px; padding: 8px; }
+  tr.sr-hit td { background: #FFF4D6 !important; }
+  tr.sr-hit td:first-child { box-shadow: inset 3px 0 0 #E0A526; }
   #gianBar .gs { position: relative; }
   #gianBar .gs-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 300px; max-width: 520px; padding: 6px 12px; background: #fff; color: var(--ink); border: 1px solid #d9c9c9; border-radius: 8px; box-shadow: none; font-size: 13.5px; text-align: left; }
   #gianBar .gs-btn:hover { border-color: var(--hs); background: #fff; }
@@ -886,7 +902,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-21';
+const APP_VERSION = '2026.12.03-22';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4076,6 +4092,8 @@ $('paper').addEventListener('click', e => {
 /* --- 강사 명부: 이 기안 명부 / 전체 명부(지금 사업 구분의 모든 수기 기안을 한 사람당 한 줄로) ---
    기안끼리는 따로 둠: 「이 기안 명부」에서 고치면 그 기안만. 「전체 명부」에서 고치면 그 강사가 든 모든 기안에 함께 반영 */
 var rosView = 'cur', rosQ = '', rosSel = '';
+function raRender(el) { const pos = el.selectionStart; render(); const q = $('raQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
+document.addEventListener('compositionend', e => { if (e.target && e.target.id === 'raQ') { rosQ = e.target.value; raRender(e.target); } });
 const ROS_F = [['jumin', '주민번호'], ['tel', '연락처'], ['bank', '은행명'], ['acct', '계좌번호'], ['addr', '주소']];
 function rosKey(r) { const j = String(r.jumin || '').replace(/\D/g, ''); return j.length === 13 ? 'j' + j : 'n' + exactName(r.name); }
 function rosAll() {
@@ -4169,7 +4187,7 @@ $('paper').addEventListener('click', e => {
   if (t.dataset.rall) { rosSel = rosSel === t.dataset.rall ? '' : t.dataset.rall; render(); }
 });
 $('paper').addEventListener('input', e => {
-  if (e.target.id === 'raQ') { rosQ = e.target.value; const pos = e.target.selectionStart; render(); const q = $('raQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
+  if (e.target.id === 'raQ') { rosQ = e.target.value; if (e.isComposing) return; raRender(e.target); }   // 한글 조합 중에는 다시 그리지 않음(자모가 따로 들어가는 문제) → 조합이 끝나면 그림
 });
 $('paper').addEventListener('change', e => {
   const s = e.target.closest && e.target.closest('[data-rpick]'); if (!s) return;
@@ -6623,6 +6641,20 @@ function gianCurName() {
   return '';
 }
 const gianTag = e => e.ex && e.man ? '엑셀·수기' : e.ex ? '엑셀' : '수기';
+// 기안 상자 줄의 검색칸(gsQ·srQ)에 입력하는 동안: 칸은 그대로 두고 그 아래 목록만 새로 그림
+function barPatch(bar, html) {
+  const live = document.activeElement; if (!live || !bar.contains(live) || !['gsQ', 'srQ'].includes(live.id)) return false;
+  const t = document.createElement('div'); t.innerHTML = html;
+  if (live.id === 'gsQ') {
+    const old = bar.querySelector('.gs-dd'), nw = t.querySelector('.gs-dd'); if (!old || !nw || !gbOpen) return false;
+    [...old.children].forEach(c => { if (c !== live) c.remove(); }); [...nw.children].forEach(c => { if (c.id !== 'gsQ') old.appendChild(c); });
+  } else {
+    const old = bar.querySelector('.sr'), nw = t.querySelector('.sr'); if (!old || !nw) return false;
+    old.querySelectorAll('.sr-dd').forEach(x => x.remove()); const dd = nw.querySelector('.sr-dd'); if (dd) old.appendChild(dd);
+    const gd = bar.querySelector('.gs-dd'); if (gd && !gbOpen) gd.remove();
+  }
+  return true;
+}
 function draftBar() {
   const bar = $('gianBar'); if (!bar) return;
   const show = !isFee() && (GIAN_MODES.includes(mode) || mode === 'edit');
@@ -6640,14 +6672,18 @@ function draftBar() {
       (gbMenu === e.name ? `<span class="gs-pop"><button type="button" data-gact="ren">이름 고치기</button><button type="button" data-gact="merge">다른 이름 합치기</button><button type="button" data-gact="arch">${e.archived ? '보관 해제' : '보관'}</button><button type="button" data-gact="del" class="gs-del">삭제</button></span>` : '') + `</div>`;
   };
   const list = act.filter(hit), alist = arch.filter(hit);
-  bar.innerHTML = `<span class="gb-l">기안</span>
+  const html = `<span class="gb-l">기안</span>
     <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${gbOpen}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
     ${gbOpen ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기" value="${eAttr(gbQ)}" autocomplete="off">
       <div class="gs-cap">사용 중 · 최근 순</div>${list.map(row).join('') || '<div class="gs-empty">기안이 없습니다</div>'}
       ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${gbArch || q ? '▴' : '▾'}</button>${gbArch || q ? alist.map(row).join('') : ''}` : ''}</div>` : ''}</div>
     <span class="gs-cnt">사용 중 ${act.length}${arch.length ? ` · 보관 ${arch.length}` : ''}</span>
     <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).<br>기안 이름을 사용 현황표의 비고와 같게 하면 처리 현황에서 같은 기안으로 이어집니다.</span></span>
-    <button type="button" class="ghost gadd" id="${mode === 'edit' ? 'wAdd' : 'gianAdd'}" title="${mode === 'edit' ? '새 수기 입력 기안' : '강사료 엑셀 파일로 기안 추가'}">기안 추가</button>`;
+    <button type="button" class="ghost gadd" id="${mode === 'edit' ? 'wAdd' : 'gianAdd'}" title="${mode === 'edit' ? '새 수기 입력 기안' : '강사료 엑셀 파일로 기안 추가'}">기안 추가</button>
+    <span class="sr-sp"></span><div class="sr"><input type="search" id="srQ" placeholder="강사·학교·기관 검색" value="${eAttr(srQ)}" autocomplete="off" aria-label="강사·학교·기관 검색">${srOpen && srQ.trim() ? srDrop() : ''}</div>`;
+  if (barPatch(bar, html)) return;   // 검색칸에 입력 중이면 칸은 두고 목록만 바꿈 (칸을 다시 만들면 한글 조합이 끊겨 자모가 따로 들어감)
+  bar.innerHTML = html;
+  if (srOpen && !gbOpen) { const si = $('srQ'); if (si && document.activeElement !== si) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); } }
   if (gbOpen) { const qi = $('gsQ'); if (qi && document.activeElement !== qi && !gbMenu) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
 }
 function gianOpenEntry(name, src) {
@@ -6752,12 +6788,110 @@ $('gianBar').addEventListener('click', e => {
   if (x.dataset.gsrc) { gianOpenEntry(rowName, x.dataset.gsrc); return; }
   if (x.classList.contains('gs-row')) gianOpenEntry(rowName);
 });
-$('gianBar').addEventListener('input', e => { if (e.target.id === 'gsQ') { gbQ = e.target.value; const pos = e.target.selectionStart; draftBar(); const qi = $('gsQ'); if (qi) { qi.focus(); qi.setSelectionRange(pos, pos); } } });
+$('gianBar').addEventListener('input', e => { if (e.target.id === 'gsQ') { gbQ = e.target.value; const pos = e.target.selectionStart; draftBar(); const qi = $('gsQ'); if (qi && qi !== e.target) { qi.focus(); qi.setSelectionRange(pos, pos); } } });
 $('gianBar').addEventListener('keydown', e => {
   if (e.target.id !== 'gsQ') return;
   if (e.key === 'Escape') { gbOpen = false; draftBar(); }
   if (e.key === 'Enter') { const r = $('gianBar').querySelector('.gs-row'); if (r) gianOpenEntry(r.dataset.gname); }
 });
+// 강사·학교·기관 검색 (기안 상자 줄 오른쪽): 지금 사업 구분의 모든 수기 기안(명부·달별 수업)과 처리 현황 기록(강사료)을 찾아
+// 강사 / 학교·기관(수업의 학교명, 기안 이름)으로 나눠 보여 주고, 누르면 그 기안의 명부·그 달 수업(기록만 있으면 처리 현황)으로 이동
+var srQ = '', srOpen = false;
+function srIndex() {
+  const P = new Map(), S = new Map(), nm = v => String(v ?? '').trim();
+  const cell = (M, key, gian) => { let o = M.get(key); if (!o) M.set(key, o = { key, g: new Map() }); let gg = o.g.get(gian); if (!gg) o.g.set(gian, gg = { man: false, ym: new Map() }); return gg; };
+  const ymc = (gg, ym) => { let c = gg.ym.get(ym); if (!c) gg.ym.set(ym, c = { mAmt: 0, hAmt: 0, hist: false, cnt: 0 }); return c; };
+  if (typeof wsReady !== 'undefined' && wsReady) wsBizList().forEach(w => {
+    const W = w.id === wsets.cur ? work : w.work; if (!W) return;
+    (W.roster || []).forEach(r => { if (hasName(r.name)) cell(P, nm(r.name), w.name).man = true; });
+    Object.entries(W.lessons || {}).forEach(([ym, L]) => (L || []).forEach(x => {
+      if (!hasName(x.name)) return; const c = lesCalc(x);
+      const a = cell(P, nm(x.name), w.name); a.man = true; ymc(a, ym).mAmt += c.tot;
+      if (c.hasSub) { const b = cell(P, nm(x.sName), w.name); b.man = true; ymc(b, ym).mAmt += c.sTot; }
+      if (nm(x.school)) { const sc = cell(S, nm(x.school), w.name); sc.man = true; ymc(sc, ym).cnt++; }
+    }));
+    const gg = cell(S, w.name, w.name); gg.man = true; gg.isGian = true;
+  });
+  try { if (HIST) Object.values(HIST.groups).forEach(g => { if (g.biz !== biz || g.part !== 'lec') return; Object.entries(g.specs || {}).forEach(([gn, sp]) => {
+    (sp.rows || []).forEach(r => { if (!hasName(r.name)) return; const c = ymc(cell(P, nm(r.name), gn), g.ym); c.hist = true; c.hAmt += +r.amt || 0; });
+    (sp.lines || []).forEach(l => { if (nm(l.school)) ymc(cell(S, nm(l.school), gn), g.ym).cnt++; });
+    const gc = cell(S, gn, gn); gc.isGian = true; ymc(gc, g.ym);
+  }); }); } catch (er) {}
+  return { P, S };
+}
+function srMonths(yms) {
+  const ms = [...new Set(yms)].sort(); if (!ms.length) return '';
+  const idx = k => +k.slice(0, 4) * 12 + +k.slice(5) - 1, run = ms.every((k, i) => !i || idx(k) - idx(ms[i - 1]) === 1);
+  return run && ms.length > 2 ? `${+ms[0].slice(5)}~${+ms[ms.length - 1].slice(5)}월` : ms.map(k => +k.slice(5)).join('·') + '월';
+}
+function srFind() {
+  const q = srQ.trim().toLowerCase(); if (!q) return { P: [], S: [] };
+  const { P, S } = srIndex();
+  const sum = o => { let yms = [], amt = 0, cnt = 0, last = '', lastG = '';
+    o.g.forEach((gg, gn) => gg.ym.forEach((c, ym) => { yms.push(ym); amt += c.hist ? c.hAmt : c.mAmt; cnt += c.cnt; if (ym >= last) { last = ym; lastG = gn; } }));
+    return { ...o, gians: [...o.g.keys()], yms, amt, cnt, last, lastG: lastG || [...o.g.keys()][0] }; };
+  const hit = o => o.key.toLowerCase().includes(q);
+  const sortF = (a, b) => (b.last || '').localeCompare(a.last || '') || a.key.localeCompare(b.key, 'ko');
+  return { P: [...P.values()].filter(hit).map(sum).sort(sortF), S: [...S.values()].filter(hit).map(sum).sort(sortF) };
+}
+function srDrop() {
+  const { P, S } = srFind(), MAX = 8;
+  const chips = (o, k) => o.gians.map(g => `<button type="button" class="sr-g" data-srk="${k}" data-key="${eAttr(o.key)}" data-srg="${eAttr(g)}">${esc(g)}</button>`).join('');
+  const row = (o, k, meta) => `<div class="sr-row" data-srk="${k}" data-key="${eAttr(o.key)}" data-srg="${eAttr(o.lastG)}"><span class="sr-n">${esc(o.key)}</span><span class="sr-gs">${chips(o, k)}</span><span class="sr-m">${meta}</span></div>`;
+  const pm = o => [srMonths(o.yms), o.amt ? fmtN(o.amt) + '원' : o.yms.length ? '' : '명부만'].filter(Boolean).join(' · ');
+  const sm = o => [srMonths(o.yms), o.cnt ? `수업 ${o.cnt}건` : ''].filter(Boolean).join(' · ') || '기안';
+  const more = (n) => n > MAX ? `<div class="sr-more">외 ${n - MAX}개 — 검색어를 더 넣어 보세요</div>` : '';
+  if (!P.length && !S.length) return `<div class="sr-dd"><div class="sr-empty">「${esc(srQ.trim())}」을(를) 찾지 못했습니다</div></div>`;
+  return `<div class="sr-dd">${P.length ? `<div class="sr-cap">강사 ${P.length}명</div>${P.slice(0, MAX).map(o => row(o, 'p', pm(o))).join('')}${more(P.length)}` : ''}` +
+    `${S.length ? `<div class="sr-cap">학교·기관 ${S.length}곳</div>${S.slice(0, MAX).map(o => row(o, 's', sm(o))).join('')}${more(S.length)}` : ''}</div>`;
+}
+function srMark(kind, key) {
+  setTimeout(() => {
+    const sel = kind === 'ros' ? '#eRos input[data-t="ros"][data-f="name"]' : '#paper input[data-t="les"]';
+    const fs = kind === 'ros' ? ['name'] : ['name', 'sName', 'school'];
+    const trs = [...document.querySelectorAll(sel)].filter(i => fs.includes(i.dataset.f) && i.value.trim() === key).map(i => i.closest('tr'));
+    [...new Set(trs)].forEach(tr => tr && tr.classList.add('sr-hit'));
+    if (trs[0]) trs[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 80);
+}
+function srGo(k, key, gian) {
+  srOpen = false; gbOpen = false;
+  const { P, S } = srIndex(), o = (k === 'p' ? P : S).get(key), gg = o && o.g.get(gian);
+  const e = gianEntries().find(x => x.name === gian);
+  const ymsOf = gg ? [...gg.ym.keys()].sort() : [];
+  if (e && e.man && gg && (gg.man || gg.isGian)) {   // 수기 기안이 있으면 수기 입력 화면으로
+    const W = e.man.id === wsets.cur ? work : e.man.work;
+    const lesYms = Object.keys(W.lessons || {}).filter(ym => (W.lessons[ym] || []).some(x => k === 'p' ? [x.name, x.sName].some(v => String(v ?? '').trim() === key) : String(x.school ?? '').trim() === key)).sort();
+    const view = k === 'p' ? 'ros' : 'les';
+    editView = view; try { localStorage.setItem('editView', editView); } catch (er) {}
+    if (k === 'p') rosView = 'cur';
+    if (mode !== 'edit') { const r = document.querySelector('#modes input[value="edit"]'); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); } }
+    gianOpenEntry(gian, 'man');
+    if (k === 's' && lesYms.length) { work.ym = lesYms[lesYms.length - 1]; saveWork(); }
+    render();
+    if (!(gg.isGian && k === 's' && !lesYms.length)) srMark(view, key);
+    $('msg').style.color = ''; $('msg').textContent = k === 'p' ? `「${gian}」 강사 명부에서 ${key} 줄을 표시했습니다.` : lesYms.length ? `「${gian}」 ${+work.ym.slice(5)}월 수업에서 ${key} 줄을 표시했습니다.` : `「${gian}」을(를) 열었습니다.`;
+    return;
+  }
+  // 처리 현황 기록에만 있으면 그 달 처리 현황에서 기안 명세를 펼침
+  const hy = ymsOf.length ? ymsOf[ymsOf.length - 1] : '';
+  if (hy) { statYm = hy; statOpenG.add(gian); }
+  const r = document.querySelector('#modes input[value="stat"]'); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
+  render();
+  $('msg').style.color = ''; $('msg').textContent = `${key}: 수기 입력 자료가 없어 처리 현황 ${hy ? +hy.slice(5) + '월 ' : ''}「${gian}」 기록을 펼쳤습니다.`;
+}
+$('gianBar').addEventListener('input', e => { if (e.target.id !== 'srQ') return; srQ = e.target.value; srOpen = true; gbOpen = false; const pos = e.target.selectionStart; draftBar(); const si = $('srQ'); if (si && si !== e.target) { si.focus(); si.setSelectionRange(pos, pos); } });
+$('gianBar').addEventListener('focusin', e => { if (e.target.id !== 'srQ') return; if (!HIST) histLoad().then(() => { if (srOpen) draftBar(); }).catch(() => {}); if (srQ.trim() && !srOpen) { srOpen = true; const box = e.target.parentElement; box.querySelectorAll('.sr-dd').forEach(x => x.remove()); box.insertAdjacentHTML('beforeend', srDrop()); } });   // 칸은 그대로 두고 목록만 (다시 그리면 입력이 끊김)
+$('gianBar').addEventListener('keydown', e => {
+  if (e.target.id !== 'srQ') return;
+  if (e.key === 'Escape') { srOpen = false; draftBar(); }
+  if (e.key === 'Enter') { const r = $('gianBar').querySelector('.sr-row'); if (r) srGo(r.dataset.srk, r.dataset.key, r.dataset.srg); }
+});
+$('gianBar').addEventListener('click', e => {
+  const x = e.target.closest('.sr-g,.sr-row'); if (!x) { if (srOpen && !e.target.closest('.sr')) { srOpen = false; draftBar(); } return; }
+  srGo(x.dataset.srk, x.dataset.key, x.dataset.srg);
+});
+document.addEventListener('click', e => { if (srOpen && !e.target.closest('#gianBar .sr')) { srOpen = false; draftBar(); } });
 document.addEventListener('click', e => { if (gbOpen && !e.target.closest('#gianBar')) { gbOpen = false; gbMenu = ''; draftBar(); } });
 
 idb.get('drafts').then(v => {
