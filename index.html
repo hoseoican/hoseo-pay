@@ -886,7 +886,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-19';
+const APP_VERSION = '2026.12.03-20';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -6319,7 +6319,11 @@ async function ledgerImport(file) {
     if (typeof XLSX === 'undefined') throw new Error('엑셀 라이브러리를 불러오지 못했습니다');
     const L = ledParse(XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true }));
     const H = await histLoad(), yms = Object.keys(L.months).sort();
-    const split = {}; yms.forEach(ym => { split[ym] = ledSplit({ rows: L.months[ym] }); });
+    const AL = gianAlias();
+    const split = {}; yms.forEach(ym => {   // 비고별로 나누고, 합친 이름이 있으면 그 기안으로 묶음(줄의 비고는 원래대로 둠)
+      const m = new Map(); ledSplit({ rows: L.months[ym] }).forEach(([k, sp]) => { const k2 = AL[k] || k; if (m.has(k2)) m.get(k2).rows.push(...sp.rows); else m.set(k2, { ...sp, rows: sp.rows.slice() }); });
+      split[ym] = [...m.entries()];
+    });
     const own = []; yms.forEach(ym => { const g = H.groups[histKey(biz, 'lec', ym)]; if (g) split[ym].forEach(([k]) => { const sp = g.specs[k]; if (sp && !sp.src) own.push(`${ymText(ym)} ${k}`); }); });
     const nG = new Set(yms.flatMap(ym => split[ym].map(([k]) => k))).size;
     if (!confirm(`사용 현황표 「${file.name}」\n${yms.map(ymText).join(', ')} · ${L.n}줄 · ${L.people}명 · ${fmtN(L.total)}원 · 비고(기안) ${nG}개${L.insSheet ? `\n보험료: 「${L.insSheet}」 시트` : '\n보험료 시트 없음(산재·고용 0원)'}\n\n${bizName()} 강사료 월별 지급 이력에 지급 명세로 넣을까요? (전에 불러온 사용 현황표 명세는 새로 바뀝니다)` +
@@ -6633,7 +6637,7 @@ function draftBar() {
     return `<div class="gs-row${on ? ' on' : ''}" data-gname="${eAttr(e.name)}"><span class="gs-ck">${on ? '✓' : ''}</span><span class="gs-n">${esc(e.name)}</span><span class="gs-tag">${gianTag(e)}</span>` +
       (both && mode !== 'edit' ? `<span class="gs-src"><button type="button" data-gsrc="ex">엑셀</button><button type="button" data-gsrc="man">수기</button></span>` : '') +
       `<span class="gs-m">${esc(e.meta)}</span><button type="button" class="gs-dot" data-gmenu="${eAttr(e.name)}" aria-label="기안 메뉴">⋯</button>` +
-      (gbMenu === e.name ? `<span class="gs-pop"><button type="button" data-gact="ren">이름 고치기</button><button type="button" data-gact="arch">${e.archived ? '보관 해제' : '보관'}</button><button type="button" data-gact="del" class="gs-del">삭제</button></span>` : '') + `</div>`;
+      (gbMenu === e.name ? `<span class="gs-pop"><button type="button" data-gact="ren">이름 고치기</button><button type="button" data-gact="merge">다른 이름 합치기</button><button type="button" data-gact="arch">${e.archived ? '보관 해제' : '보관'}</button><button type="button" data-gact="del" class="gs-del">삭제</button></span>` : '') + `</div>`;
   };
   const list = act.filter(hit), alist = arch.filter(hit);
   bar.innerHTML = `<span class="gb-l">기안</span>
@@ -6687,6 +6691,53 @@ function gianDelete(name) {
   if (e.man) wsetDelete(e.man.id, true);
   gbMenu = ''; render();
 }
+
+// 기안 합치기: 학기마다 비고 이름이 바뀐 기안(예: 아산시가족센터 본원 → 아산시_본원)을 하나로. 처리 현황 기록·파일 기록·엑셀/수기 기안 이름을 옮기고,
+// 별칭을 기억해 사용 현황표를 다시 불러와도 같은 기안으로 묶음. 내보낼 때 비고는 원래 이름 그대로
+function gianAlias() { try { const H = HIST || {}; return ((H.alias || {})[biz]) || {}; } catch (e) { return {}; } }
+async function gianMergeOpen(target) {
+  const H = await histLoad(), names = new Map();
+  Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => Object.keys(g.specs || {}).forEach(k => { if (k && k !== target) { const o = names.get(k) || []; o.push(g.ym); names.set(k, o); } }));
+  gianEntries().forEach(e => { if (e.name !== target && !names.has(e.name)) names.set(e.name, []); });
+  const list = [...names.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+  if (!list.length) { alert('합칠 다른 기안이 없습니다.'); return; }
+  let d = $('tmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'tmDlg'; document.body.appendChild(d); }
+  d.innerHTML = `<h3>「${esc(target)}」에 합칠 이름</h3>
+    <div class="tm-list">${list.map(([k, yms]) => `<label><input type="checkbox" value="${eAttr(k)}">${esc(k)}<small>${yms.length ? [...new Set(yms)].sort().map(y => +y.slice(5) + '월').join(', ') + ' 기록' : '기안만 있음'}</small></label>`).join('')}</div>
+    <div class="tm-act"><span class="st-src">고른 이름의 처리 현황 기록·파일·기안이 「${esc(target)}」(으)로 옮겨집니다</span><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">합치기</button></div>`;
+  d.showModal();
+  d.querySelector('#tmNo').onclick = () => d.close();
+  d.querySelector('#tmOk').onclick = async () => {
+    const pick = [...d.querySelectorAll('.tm-list input:checked')].map(x => x.value); if (!pick.length) { d.close(); return; }
+    const clash = [];
+    Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => pick.forEach(k => { const a = g.specs[k], b = g.specs[target]; if (a && b && !(a.src === 'ledger' && b.src === 'ledger')) clash.push(ymText(g.ym) + ' ' + k); }));
+    if (!confirm(`${pick.join(', ')}을(를) 「${target}」에 합칠까요?\n처리 현황 기록과 파일 기록, 같은 이름의 기안이 「${target}」(으)로 옮겨지고, 다음에 사용 현황표를 불러올 때도 하나로 묶입니다.` +
+      (clash.length ? `\n\n※ 같은 달에 두 기록이 모두 있는 곳: ${clash.join(', ')}\n그 달은 「${target}」 기록을 남기고 옮겨 온 기록은 지웁니다.` : ''))) return;
+    const ok = d.querySelector('#tmOk'); ok.textContent = '합치는 중…'; ok.disabled = true;
+    Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => {
+      pick.forEach(k => {
+        const a = g.specs[k]; if (!a) return;
+        const b = g.specs[target];
+        if (!b) g.specs[target] = a;
+        else if (a.src === 'ledger' && b.src === 'ledger') b.rows = [...(b.rows || []), ...(a.rows || [])];
+        delete g.specs[k];
+      });
+      (g.files || []).forEach(f => { if (pick.includes(f.gian || '')) f.gian = target; });
+    });
+    H.alias = H.alias || {}; const AL = H.alias[biz] = H.alias[biz] || {};
+    pick.forEach(k => { AL[k] = target; Object.keys(AL).forEach(o => { if (AL[o] === k) AL[o] = target; }); });   // 이미 그 이름으로 합쳐 둔 것도 함께
+    delete AL[target];
+    await histSave();
+    // 같은 이름의 엑셀·수기 기안: 대상 이름 기안이 없으면 이름만 바꾸고, 있으면 그대로 둠(보관 권장)
+    const have = new Set(gianEntries().map(e => e.name)), left = [];
+    pick.forEach(k => {
+      drafts.filter(x => x.biz === biz && x.name === k).forEach(x => { if (!drafts.some(y => y.biz === biz && y.name === target)) x.name = target; else left.push(k + '(엑셀)'); });
+      wsBizList().filter(w => w.name === k).forEach(w => { if (!wsBizList().some(y => y.name === target)) { w.name = target; if ((w.work.proj || '') === k) w.work.proj = target; } else left.push(k + '(수기)'); });
+    });
+    draftsPersist(); wsetsPersist(); d.close(); render();
+    $('msg').style.color = ''; $('msg').textContent = `「${target}」에 ${pick.join(', ')}을(를) 합쳤습니다.` + (left.length ? ` 같은 이름의 기안이 이미 있어 그대로 둔 것: ${left.join(', ')} — 필요 없으면 보관하세요.` : '');
+  };
+}
 $('gianBar').addEventListener('click', e => {
   e.stopPropagation();   // 목록을 다시 그려도 바깥 클릭으로 보아 닫히지 않게
   const x = e.target.closest('#gsBtn,#gsArch,[data-gsrc],[data-gmenu],[data-gact],.gs-row,#gianAdd,#wAdd,#gsQ'); if (!x) return;
@@ -6697,7 +6748,7 @@ $('gianBar').addEventListener('click', e => {
   if (x.id === 'gsArch') { gbArch = !gbArch; draftBar(); return; }
   const rowName = x.closest('.gs-row') && x.closest('.gs-row').dataset.gname;
   if (x.dataset.gmenu !== undefined) { gbMenu = gbMenu === x.dataset.gmenu ? '' : x.dataset.gmenu; draftBar(); return; }
-  if (x.dataset.gact) { const a = x.dataset.gact; if (a === 'ren') gianRename(rowName); else if (a === 'arch') gianArchive(rowName); else gianDelete(rowName); return; }
+  if (x.dataset.gact) { const a = x.dataset.gact; if (a === 'merge') { gbOpen = false; gbMenu = ''; draftBar(); gianMergeOpen(rowName); return; } if (a === 'ren') gianRename(rowName); else if (a === 'arch') gianArchive(rowName); else gianDelete(rowName); return; }
   if (x.dataset.gsrc) { gianOpenEntry(rowName, x.dataset.gsrc); return; }
   if (x.classList.contains('gs-row')) gianOpenEntry(rowName);
 });
@@ -7032,6 +7083,7 @@ $('bkFile').addEventListener('change', async () => {
           await idb.set(k, cur);
         } else if (k === 'payHist') {
           cur.groups = cur.groups || {};
+          if (v.alias) { cur.alias = cur.alias || {}; Object.entries(v.alias).forEach(([b, m]) => { cur.alias[b] = { ...m, ...(cur.alias[b] || {}) }; }); }
           Object.entries(v.groups || {}).forEach(([gk, g]) => {
             const c = cur.groups[gk];
             if (!c) { cur.groups[gk] = g; return; }
