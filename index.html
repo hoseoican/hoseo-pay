@@ -419,6 +419,8 @@
   #gianBar .gchip.on { background: var(--hs); border-color: var(--hs); color: #fff; }
   #gianBar .gx { background: none; box-shadow: none; color: inherit; opacity: .6; padding: 0 5px; font-size: 13px; font-weight: 700; line-height: 1; }
   #gianBar .gx:hover { background: none; opacity: 1; }
+  #gianBar .gchip .gtag { font-size: 10.5px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: #F1EBEA; color: #6b6465; }
+  #gianBar .gchip.on .gtag { background: rgba(255,255,255,.25); color: #fff; }
   #gianBar .gadd { padding: 4px 12px; font-size: 12.5px; border-radius: 99px; }
   .stat .st-gh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; padding: 7px 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
   .stat .st-gh .st-pay { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12.5px; }
@@ -787,7 +789,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-11';
+const APP_VERSION = '2026.12.03-12';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -3452,11 +3454,13 @@ let saveTimer = null;
 function saveWork() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => idb.set('workData', work).catch(e => console.error(e)), 300);
+  if (typeof wsetSync === 'function') wsetSync();
 }
 idb.get('workData').then(v => {
   if (v && Array.isArray(v.roster)) work = { ...work, ...v };
   if (!/^\d{4}-\d{2}$/.test(work.ym)) work.ym = prevYM();
   workLoaded = true;
+  if (typeof wsetsInit === 'function') wsetsInit();
   if (mode === 'edit') render();
 }).catch(() => { workLoaded = true; });
 
@@ -5632,7 +5636,7 @@ function histGian(part) {   // 지금 자료의 기안 이름
   if (part === 'fee') return '자문료';
   if (draftOn()) return draftNow().name;
   if (srcHwp) return '지급신청서';
-  if (srcInternal) return exactName(work.proj) || '수기 입력';
+  if (srcInternal) return (wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력';
   return gianName(loadedFname);
 }
 const gianLabel = k => k || '기본';
@@ -6177,6 +6181,7 @@ function gianName(fname) {   // 파일 이름에서 연·월·「강사료」를
 function draftsPersist() { clearTimeout(draftTimer); draftTimer = setTimeout(() => idb.set('drafts', { cur: draftCur, list: drafts.map(({ sig, ...d }) => d) }).catch(e => console.error(e)), 500); }
 function draftSnap() { return { ex: [...excluded], lo: [...linkedOff], fo: [...forcedOn], note: noteMemo, titleUser, fname: $('fname').value }; }
 function draftTrack() {   // render 때 지금 기안의 검토 상태를 기억
+  if (srcInternal && wsReady) { const it = wsetNow(); if (it) { const st = draftSnap(), sig = JSON.stringify(st); if (sig !== it.sig) { it.state = st; it.sig = sig; wsetsPersist(); } } }
   if (draftCur && (srcInternal || (srcHwp && !hwpAutoStart))) { draftCur = ''; draftsPersist(); return; }   // 수기 입력·지급신청서 자료로 바꾸면 다음에 열 때 기안을 자동으로 열지 않음
   if (!draftOn()) return;
   const d = draftNow(), st = draftSnap(), sig = JSON.stringify(st);
@@ -6231,16 +6236,28 @@ const GIAN_MODES = ['info', 'days', 'ins', 'acq', 'pay', 'app', 'reg'];
 function draftBar() {
   const bar = $('gianBar'); if (!bar) return;
   const list = drafts.filter(d => d.biz === biz);
-  const show = !isFee() && GIAN_MODES.includes(mode);
+  const show = !isFee() && (GIAN_MODES.includes(mode) || mode === 'edit');
   bar.hidden = !show; if (!show) return;
+  const W = wsReady ? wsets.list : [];
+  const wchip = (it, on) => `<span class="gchip man${on ? ' on' : ''}" data-wid="${it.id}" title="수기 입력 기안">${esc(it.name)}${mode === 'edit' ? '' : ' <span class="gtag">수기</span>'}${on ? ` <button type="button" class="gx" data-wren="${it.id}" title="기안 이름 고치기">✎</button>` : ''}<button type="button" class="gx" data-wdel="${it.id}" title="기안 지우기">×</button></span>`;
+  if (mode === 'edit') {   // 수기 입력: 기안마다 명부·수업을 따로
+    bar.innerHTML = `<span class="gb-l">기안</span><span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">수기 입력도 <b>기안마다</b> 강사 명단과 달별 수업이 따로 저장됩니다. 기안을 누르면 그 기안의 명단·수업으로 바뀌고, [기안 추가]로 새 기안을 만듭니다(지금 기안의 강사 명단을 복사할 수 있음).<br>내역 검토·지급 청구 화면의 기안 줄에도 「수기」 표시와 함께 같은 이름으로 나와, 누르면 그 기안 자료로 검토합니다. 파일을 저장하면 처리 현황에 이 기안 이름으로 기록됩니다.<br>✎ 이름 고치기, × 지우기(명단·수업도 함께 지워짐).</span></span>` +
+      W.map(it => wchip(it, it.id === wsets.cur)).join('') + `<button type="button" class="ghost gadd" id="wAdd">기안 추가</button>`;
+    return;
+  }
   const on = draftOn() ? draftCur : '';
-  const other = srcHwp ? '지급신청서 자료' : srcInternal ? '수기 입력 자료' : '';
+  const other = srcHwp ? '지급신청서 자료' : '';
   bar.innerHTML = `<span class="gb-l">기안</span><span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">강사료 엑셀 파일을 불러올 때마다 <b>기안</b>이 하나씩 생깁니다(예: 천안월봉, 2학기 초등학교, 집합형 돌봄, 아산시가족센터(다문화), 입장지역센터(다문화), 겨울방학). 기안마다 파일과 검토 내용(체크 해제한 사람·수업, 안내 문구, 제목, 파일명)이 따로 보관되어, 다른 기안을 열어도 앞의 기안 검토 내용이 사라지지 않습니다. 브라우저를 닫았다 열어도 남습니다.<br>같은 이름의 파일을 다시 불러오면 그 기안의 파일이 바뀝니다(검토 내용은 처음부터).<br>파일을 저장하면 처리 현황의 월별 지급 이력에 <b>기안 이름</b>으로 기록됩니다. 기안 이름은 ✎로 고칠 수 있고, 사용 현황표의 비고와 같게 하면 같은 기안으로 이어집니다. 다 끝난 기안은 ×로 목록에서 지웁니다(기록은 남음).</span></span>` +
     list.map(d => `<span class="gchip${d.id === on ? ' on' : ''}" data-gid="${d.id}" title="${eAttr(d.fname)}">${esc(d.name)}${d.id === on ? ` <button type="button" class="gx" data-gren="${d.id}" title="기안 이름 고치기">✎</button>` : ''}<button type="button" class="gx" data-gdel="${d.id}" title="목록에서 지우기">×</button></span>`).join('') +
+    W.filter(it => (it.id === wsets.cur && srcInternal) || wsetHasLessons(it)).map(it => wchip(it, srcInternal && it.id === wsets.cur)).join('') +
     `<button type="button" class="ghost gadd" id="gianAdd">기안 추가</button>${other ? `<span class="st-src">지금 작업 자료: ${other}</span>` : ''}`;
 }
 $('gianBar').addEventListener('click', e => {
-  const x = e.target.closest('[data-gren],[data-gdel],[data-gid],#gianAdd'); if (!x) return;
+  const x = e.target.closest('[data-gren],[data-gdel],[data-gid],#gianAdd,[data-wren],[data-wdel],[data-wid],#wAdd'); if (!x) return;
+  if (x.id === 'wAdd') { wsetAdd(); return; }
+  if (x.dataset.wren) { e.stopPropagation(); wsetRename(x.dataset.wren); return; }
+  if (x.dataset.wdel) { e.stopPropagation(); wsetDelete(x.dataset.wdel); return; }
+  if (x.dataset.wid) { wsetOpen(x.dataset.wid, mode !== 'edit'); return; }
   if (x.id === 'gianAdd') { $('file').click(); return; }
   if (x.dataset.gren) { e.stopPropagation(); const d = drafts.find(v => v.id === x.dataset.gren); const v = prompt('기안 이름 (사용 현황표의 비고와 같게 하면 같은 기안으로 이어집니다)', d.name); if (v && v.trim()) { d.name = v.trim(); draftsPersist(); draftBar(); } return; }
   if (x.dataset.gdel) {
@@ -6261,6 +6278,70 @@ idb.get('drafts').then(v => {
   setTimeout(() => { draftCur = draftCur || keep; const d = draftNow(); if (d && d.biz === biz && !srcInternal && (!wb || (srcHwp && hwpAutoStart))) draftOpen(d.id); }, 400);
 }).catch(() => {});
 
+
+
+/* =====================================================================
+   수기 입력 기안: 수기 입력 자료(work = 명단·달별 수업·사업명)를 기안마다 따로
+   IndexedDB 'workSets' = { cur, list:[{id, name, work, state}] } — 지금 기안의 work는 'workData'와 같은 것
+   ===================================================================== */
+var wsets = { cur: '', list: [] }, wsRaw, wsReady = false, wsTimer = null;
+const wsetNow = () => wsets.list.find(x => x.id === wsets.cur) || null;
+const wsetHasLessons = it => !!(it && it.work && Object.values(it.work.lessons || {}).some(L => (L || []).some(x => hasName(x.name))));
+const wsNewWork = (proj, roster) => ({ ym: (work && work.ym) || prevYM(), mainLabel: (work && work.mainLabel) || '주강사', proj: proj || '', roster: roster || [], lessons: {} });
+function wsetsPersist() { clearTimeout(wsTimer); wsTimer = setTimeout(() => idb.set('workSets', { cur: wsets.cur, list: wsets.list.map(({ sig, ...x }) => x) }).catch(e => console.error(e)), 500); }
+function wsetsInit() {
+  if (wsReady || !workLoaded || wsRaw === undefined) return;
+  if (wsRaw && Array.isArray(wsRaw.list) && wsRaw.list.length) { wsets = { cur: wsRaw.cur, list: wsRaw.list }; if (!wsetNow()) wsets.cur = wsets.list[0].id; }
+  else { const id = 'w' + Date.now().toString(36); wsets = { cur: id, list: [{ id, name: exactName(work.proj) || '수기 입력', work, state: null }] }; }
+  wsetNow().work = work;   // 지금 기안 = workData(가장 최근 내용)
+  wsReady = true; wsetsPersist(); draftBar();
+}
+function wsetSync() { if (!wsReady) return; const it = wsetNow(); if (it) { it.work = work; wsetsPersist(); } }
+function wsetOpen(id, apply) {
+  const it = wsets.list.find(x => x.id === id); if (!it) return;
+  if (id === wsets.cur && !(apply && !srcInternal)) { draftBar(); return; }   // 이미 열린 기안
+  wsetSync();
+  wsets.cur = id; selLes.clear(); selRos.clear();   // 다른 기안의 선택 행이 남지 않게
+  work = it.work || wsNewWork(it.name); if (!/^\d{4}-\d{2}$/.test(work.ym || '')) work.ym = prevYM();
+  work.roster = work.roster || []; work.lessons = work.lessons || {};
+  it.work = work; idb.set('workData', work).catch(() => {}); wsetsPersist();
+  const msg = $('msg');
+  if (apply || srcInternal) {
+    if (hasLessons()) {
+      lastSig = ''; applyInternal();
+      const st = it.state || {};
+      excluded = new Set(st.ex || []); linkedOff = new Set(st.lo || []); forcedOn = new Set(st.fo || []); noteMemo = st.note || {}; if (st.titleUser) titleUser = st.titleUser;
+      if (wb && (mode === 'info' || mode === 'days')) { const pk = pickSheet(mode); if (pk) $('sheet').value = pk; loadNote(); }
+    } else if (srcInternal) { wb = null; srcInternal = false; lastSig = ''; loadedFname = ''; singleText = ''; $('sheet').innerHTML = ''; }
+  }
+  updateDropText(); render();
+  msg.style.color = ''; msg.textContent = `수기 입력 기안 「${it.name}」을(를) 열었습니다` + (hasLessons() ? '' : ' — 이 달 수업이 없습니다(「자료 등록 › 수기 입력」에서 입력)');
+}
+function wsetAdd() {
+  if (!wsReady) return;
+  const v = prompt('새 기안 이름 (예: 천안월봉, 겨울방학)'); if (!v || !v.trim()) return;
+  const name = v.trim(), cur = wsetNow();
+  const copy = cur && (cur.work.roster || []).length && confirm(`지금 기안 「${cur.name}」의 강사 명단 ${cur.work.roster.length}명을 새 기안에 복사할까요?\n(수업은 비어 있는 상태로 시작합니다)`);
+  const id = 'w' + Date.now().toString(36);
+  wsets.list.push({ id, name, work: wsNewWork(name, copy ? JSON.parse(JSON.stringify(cur.work.roster)) : []), state: null });
+  wsetOpen(id, false);
+}
+function wsetRename(id) {
+  const it = wsets.list.find(x => x.id === id); if (!it) return;
+  const v = prompt('기안 이름 (사용 현황표의 비고와 같게 하면 같은 기안으로 이어집니다)', it.name); if (!v || !v.trim()) return;
+  if (it.work && (it.work.proj || '') === it.name) it.work.proj = v.trim();
+  it.name = v.trim(); if (id === wsets.cur) saveWork(); wsetsPersist(); render();
+}
+function wsetDelete(id) {
+  const it = wsets.list.find(x => x.id === id); if (!it) return;
+  const nR = (it.work.roster || []).length, nL = Object.values(it.work.lessons || {}).reduce((a, L) => a + (L || []).filter(x => hasName(x.name)).length, 0);
+  if (!confirm(`수기 입력 기안 「${it.name}」을(를) 지울까요?\n강사 명단 ${nR}명과 수업 ${nL}건이 함께 지워집니다. (처리 현황의 기록은 그대로)`)) return;
+  wsets.list = wsets.list.filter(x => x !== it);
+  if (!wsets.list.length) { const nid = 'w' + Date.now().toString(36); wsets.list.push({ id: nid, name: '수기 입력', work: wsNewWork(''), state: null }); }
+  if (wsets.cur === id) { wsets.cur = ''; wsetOpen(wsets.list[0].id, srcInternal); }
+  wsetsPersist(); render();
+}
+idb.get('workSets').then(v => { wsRaw = v || null; wsetsInit(); }).catch(() => { wsRaw = null; wsetsInit(); });
 
 /* --- 내역 검토: 왼쪽 메뉴 하나 + 위쪽 단계 막대(인적사항 · 출강 내역 · 보험료 · 취득신고) --- */
 var REVIEW = [['info', '내역', '강사 인적사항'], ['days', '내역', '월별 출강 내역'], ['ins', '보험', '보험료 집계'], ['acq', '보험', '피보험자격 취득신고']];
@@ -6463,6 +6544,10 @@ $('bkFile').addEventListener('change', async () => {
             const gs = g.specs || (g.spec ? { '': g.spec } : {});
             Object.entries(gs).forEach(([k, sp]) => { if (!c.specs[k] || sp.at > c.specs[k].at) c.specs[k] = sp; });
           });
+          await idb.set(k, cur);
+        } else if (k === 'workSets') {
+          const have = new Set((cur.list || []).map(d => d.id));
+          cur.list = [...(cur.list || []), ...(v.list || []).filter(d => !have.has(d.id))];
           await idb.set(k, cur);
         } else if (k === 'drafts') {
           const have = new Set((cur.list || []).map(d => d.id));
