@@ -631,13 +631,13 @@
       <button type="button" class="ghost" id="eClear">당월 일자 초기화</button>
       <button type="button" id="eWipeLes" style="background:#dc2626">수업 내역 삭제</button>
       <button type="button" id="eWipeRos" style="background:#dc2626">강사 명부 삭제</button>
-    </div>
-    <div class="row" style="margin:0 0 6px">
+      <span style="flex:1"></span>
+      <label title="주민등록번호·계좌번호 마스킹"><input type="checkbox" id="eSec" checked> 마스킹</label>
+      <span class="hint tip" tabindex="0">백업 파일에는 주민번호·계좌가 있어요 — 안전하게 보관<i class="ti">i</i><span class="tipbody">백업 파일은 엑셀(.xlsx)이라 열어서 확인·수정할 수 있습니다. 주민번호·계좌번호가 그대로 들어 있으니 안전한 곳에 보관하세요. 다른 PC에서는 백업 파일을 불러오면 됩니다.</span></span>
+      <span class="vsep" aria-hidden="true" style="width:1px;height:22px;background:#d6d3d1"></span>
       <button type="button" id="eBackup" style="background:#16a34a">백업</button>
       <button type="button" class="ghost" id="eRestore">복원</button>
       <input type="file" id="eFile" accept=".xlsx,.json" style="display:none">
-      <label><input type="checkbox" id="eSec" checked> 주민등록번호·계좌번호 마스킹</label>
-      <span class="hint tip" tabindex="0">백업 파일에는 주민번호·계좌가 있어요 — 안전하게 보관<i class="ti">i</i><span class="tipbody">백업 파일은 엑셀(.xlsx)이라 열어서 확인·수정할 수 있습니다. 주민번호·계좌번호가 그대로 들어 있으니 안전한 곳에 보관하세요. 다른 PC에서는 백업 파일을 불러오면 됩니다.</span></span>
     </div>
   </div>
 
@@ -886,7 +886,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-20';
+const APP_VERSION = '2026.12.03-21';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
