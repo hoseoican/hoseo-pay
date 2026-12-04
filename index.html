@@ -364,6 +364,7 @@
   #tmDlg .tm-list label:hover { background: #FBF6F6; }
   #tmDlg .tm-list small { margin-left: auto; color: var(--mute); }
   #tmDlg.tidy { width: min(680px, 94vw); }
+  #tmDlg .td-sub .st-lnk { background: none; border: 0; box-shadow: none; color: var(--hs); padding: 0 6px; font-weight: 700; font-size: 14px; cursor: pointer; }
   #tmDlg.tidy h3 small { font-size: 12px; color: var(--mute); font-weight: 500; margin-left: 6px; }
   #tmDlg .td-sub { margin: -4px 0 10px; font-size: 12.5px; color: var(--mute); }
   #tmDlg #tdQ { width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 7px 10px; font-size: 13px; }
@@ -940,7 +941,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-5';
+const APP_VERSION = '2026.12.04-6';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4026,6 +4027,108 @@ function tlSpecLines(sp) {   // 처리 현황 명세 → 수업별 줄
   if (sp.src === 'ledger') return (sp.rows || []).flatMap(r => (r.lines || []).map(l => ({ name: r.name, role: l.role, school: '', prog: l.prog, unit: l.unit, hrs: l.hrs, amt: l.amt })));
   return (sp.lines || []).slice();
 }
+/* --- 엑셀에서 수업 가져오기 (수기 입력): 강사료 엑셀의 「월별 수업 일수」를 달별로 나눠 지금 기안에 넣음 ---
+   달 = 프로그램 앞 「(3월)」 표시 → 없으면 창에서 고른 달(기본: 파일 이름의 ○월, 없으면 지금 보는 달). 「강사 정보」 시트는 명부(빈 칸만 채움) */
+function lesImpPick() {
+  let f = $('lesImpFile');
+  if (!f) { f = document.createElement('input'); f.type = 'file'; f.id = 'lesImpFile'; f.accept = '.xlsx,.xlsm,.xls'; f.hidden = true; document.body.appendChild(f);
+    f.addEventListener('change', async () => { const file = f.files[0]; f.value = ''; if (file) lesImpOpen(file.name, await file.arrayBuffer()); }); }
+  f.click();
+}
+function lesImpParse(wbk) {
+  const rows = [], ros = new Map(), nm = v => String(v ?? '').trim();
+  wbk.SheetNames.forEach(sn => {
+    const R = XLSX.utils.sheet_to_json(wbk.Sheets[sn], { header: 1, raw: false, defval: '' });
+    let H = null;
+    R.forEach(r => {
+      const t = T(r);
+      if (t.includes('연번') && t.includes('프로그램') && t.includes('일자')) {   // 머리글(한 시트에 여러 번 나와도 됨)
+        const first = (k, from = 0) => t.findIndex((c, i) => i >= from && c === k);
+        const iNo = first('연번'), iMain = t.indexOf('주강사') >= 0 ? t.indexOf('주강사') : iNo + 1, iTot = first('총액');
+        const iSub = t.findIndex((c, i) => i > iTot && /보조\s*강사/.test(c));
+        H = { iNo, iMain, iSch: first('학교명'), iProg: first('프로그램'), iD: first('일자'), iT: first('시간'), iA: first('금액'), iC: first('차수'), iTot,
+          iSub, iSD: iSub >= 0 ? first('일자', iSub) : -1, iST: iSub >= 0 ? first('시간', iSub) : -1, iSA: iSub >= 0 ? first('금액', iSub) : -1 };
+        return;
+      }
+      if (t.includes('연번') && t.includes('강사명')) { H = null; return; }
+      if (!H) return;
+      if (r.some(c => /^합\s*계/.test(nm(c)))) { H = null; return; }
+      const name = nm(r[H.iMain]), prog = nm(r[H.iProg]), dates = nm(r[H.iD]);
+      if (!hasName(name) && !(H.iSub >= 0 && hasName(nm(r[H.iSub])))) return;
+      const mm = /^\s*[\(\[]\s*(\d{1,2})\s*월\s*[\)\]]\s*/.exec(prog);
+      const nD = dateList(dates).length, cha = toNum(r[H.iC]);
+      const per = nD && cha && cha % nD === 0 ? String(cha / nD) : '';
+      const L = { name: hasName(name) ? name : '', school: nm(r[H.iSch]), program: mm ? prog.slice(mm[0].length).trim() : prog, dates, time: nm(r[H.iT]), amt: nm(r[H.iA]) ? fmtN(toNum(r[H.iA])) : '', per };
+      if (H.iSub >= 0 && hasName(nm(r[H.iSub]))) { L.sName = nm(r[H.iSub]); L.sDates = nm(r[H.iSD]); L.sTime = nm(r[H.iST]); L.sAmt = nm(r[H.iSA]) ? fmtN(toNum(r[H.iSA])) : ''; }
+      rows.push({ m: mm ? +mm[1] : 0, L, xTot: toNum(r[H.iTot]) });
+    });
+    const hi = findInfoHeader(R);
+    if (hi >= 0) {
+      const t = T(R[hi]), ix = k => t.indexOf(k);
+      for (let i = hi + 1; i < R.length; i++) {
+        const r = R[i]; if (r.some(c => /^합\s*계/.test(nm(c)))) break;
+        const n = nm(r[ix('강사명')]); if (!hasName(n)) continue;
+        ros.set(exactName(n), { name: n, jumin: nm(r[ix('주민번호')]).replace(/\D/g, ''), tel: nm(r[ix('연락처')]), bank: nm(r[ix('은행명')]), acct: nm(r[ix('계좌번호')]), addr: ix('주소') >= 0 ? nm(r[ix('주소')]) : '' });
+      }
+    }
+  });
+  return { rows, ros };
+}
+function lesImpOpen(fname, buf) {
+  let wbk; try { wbk = XLSX.read(new Uint8Array(buf), { type: 'array' }); } catch (e) { alert('엑셀 파일을 읽지 못했습니다.'); return; }
+  const { rows, ros } = lesImpParse(wbk);
+  if (!rows.length) { alert('이 파일에서 「월별 수업 일수」(연번·프로그램·일자 머리글)의 수업 줄을 찾지 못했습니다.'); return; }
+  const fm = /(\d{1,2})\s*월/.exec(fname), fy = /(20\d\d)/.exec(fname);
+  const noMonth = rows.filter(x => !x.m).length;
+  const st = { defM: fm && +fm[1] >= 1 && +fm[1] <= 12 ? +fm[1] : +work.ym.slice(5), sy: fy ? +fy[1] : syOf(work.ym), how: 'add' };
+  if (fy && rows.some(x => (x.m || st.defM) <= 2) && !rows.some(x => (x.m || st.defM) >= 3)) st.sy = +fy[1] - 1;   // 1·2월만 있는 「2027년 1월」 파일 → 2026학년도
+  let d = $('tmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'tmDlg'; document.body.appendChild(d); }
+  d.className = 'tidy';
+  const ymOf = M => `${M >= 3 ? st.sy : st.sy + 1}-${pad2(M)}`;
+  const draw = () => {
+    const by = new Map(); rows.forEach(x => { const k = ymOf(x.m || st.defM); (by.get(k) || by.set(k, []).get(k)).push(x); });
+    const ks = [...by.keys()].sort();
+    const have = k => (work.lessons[k] || []).filter(x => hasName(x.name)).length;
+    const newR = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName).map(exactName)))].filter(n => !work.roster.some(r => exactName(r.name) === n)).length;
+    d.innerHTML = `<h3>엑셀에서 수업 가져오기</h3>
+      <p class="td-sub">${esc(fname)} → 기안 「${esc(tlName())}」 · <button type="button" class="st-lnk" data-sy="-1">‹</button> ${st.sy}학년도 <button type="button" class="st-lnk" data-sy="1">›</button></p>
+      <div class="td-list"><div class="td-hd" style="grid-template-columns:90px 1fr 1fr 1fr 120px"><span>달</span><span>수업</span><span>강사</span><span>총액</span><span>지금 기안</span></div>
+        ${ks.map(k => { const X = by.get(k), tot = X.reduce((a, x) => { const c = lesCalc(x.L); return a + c.tot + c.sTot; }, 0), ppl = new Set(X.flatMap(x => [x.L.name, x.L.sName].filter(hasName))).size;
+          return `<div class="td-row" style="grid-template-columns:90px 1fr 1fr 1fr 120px;cursor:default"><b>${ymText(k).replace(/^\d+년 /, '')}</b><span>${X.length}건</span><span>${ppl}명</span><span>${fmtN(tot)}원</span><span style="color:${have(k) ? '#854F0B' : 'var(--mute)'}">${have(k) ? `수업 ${have(k)}건 있음` : '비어 있음'}</span></div>`; }).join('')}</div>
+      <div class="td-sub" style="margin:0 0 8px;display:flex;flex-direction:column;gap:6px;color:var(--ink)">
+        ${noMonth ? `<span>달 표시가 없는 줄 ${noMonth}건 → <select id="liM">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map(M => `<option value="${M}"${M === st.defM ? ' selected' : ''}>${M}월</option>`).join('')}</select> 에 넣음</span>` : ''}
+        <span>강사 명부: ${newR ? `새로 ${newR}명 추가 · ` : ''}이미 있는 사람은 빈 칸(주민번호·계좌 등)만 채움${ros.size ? '' : ' (「강사 정보」 시트 없음 — 이름만 추가)'}</span>
+        <span>프로그램 앞 「(○월)」은 떼고 넣음 · 일일 차시 = 차수 ÷ 일수</span>
+        ${ks.some(k => have(k)) ? `<span>이미 수업이 있는 달 <label><input type="radio" name="liHow" value="add"${st.how === 'add' ? ' checked' : ''}> 이어 붙이기</label> <label><input type="radio" name="liHow" value="rep"${st.how === 'rep' ? ' checked' : ''}> 바꾸기</label></span>` : ''}</div>
+      <div class="td-act"><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">${ks.length}개월 가져오기</button></div>`;
+    d.querySelector('#tmNo').onclick = () => d.close();
+    d.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => { st.sy += +b.dataset.sy; draw(); });
+    const sm = d.querySelector('#liM'); if (sm) sm.onchange = () => { st.defM = +sm.value; draw(); };
+    d.querySelectorAll('input[name=liHow]').forEach(x => x.onchange = () => { st.how = x.value; });
+    d.querySelector('#tmOk').onclick = async () => {
+      const rep = st.how === 'rep' && ks.some(k => have(k));
+      if (rep && !confirm(`이미 수업이 있는 달(${ks.filter(k => have(k)).map(k => ymText(k)).join(', ')})의 수업을 지우고 엑셀 내용으로 바꿀까요?`)) return;
+      const ok = d.querySelector('#tmOk'); ok.textContent = '가져오는 중…'; ok.disabled = true;
+      await new Promise(r => setTimeout(r, 30));
+      let bad = 0;
+      ks.forEach(k => {
+        const add = by.get(k).map(x => { const c = lesCalc(x.L); if (x.xTot && Math.round(c.tot) !== Math.round(x.xTot)) bad++; return { ...x.L }; });
+        const keep = rep ? [] : (work.lessons[k] || []).filter(x => Object.values(x).some(v => String(v ?? '').trim()));
+        work.lessons[k] = [...keep, ...add];
+      });
+      let nNew = 0, nFill = 0;
+      const names = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName)))];
+      names.forEach(n => {
+        const k = exactName(n), info = ros.get(k) || { name: n }, o = work.roster.find(r => exactName(r.name) === k);
+        if (!o) { work.roster.push({ name: n, jumin: info.jumin || '', tel: info.tel || '', bank: info.bank || '', acct: info.acct || '', addr: info.addr || '' }); nNew++; }
+        else { let f = false; ROS_F.forEach(([fk]) => { if (!String(o[fk] ?? '').trim() && info[fk]) { o[fk] = info[fk]; f = true; } }); if (f) nFill++; }
+      });
+      work.ym = ks[ks.length - 1]; selLes.clear(); saveWork(); d.close(); render();
+      $('msg').style.color = bad ? '#b45309' : ''; $('msg').textContent = `엑셀에서 ${ks.map(k => +k.slice(5) + '월').join('·')} 수업 ${rows.length}건을 넣었습니다 · 명부 새로 ${nNew}명${nFill ? `, 빈 칸 채움 ${nFill}명` : ''}` + (bad ? ` · ※ 엑셀 총액과 계산 금액이 다른 줄 ${bad}건 — 일자·차시를 확인하세요` : ' · 금액이 엑셀 총액과 같습니다');
+    };
+  };
+  draw(); d.showModal();
+}
 function copySpecTo(src) {
   const sp = tlSpec(src), lines = tlSpecLines(sp), [sy, sm] = src.split('-').map(Number), { y, m } = ymParts();
   if (!lines.length) { alert('복사할 수업이 없습니다.'); return; }
@@ -4162,6 +4265,7 @@ function drawTimeline() {
     <div class="ma-b"><button type="button" class="ghost" data-tlsync="1">처리 현황에 반영</button>
       <details class="ma-from"><summary>다른 달에서 가져오기</summary><div>${srcs.length ? srcs.map(k => `<button type="button" data-tlfrom="${k}">${ymText(k)} <span class="st-src">${lesOf(k).length ? '수업 ' + lesOf(k).length + '건' : '기록 ' + specSumTxt(tlSpec(k))}</span></button>`).join('') : '<span class="st-src" style="padding:6px">가져올 달이 없습니다</span>'}</div></details>
       ${sp && tlSpecLines(sp).length ? `<button type="button" class="ghost" data-tlrec="1">기록에서 수업 가져오기</button>` : ''}
+      <button type="button" class="ghost" data-tlimp="1" title="강사료 엑셀의 「월별 수업 일수」를 달별로 나눠 넣습니다">엑셀에서 수업 가져오기</button>
       <span style="flex:1"></span>
       <button type="button" class="ghost ma-danger" data-tlclear="1">일자 초기화</button><button type="button" class="ghost ma-danger" data-tlwipe="1">이 달 수업 삭제</button></div></div>`;
   box.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(tlName())}</b><span class="st-src">${base}학년도 (${base}. 3. ~ ${base + 1}. 2.)</span>
@@ -4171,7 +4275,8 @@ function drawTimeline() {
 $('paper').addEventListener('change', e => { if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value; });
 $('paper').addEventListener('click', e => {
   if (mode !== 'edit') return;
-  const b = e.target.closest('[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay]'); if (!b) return;
+  const b = e.target.closest('[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp]'); if (!b) return;
+  if (b.dataset.tlimp) { lesImpPick(); return; }
   if (b.dataset.tlpay) { tlPay(b, false); return; }
   if (b.dataset.tlunpay) { tlPay(b, true); return; }
   if (b.dataset.tlsync) { syncMonthToHist(b); return; }
