@@ -677,8 +677,8 @@
     <label>파일명 <input type="text" id="fname" class="title" autocomplete="off"> <span id="fnameExt">.xlsx</span></label>
     <button type="button" class="ghost" id="fnameLoaded">원본 파일명 적용</button>
     <button type="button" class="ghost" id="fnameClear">초기화</button>
-    <label><input type="checkbox" id="pick" checked> 저장 위치 지정</label>
-    <span class="hint tip" tabindex="0" id="pickHint">모든 엑셀 저장에 적용<i class="ti">i</i><span class="tipbody">엑셀 파일을 불러오면 저장 파일명에 <b>불러온 파일 이름이 그대로</b> 들어가고, 뒤에 구분 글자가 붙습니다: 강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」, 그 밖의 탭 = 「_대량청구 일괄등록」「_대량청구 신청서」「_자문료 신청서」「_인력등록파일」. 모든 엑셀 저장 버튼에 적용됩니다. 파일명에 쓸 수 없는 문자(\ / : * ? " &lt; &gt; |)는 _ 로 바뀝니다.<br>체크하면 저장 창에서 고른 폴더에 바로 저장되며, 이때는 <b>브라우저 다운로드 기록(Ctrl+J)에 나오지 않습니다</b>. 체크를 끄면 [다운로드] 폴더로 저장되고 다운로드 기록에 나옵니다.</span></span>
+    <label><input type="checkbox" id="pick"> 저장 위치 지정</label>
+    <span class="hint tip" tabindex="0" id="pickHint">모든 엑셀 저장에 적용<i class="ti">i</i><span class="tipbody">엑셀 파일을 불러오면 저장 파일명에 <b>불러온 파일 이름이 그대로</b> 들어가고, 뒤에 구분 글자가 붙습니다: 강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」, 그 밖의 탭 = 「_대량청구 일괄등록」「_대량청구 신청서」「_자문료 신청서」「_인력등록파일」. 모든 엑셀 저장 버튼에 적용됩니다. 파일명에 쓸 수 없는 문자(\ / : * ? " &lt; &gt; |)는 _ 로 바뀝니다.<br>체크하면 저장 창에서 고른 폴더에 바로 저장되며, 이때는 <b>브라우저 다운로드 기록(Ctrl+J)에 나오지 않습니다</b>. 체크를 끄면 [다운로드] 폴더로 저장되고 다운로드 기록에 나옵니다. 처음에는 꺼져 있고, 바꾼 값은 이 PC에서 기억합니다.</span></span>
   </div>
 
   <div id="drop"><span id="dropText">강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)</span>
@@ -959,7 +959,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-7';
+const APP_VERSION = '2026.12.04-8';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -1021,7 +1021,8 @@ if (!canPick) {
   $('pick').checked = false; $('pick').disabled = true;
   $('pickHint').textContent = '이 브라우저는 폴더 고르기를 지원하지 않아 [다운로드] 폴더에 위 파일명으로 저장됩니다. (크롬·엣지에서는 폴더·파일명을 직접 고를 수 있습니다)';
 } else {
-  try { if (localStorage.getItem('pickSave') === '0') $('pick').checked = false; } catch (e) {}
+  // 기본값 = 꺼짐([다운로드] 폴더로 저장 → 다운로드 기록에 남음). 이 PC에서 직접 켠 적이 있으면 그 값을 기억
+  try { if (localStorage.getItem('pickSave') === '1') $('pick').checked = true; } catch (e) {}
   $('pick').addEventListener('change', () => { try { localStorage.setItem('pickSave', $('pick').checked ? '1' : '0'); } catch (e) {} });
 }
 // 엑셀 기능에 필요한 라이브러리(인터넷에서 받아 옴)를 못 불러왔으면 처음부터 알림
