@@ -419,6 +419,11 @@
   .stat .st-sw button { background: #fff; color: var(--mute); box-shadow: none; border: 0; border-radius: 0; padding: 3px 11px; font-size: 12px; font-weight: 600; }
   .stat .st-sw button.on { background: var(--hs); color: #fff; }
   .stat table.st-ded td.dd, .stat table.st-ded th.dd { color: var(--hs); }
+  .stat table.st-ded .hl { background: #F7EDED; color: var(--hs); font-weight: 700; }
+  .stat .st-kpi .st-kc { cursor: pointer; } .stat .st-kpi .st-kc:hover { background: #FBF5F5; }
+  .stat .st-kpi .st-kc small::after { content: ' ▾'; font-size: 10px; } .stat .st-kpi .st-kc.on small::after { content: ' ▴'; }
+  .stat .st-kpi .st-kc.on { box-shadow: inset 0 0 0 2px var(--hs); background: #FCF7F7; }
+  .stat .st-dh .st-lnk { margin-left: auto; }
   .stat h4 { margin: 0 0 8px; }
   .stat h4 ~ h4 { margin-top: 20px; }
   .stat table.st td.c, .stat table.st th.c { text-align: center; }
@@ -976,7 +981,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-14';
+const APP_VERSION = '2026.12.04-15';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -6461,6 +6466,7 @@ const statOpenG = new Set();      // 펼쳐 둔 기안 명세
 const mdText = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}.`; };
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
 /* --- 세부 공제 통계: 소득세(기타소득세)·지방소득세·산재·고용 합계. 공제 합계 = 네 항목의 합, 실지급액 = 청구액 − 공제 합계 --- */
+var statKpiOpen = '';   // 요약 줄에서 펼친 칸: '' | amt(청구액) | ded(공제 합계) | net(실지급액)
 var statDedView = (() => { try { return localStorage.getItem('statDedView') || 'month'; } catch (e) { return 'month'; } })();
 function dedSum(rows) {
   const o = { n: new Set(rows.filter(r => hasName(r.name)).map(r => r.name)).size, amt: 0, it: 0, lt: 0, ins1: 0, ins2: 0, net: 0 };
@@ -6469,12 +6475,13 @@ function dedSum(rows) {
 }
 const DED_HEAD = ins => ['인원', '청구액', '소득세', '지방세', ...(ins ? ['산재', '고용'] : []), '공제 합계', '실지급액'];
 const dedVals = (o, ins) => [o.n, o.amt, o.it, o.lt, ...(ins ? [o.ins1, o.ins2] : []), o.ded, o.net];
-function dedTableHtml(first, items, totLabel, ins) {
-  if (!items.length) return '<div class="st-empty">공제 내역이 없습니다.</div>';
-  const H = DED_HEAD(ins), dd = H.indexOf('공제 합계');
-  const tr = (lab, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${dedVals(o, ins).map((v, i) => `<td class="num${i === dd ? ' dd' : ''}">${fmtN(v)}</td>`).join('')}</tr>`;
+function dedTableHtml(first, items, totLabel, ins, hl) {
+  if (!items.length) return '<div class="st-empty">내역이 없습니다.</div>';
+  const H = DED_HEAD(ins), dd = H.indexOf('공제 합계'), HL = new Set(hl || []);
+  const cl = i => `num${HL.has(H[i]) ? ' hl' : i === dd ? ' dd' : ''}`;
+  const tr = (lab, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${dedVals(o, ins).map((v, i) => `<td class="${cl(i)}">${fmtN(v)}</td>`).join('')}</tr>`;
   const all = dedSum(items.flatMap(x => x.rows));
-  return `<div class="st-scroll"><table class="st st-ded"><thead><tr><th>${first}</th>${H.map((h, i) => `<th class="num${i === dd ? ' dd' : ''}">${h}</th>`).join('')}</tr></thead><tbody>` +
+  return `<div class="st-scroll"><table class="st st-ded"><thead><tr><th>${first}</th>${H.map((h, i) => `<th class="${cl(i)}">${h}</th>`).join('')}</tr></thead><tbody>` +
     items.map(x => tr(x.label, dedSum(x.rows))).join('') + tr(totLabel, all, 'sum') + `</tbody></table></div>`;
 }
 // 엑셀용: 이 달 기안별 공제 내역 표 (머리글 줄 + 기안 줄 + 합계 줄)
@@ -6535,9 +6542,9 @@ function drawStat(H) {
     const sum = `<div class="st-kpi">
       <div><small>등록</small><b>${apps.length}<i>건</i></b>${chk ? `<span class="st-unpaid">확인 필요 ${chk}</span>` : ''}</div>
       <div><small>지급 인원</small><b>${R.length ? new Set(R.map(r => r.name)).size : 0}<i>명</i></b></div>
-      <div><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
-      ${(() => { const o = dedSum(R), t = `소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)}${isFee() ? '' : ` · 산재 ${fmtN(o.ins1)} · 고용 ${fmtN(o.ins2)}`}`; return `<div class="st-ded" title="${eAttr(t)}"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${t}</span></div>`; })()}
-      <div><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
+      <div class="st-kc${statKpiOpen === 'amt' ? ' on' : ''}" data-kpi="amt" role="button" tabindex="0" title="누르면 청구액 내역"><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
+      ${(() => { const o = dedSum(R), t = `소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)}${isFee() ? '' : ` · 산재 ${fmtN(o.ins1)} · 고용 ${fmtN(o.ins2)}`}`; return `<div class="st-ded st-kc${statKpiOpen === 'ded' ? ' on' : ''}" data-kpi="ded" role="button" tabindex="0" title="${eAttr(t)} — 누르면 공제 내역"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${t}</span></div>`; })()}
+      <div class="st-kc${statKpiOpen === 'net' ? ' on' : ''}" data-kpi="net" role="button" tabindex="0" title="누르면 실지급액 내역"><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
       <div><small>미지출 기안</small><b class="${unpaidN ? 'warn' : ''}">${unpaidN}<i>/${gians.filter(k => g && g.specs[k]).length}</i></b></div>
     </div>`;
     // 기안 × 단계
@@ -6562,8 +6569,9 @@ function drawStat(H) {
     const dedItems = statDedView === 'year'
       ? tms.map(k => ({ label: `${+k.slice(0, 4)}년 ${+k.slice(5)}월`, rows: gOf(k) ? specRows(gOf(k)) : [] })).filter(x => x.rows.length)
       : (g ? specList(g).map(([gk, sp]) => ({ label: `<b>${esc(gianLabel(gk))}</b>${sp.src === 'ledger' ? ' <span class="st-tag">현황표</span>' : ''}`, rows: sp.rows || [] })).filter(x => x.rows.length) : []);
-    const dedSec = `<h4 class="st-dh">공제 내역<span class="st-sw"><button type="button" data-dedv="month" class="${statDedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${statDedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span></h4>` +
-      dedTableHtml(statDedView === 'year' ? '귀속 연월' : '기안', dedItems, statDedView === 'year' ? `${base}학년도 합계` : '합계', insC);
+    const KT = { amt: ['청구액 내역', ['청구액']], ded: ['공제 내역', ['소득세', '지방세', '산재', '고용', '공제 합계']], net: ['실지급액 내역', ['실지급액']] }[statKpiOpen];
+    const dedSec = !KT ? '' : `<h4 class="st-dh">${KT[0]}<span class="st-sw"><button type="button" data-dedv="month" class="${statDedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${statDedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span><button type="button" class="st-lnk" data-kpi="">닫기 ▴</button></h4>` +
+      dedTableHtml(statDedView === 'year' ? '귀속 연월' : '기안', dedItems, statDedView === 'year' ? `${base}학년도 합계` : '합계', insC, KT[1]);
     body = `${sum}<h4>진행</h4>${prog}${dedSec}${det ? `<h4>기안별 명세</h4>${det}` : ''}
       ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? '<button type="button" class="st-lnk" data-specx="1">이 달 명세 엑셀 저장</button>' : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
   }
@@ -6886,7 +6894,8 @@ $('paper').addEventListener('change', async e => {
 });
 $('paper').addEventListener('click', async e => {
   if (mode !== 'stat') return;
-  const t = e.target.closest('button,[data-open],[data-sm]'); if (!t) return;
+  const t = e.target.closest('button,[data-open],[data-sm],[data-kpi]'); if (!t) return;
+  if (t.dataset.kpi !== undefined) { statKpiOpen = !t.dataset.kpi || statKpiOpen === t.dataset.kpi ? '' : t.dataset.kpi; render(); return; }
   if (t.dataset.mvg !== undefined) { statMove = { gk: t.dataset.mvg, sel: new Set(t.dataset.mvi.split(',').filter(Boolean).map(Number)), to: statMove && statMove.to || '' }; statOpenG.add(t.dataset.mvg); render(); return; }
   if (t.dataset.mvstart !== undefined) { statMove = { gk: t.dataset.mvstart, sel: new Set(), to: '' }; render(); return; }
   if (t.dataset.mvcancel) { statMove = null; render(); return; }
@@ -7455,6 +7464,7 @@ $('gianBar').addEventListener('click', e => {
   if (x.classList.contains('gs-row')) gianOpenEntry(rowName);
 });
 $('gianBar').addEventListener('input', e => { if (e.target.id === 'gsQ') { gbQ = e.target.value; const pos = e.target.selectionStart; draftBar(); const qi = $('gsQ'); if (qi && qi !== e.target) { qi.focus(); qi.setSelectionRange(pos, pos); } } });
+$('paper').addEventListener('keydown', e => { if (mode === 'stat' && (e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('div[data-kpi]')) { e.preventDefault(); e.target.click(); } });
 $('gianBar').addEventListener('keydown', e => {
   if (e.target.id !== 'gsQ') return;
   if (e.key === 'Escape') { gbOpen = false; draftBar(); }
