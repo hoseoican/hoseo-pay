@@ -424,7 +424,17 @@
   /* 내역 검토 단계 막대 (강사서류 흐름 탭과 같은 모양) */
   .flow { display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 5px; overflow-x: auto; margin: 0 0 12px; }
   .flow[hidden] { display: none; }
-  @media print { .flow, #gianBar, #rvMonths { display: none !important; } }
+  @media print { .flow, #gianBar, #rvMonths, #insX { display: none !important; } }
+  #insX { margin: 0 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  #insX .ix-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  #insX .ix-h b { font-size: 14px; color: var(--hs-d); } #insX .ix-h span { font-size: 12.5px; color: var(--mute); }
+  #insX .ix-l { display: flex; flex-direction: column; gap: 4px; }
+  #insX label { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+  #insX label:hover { background: #FBF6F6; } #insX label.dis { color: var(--mute); cursor: default; } #insX label.dis:hover { background: none; }
+  #insX .ix-ov { color: #89171A; font-weight: 600; } #insX .ix-src { color: var(--mute); font-size: 12px; }
+  #insX .ix-none { font-size: 12.5px; color: var(--mute); }
+  .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; }
+  @media print { .insx-brk { display: none; } }
   #rvMonths { margin: -4px 0 12px; }
   #rvMonths .tl { margin: 0; }
   #rvMonths .tl-c.rv-file .tl-b { color: #6b4040; }
@@ -657,6 +667,7 @@
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.hwpx,.hwp" multiple style="display:none">
   <div id="gianBar" hidden></div>
   <div id="rvMonths" hidden></div>
+  <div id="insX" hidden></div>
 
   <div id="optCard">
   <div class="row" id="viewRow">
@@ -929,7 +940,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-2';
+const APP_VERSION = '2026.12.04-3';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -1759,6 +1770,7 @@ function getInsGroups() {
       const gname = singleGroupName();
       const people = adjustPeople(res.people, insAdjust()).map(p => ({ name: p.name, amt: p.amt, from: [gname] }))
         .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      insXApply(people, gname);   // 다른 기안 강사료 합산(고른 기안에 같은 이름이 있으면 금액을 더함)
       groups = [{ name: gname, people }]; src = srcInternal ? '입력 자료' : '불러온 파일';
     }
   }
@@ -1895,7 +1907,7 @@ const DEF = {
 function render() {
   const paper = $('paper'), msg = $('msg');
   if ((mode === 'info' || mode === 'days') && document.activeElement !== $('title')) $('title').value = curTitle();
-  draftTrack(); draftBar(); revFlow(); rvMonths();
+  draftTrack(); draftBar(); revFlow(); rvMonths(); insXDraw();
   updCloseBtn();
   msg.style.color = '';
   lastDays = null; lastInfo = null;
@@ -2489,7 +2501,8 @@ function renderIns(gOverride) {
     const last = pi === g.people.length - 1;
     const bg = last ? `background:#${GROUP_FILL[gi % GROUP_FILL.length].slice(2)}` : '';
     const mark = p.from.length > 1 ? ` <span title="${esc(p.from.join(' + '))} 합산" style="color:#89171A">+</span>` : '';
-    html += `<tr style="${bg}"><td>${no}</td><td>${esc(p.name)}${mark}</td><td class="num">${fmt(p.amt)}</td><td class="num">${fmtE(c.e)}</td>` +
+    const brk = p.parts && p.parts.length > 1 && !printing ? `<div class="insx-brk">${p.parts.map((x, j) => `${j ? '' : '이 기안 '}${j ? esc(x.g) + ' ' : ''}${fmtN(x.amt)}`).join(' + ')}</div>` : '';
+    html += `<tr style="${bg}"><td>${no}</td><td>${esc(p.name)}${mark}${brk}</td><td class="num">${fmt(p.amt)}</td><td class="num">${fmtE(c.e)}</td>` +
       `<td class="num">${fmt(c.f)}</td><td class="num">${fmt(c.g)}</td><td class="num">${c.h.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}</td>` +
       `<td class="num">${fmt(c.i)}</td><td class="grp" style="${bg}">${last ? esc(g.name) : ''}</td></tr>`;
   }));
@@ -6930,6 +6943,71 @@ async function gianTidyOpen(preset) {
     $('msg').style.color = ''; $('msg').textContent = `${pick.map(k => `「${k}」`).join(', ')}을(를) 「${target}」(으)로 합쳤습니다.` + (nMan ? ` 수기 기안 ${nMan + 1}개 → 1개.` : '') + (nEx ? ` 엑셀 파일 ${nEx}개 이름 바꿈.` : '');
   };
 }
+/* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보험료를 산정 ---
+   다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
+var insXSel = (() => { try { return JSON.parse(localStorage.getItem('insXSel') || '{}'); } catch (e) { return {}; } })();
+var insXCache = {}, insXBusy = '';
+function insXKey() { try { const { y, m } = curYM(); return `${biz}|${y}-${pad2(m)}|${gianCurName() || ''}`; } catch (e) { return ''; } }
+function insXOn() { return !isFee() && !insFiles.length && !!(typeof gianCurName === 'function' && gianCurName()); }
+async function insXLoad(key) {
+  if (insXCache[key] || insXBusy === key) return; insXBusy = key;
+  const [b, ym, cur] = key.split('|'), M = +ym.slice(5), out = [];
+  const names = new Set();
+  try { const H = await histLoad(); const g = H.groups[histKey(b, 'lec', ym)]; Object.keys((g && g.specs) || {}).forEach(k => names.add(k)); } catch (e) {}
+  if (typeof wsReady !== 'undefined' && wsReady) { wsetSync(); wsBizList().forEach(w => { if (((w.work || {}).lessons || {})[ym]) names.add(w.name); }); }
+  drafts.filter(d => d.biz === b && rvMonthOfDraft(d) === M).forEach(d => names.add(d.name));
+  names.delete(cur);
+  for (const nm of [...names].sort((x, y) => x.localeCompare(y, 'ko'))) {
+    const amt = new Map(); let src = '';
+    const add = (n, v) => { const k = exactName(n); if (!k || !v) return; amt.set(k, (amt.get(k) || 0) + v); };
+    const w = (typeof wsReady !== 'undefined' && wsReady) ? wsBizList().find(x => x.name === nm) : null;
+    const L = w ? ((w.work || {}).lessons || {})[ym] || [] : [];
+    if (L.some(x => hasName(x.name))) { L.forEach(x => { if (!hasName(x.name)) return; const c = lesCalc(x); add(x.name, c.tot); if (c.hasSub) add(x.sName, c.sTot); }); src = '수기'; }
+    else {
+      const g = HIST && HIST.groups[histKey(b, 'lec', ym)], sp = g && g.specs ? g.specs[nm] : null;
+      if (sp && (sp.rows || []).length) { sp.rows.forEach(r => add(r.name, +r.amt || 0)); src = '처리 현황 기록'; }
+      else {
+        const d = drafts.filter(x => x.biz === b && x.name === nm && rvMonthOfDraft(x) === M).sort((p, q) => (q.at || '').localeCompare(p.at || ''))[0];
+        if (d) { try { const buf = await idb.get('dbuf:' + d.id); const res = buf && parseInsBook(XLSX.read(buf, { type: 'array' })); (res ? res.people : []).forEach(p => add(p.name, p.amt)); src = '엑셀'; } catch (e) {} }
+      }
+    }
+    if (amt.size) out.push({ name: nm, src, amt });
+  }
+  insXCache[key] = out; insXBusy = '';
+  if (mode === 'ins') render(); else insXDraw();
+}
+function insXApply(people, gname) {
+  if (!insXOn()) return;
+  const key = insXKey(), sel = insXSel[key] || [], list = insXCache[key]; if (!sel.length || !list) return;
+  people.forEach(p => {
+    const k = exactName(p.name); p.parts = [{ g: gname, amt: p.amt }];
+    list.filter(o => sel.includes(o.name) && o.amt.has(k)).forEach(o => { const v = o.amt.get(k); p.amt += v; p.parts.push({ g: o.name, amt: v }); if (!p.from.includes(o.name)) p.from.push(o.name); });
+  });
+}
+var insXLastMode = '';
+function insXDraw() {
+  const el = $('insX'); if (!el) return;
+  if (mode === 'ins' && insXLastMode !== 'ins') insXCache = {};   // 보험료 탭에 들어올 때마다 다른 기안 금액을 새로 읽음
+  insXLastMode = mode;
+  const show = mode === 'ins' && !printing && (() => { try { return insXOn(); } catch (e) { return false; } })();
+  el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
+  const key = insXKey(), list = insXCache[key], sel = insXSel[key] || [], [, ym] = key.split('|');
+  if (!list) { el.innerHTML = `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>같은 달 다른 기안을 찾는 중…</span></div>`; insXLoad(key); return; }
+  let mine = new Set();
+  try { const wbk = wb; const res = wbk && parseInsBook(wbk); (res ? res.people : []).forEach(p => mine.add(exactName(p.name))); } catch (e) {}
+  const rows = list.map(o => { const ov = [...o.amt.keys()].filter(k => mine.has(k)).length; return { o, ov }; });
+  el.innerHTML = `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보험료를 산정합니다</span></div>` +
+    (rows.length ? `<div class="ix-l">${rows.map(({ o, ov }) => `<label class="${ov ? '' : 'dis'}"><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) && ov ? ' checked' : ''}${ov ? '' : ' disabled'}>${esc(o.name)} ${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : '<span>· 겹치는 강사 없음</span>'}<span class="ix-src">· ${esc(o.src)}</span></label>`).join('')}</div>`
+      : `<div class="ix-none">같은 달에 다른 기안 자료가 없습니다.</div>`);
+}
+$('insX').addEventListener('change', e => {
+  const x = e.target.closest('[data-ix]'); if (!x) return;
+  const key = insXKey(), cur = new Set(insXSel[key] || []);
+  if (x.checked) cur.add(x.dataset.ix); else cur.delete(x.dataset.ix);
+  insXSel[key] = [...cur]; try { localStorage.setItem('insXSel', JSON.stringify(insXSel)); } catch (er) {}
+  render();
+  $('msg').style.color = ''; $('msg').textContent = cur.size ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합산해 보험료를 산정합니다.` : '다른 기안 합산을 껐습니다.';
+});
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
    수기 기안 = 그 달 수업(work.ym), 엑셀 기안 = 같은 이름으로 불러온 그 달 파일(파일 이름의 ○월), 기록만 있는 달 = 처리 현황 그 달 */
 var rvYearOff = 0;
