@@ -386,6 +386,7 @@
   #tmDlg .li-tbl .num { text-align: right; white-space: nowrap; padding-right: 8px; }
   #tmDlg .li-tbl input { padding: 4px 6px; font-size: 12.5px; box-sizing: border-box; }
   #tmDlg .li-tbl tr.bad td { background: #FDECEC; }
+  #tmDlg .li-tbl .li-sub { font-size: 11px; color: #6b4040; margin-top: 2px; white-space: nowrap; }
   #tmDlg .td-sub .st-lnk { background: none; border: 0; box-shadow: none; color: var(--hs); padding: 0 6px; font-weight: 700; font-size: 14px; cursor: pointer; }
   #tmDlg.tidy h3 small { font-size: 12px; color: var(--mute); font-weight: 500; margin-left: 6px; }
   #tmDlg .td-sub { margin: -4px 0 10px; font-size: 12.5px; color: var(--mute); }
@@ -983,7 +984,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-20';
+const APP_VERSION = '2026.12.04-21';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4119,7 +4120,7 @@ function lesImpParse(wbk) {
         const iSub = t.findIndex((c, i) => i > iTot && /보조\s*강사/.test(c));
         const lab = t.indexOf('주강사') >= 0 ? '주강사' : /보조\s*강사/.test(t[iMain] || '') ? '보조강사' : '주강사';   // 주강사 열이 없고 첫 이름 열이 「보조강사」면 보조강사 파일
         H = { lab, iNo, iMain, iSch: first('학교명'), iProg: first('프로그램'), iD: first('일자'), iT: first('시간'), iA: first('금액'), iC: first('차수'), iTot,
-          iSub, iSD: iSub >= 0 ? first('일자', iSub) : -1, iST: iSub >= 0 ? first('시간', iSub) : -1, iSA: iSub >= 0 ? first('금액', iSub) : -1 };
+          iSub, iSD: iSub >= 0 ? first('일자', iSub) : -1, iST: iSub >= 0 ? first('시간', iSub) : -1, iSA: iSub >= 0 ? first('금액', iSub) : -1, iSTot: iSub >= 0 ? first('총액', iSub) : -1 };
         return;
       }
       if (t.includes('연번') && t.includes('강사명')) { H = null; return; }
@@ -4132,7 +4133,7 @@ function lesImpParse(wbk) {
       const per = nD && cha && cha % nD === 0 ? String(cha / nD) : '';
       const L = { name: hasName(name) ? name : '', school: nm(r[H.iSch]), program: mm ? prog.slice(mm[0].length).trim() : prog, dates, time: nm(r[H.iT]), amt: nm(r[H.iA]) ? fmtN(toNum(r[H.iA])) : '', per };
       if (H.iSub >= 0 && hasName(nm(r[H.iSub]))) { L.sName = nm(r[H.iSub]); L.sDates = nm(r[H.iSD]); L.sTime = nm(r[H.iST]); L.sAmt = nm(r[H.iSA]) ? fmtN(toNum(r[H.iSA])) : ''; }
-      rows.push({ m: mm ? +mm[1] : 0, L, xTot: toNum(r[H.iTot]), lab: H.lab });
+      rows.push({ m: mm ? +mm[1] : 0, L, xTot: toNum(r[H.iTot]), xSTot: L.sName && H.iSTot >= 0 ? toNum(r[H.iSTot]) : 0, lab: H.lab });
     });
     const hi = findInfoHeader(R);
     if (hi >= 0) {
@@ -4168,14 +4169,14 @@ function lesImpOpen(fname, buf) {
     const newR = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName).map(exactName)))].filter(n => !work.roster.some(r => exactName(r.name) === n)).length;
     const tabTxt = k => { const I = by.get(k); return `${+k.slice(5)}월 ${I.length}건 · <span data-tt="${k}">${fmtN(I.reduce((a, i) => a + totOf(rows[i]), 0))}</span>원${have(k) ? ` <em>기존 ${have(k)}건</em>` : ''}`; };
     const inp = (i, f, w) => `<input data-li="${i}" data-f="${f}" value="${eAttr(rows[i].L[f] ?? '')}" style="width:${w}px">`;
-    const bad = i => rows[i].xTot && Math.round(totOf(rows[i])) !== Math.round(rows[i].xTot);
+    const bad = i => { const x = rows[i], c = lesCalc(x.L); return (!!x.xTot && Math.round(c.tot) !== Math.round(x.xTot)) || (!!x.xSTot && Math.round(c.sTot) !== Math.round(x.xSTot)); };   // 주강사 총액 ↔ 엑셀 총액, 보조강사 총액 ↔ 엑셀 보조 총액
     d.innerHTML = `<h3>엑셀에서 수업 가져오기</h3>
       <p class="td-sub">${esc(fname)} → 기안 「${esc(tlName())}」 · <button type="button" class="st-lnk" data-sy="-1">‹</button> ${st.sy}학년도 <button type="button" class="st-lnk" data-sy="1">›</button></p>
       <div class="li-lab"><span>이 파일의 강사 구분</span><select id="liLab"><option${st.lab === '주강사' ? ' selected' : ''}>주강사</option><option${st.lab === '보조강사' ? ' selected' : ''}>보조강사</option></select>
         <span class="st-src">${nSub ? '머리글이 「보조강사」라 보조강사로 넣습니다' : '머리글 기준 주강사'} · 기안 「${esc(tlName())}」의 강사 구분이 이것으로 정해집니다${otherHas && (work.mainLabel || '주강사') !== st.lab ? ` <b style="color:#b45309">(다른 달 수업도 ${st.lab}로 바뀜)</b>` : ''}</span></div>
       <div class="li-tabs">${ks.map(k => `<button type="button" data-lt="${k}" class="${k === st.tab ? 'on' : ''}">${tabTxt(k)}</button>`).join('')}</div>
       <div class="li-tbl"><table><thead><tr><th>${esc(st.lab)}</th><th>학교명</th><th>프로그램</th><th>일자</th><th>시간</th><th class="num">단가</th><th class="num">차시</th><th class="num">총액</th></tr></thead><tbody>
-        ${by.get(st.tab).map(i => `<tr class="${bad(i) ? 'bad' : ''}"><td>${inp(i, 'name', 64)}</td><td>${inp(i, 'school', 110)}</td><td>${inp(i, 'program', 150)}</td><td>${inp(i, 'dates', 90)}</td><td>${inp(i, 'time', 92)}</td><td>${inp(i, 'amt', 64)}</td><td>${inp(i, 'per', 30)}</td><td class="num" data-rt="${i}" title="${rows[i].xTot ? '엑셀 총액 ' + fmtN(rows[i].xTot) : ''}">${fmtN(totOf(rows[i]))}</td></tr>`).join('')}
+        ${by.get(st.tab).map(i => `<tr class="${bad(i) ? 'bad' : ''}"><td>${inp(i, 'name', 64)}${rows[i].L.sName ? `<div class="li-sub" title="같은 줄의 보조강사 · 일자 ${eAttr(rows[i].L.sDates || '')} · 시간 ${eAttr(rows[i].L.sTime || '')}">보조 ${esc(rows[i].L.sName)}</div>` : ''}</td><td>${inp(i, 'school', 110)}</td><td>${inp(i, 'program', 150)}</td><td>${inp(i, 'dates', 90)}</td><td>${inp(i, 'time', 92)}</td><td>${inp(i, 'amt', 64)}</td><td>${inp(i, 'per', 30)}</td><td class="num" data-rt="${i}" title="${rows[i].xTot ? '엑셀 총액 ' + fmtN(rows[i].xTot + (rows[i].xSTot || 0)) + (rows[i].xSTot ? ` (보조 ${fmtN(rows[i].xSTot)} 포함)` : '') : ''}">${fmtN(totOf(rows[i]))}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="td-sub" style="margin:8px 0;display:flex;flex-direction:column;gap:6px;color:var(--ink)">
         ${noMonth ? `<span>달 표시가 없는 줄 ${noMonth}건 → <select id="liM">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map(M => `<option value="${M}"${M === st.defM ? ' selected' : ''}>${M}월</option>`).join('')}</select> 에 넣음</span>` : ''}
@@ -4200,9 +4201,9 @@ function lesImpOpen(fname, buf) {
       if (otherHas && (work.mainLabel || '주강사') !== st.lab && !confirm(`기안 「${tlName()}」의 강사 구분을 「${st.lab}」(으)로 바꿉니다. 다른 달 수업도 ${st.lab}로 표시됩니다. 계속할까요?`)) return;
       const ok = d.querySelector('#tmOk'); ok.textContent = '가져오는 중…'; ok.disabled = true;
       await new Promise(r => setTimeout(r, 30));
-      let bad = 0;
+      let nBad = 0;
       ks.forEach(k => {
-        const add = by.get(k).map(i => { const x = rows[i]; if (x.xTot && Math.round(lesCalc(x.L).tot) !== Math.round(x.xTot)) bad++; return { ...x.L }; });
+        const add = by.get(k).map(i => { if (bad(i)) nBad++; return { ...rows[i].L }; });
         const keep = rep ? [] : (work.lessons[k] || []).filter(x => Object.values(x).some(v => String(v ?? '').trim()));
         work.lessons[k] = [...keep, ...add];
       });
@@ -4215,7 +4216,7 @@ function lesImpOpen(fname, buf) {
         else { let f = false; ROS_F.forEach(([fk]) => { if (!String(o[fk] ?? '').trim() && info[fk]) { o[fk] = info[fk]; f = true; } }); if (f) nFill++; }
       });
       work.ym = ks[ks.length - 1]; selLes.clear(); saveWork(); d.close(); render();
-      $('msg').style.color = bad ? '#b45309' : ''; $('msg').textContent = `엑셀에서 ${ks.map(k => +k.slice(5) + '월').join('·')} 수업 ${rows.length}건을 ${st.lab}로 넣었습니다 · 명부 새로 ${nNew}명${nFill ? `, 빈 칸 채움 ${nFill}명` : ''}` + (bad ? ` · ※ 엑셀 총액과 계산 금액이 다른 줄 ${bad}건 — 일자·차시를 확인하세요` : ' · 금액이 엑셀 총액과 같습니다');
+      $('msg').style.color = nBad ? '#b45309' : ''; $('msg').textContent = `엑셀에서 ${ks.map(k => +k.slice(5) + '월').join('·')} 수업 ${rows.length}건을 ${st.lab}로 넣었습니다 · 명부 새로 ${nNew}명${nFill ? `, 빈 칸 채움 ${nFill}명` : ''}` + (nBad ? ` · ※ 엑셀 총액과 계산 금액이 다른 줄 ${nBad}건 — 일자·차시를 확인하세요` : ' · 금액이 엑셀 총액과 같습니다');
     };
   };
   draw(); d.showModal();
