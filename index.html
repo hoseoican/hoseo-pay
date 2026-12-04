@@ -983,7 +983,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-18';
+const APP_VERSION = '2026.12.04-19';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -1217,14 +1217,14 @@ document.querySelectorAll('#modes input').forEach(r => r.addEventListener('chang
     if (t) { t.checked = true; t.dispatchEvent(new Event('change')); return; }
   }
   if (biz === 'aisw') { if (r.value !== 'hwp') maybeApplyAisw(); }
-  else if (r.value !== 'edit' && r.value !== 'hwp') { if (srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw(); else maybeApplyInternal(); }
+  else if (r.value !== 'edit' && r.value !== 'hwp') { if (srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw(); else maybeApplyInternalJump(); }
   setMode(r.value);
   if (wb && (mode === 'info' || mode === 'days')) {
     const p = pickSheet(mode);
     if (p) $('sheet').value = p;
     loadNote();
   }
-  render();
+  render(); showJumpNote();
 }));
 
 // 화면에서 고친 안내 문구는 시트별로 기억 (모드 전환·한 파일로 저장 때도 그대로 사용)
@@ -3785,6 +3785,23 @@ function maybeApplyInternal() {
   applyInternal();
   if (mode === 'info' && t && t !== titles.info) titles.info = t;   // 직접 고친 제목은 유지
 }
+
+// 자료 등록 → 내역 검토·지급 청구로 갈 때: 지금 달(work.ym)에 수업이 없으면 그 기안의 수업이 있는 달(지금 달 이전 중 마지막, 없으면 이후 첫 달)로 옮겨 적용
+// (예: 1학기 기안을 7월·12월에 두고 내역 검토로 가면 아무것도 안 뜨던 문제). 수업이 하나도 없는 기안은 「고른 상태」로 둠(기안 상자·월별 띠)
+var internalJumpNote = '';
+function maybeApplyInternalJump() {
+  internalJumpNote = '';
+  if (!workLoaded || !(srcInternal || !wb)) return;
+  if (!hasLessons()) {
+    const yms = Object.keys(work.lessons || {}).filter(k => (work.lessons[k] || []).some(x => hasName(x.name))).sort();
+    if (!yms.length) { try { if (!wb && wsReady && wsetNow()) wsetEmptyPick = wsetNow().id; } catch (e) {} return; }
+    const before = yms.filter(k => k <= work.ym), to = before.length ? before[before.length - 1] : yms[0], from = work.ym;
+    work.ym = to; saveWork();
+    internalJumpNote = `${ymText(from)}에는 수업이 없어 수업이 있는 ${ymText(to)}로 열었습니다`;
+  }
+  maybeApplyInternal();
+}
+const showJumpNote = () => { if (internalJumpNote) { const m = $('msg'); m.style.color = ''; m.textContent = internalJumpNote; internalJumpNote = ''; } };
 
 /* --- 화면 --- */
 const eAttr = v => esc(v).replace(/"/g, '&quot;');
@@ -6958,8 +6975,8 @@ $('paper').addEventListener('click', async e => {
   }
   if (t.dataset.go) {
     const m = t.dataset.go;
-    if (m !== 'hwp' && m !== 'edit') { if (biz === 'aisw' || srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw(); else maybeApplyInternal(); }
-    setMode(m); render(); return;
+    if (m !== 'hwp' && m !== 'edit') { if (biz === 'aisw' || srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw(); else maybeApplyInternalJump(); }
+    setMode(m); render(); showJumpNote(); return;
   }
   if (t.dataset.open) { statYm = t.dataset.open; statOpen = ''; statTab = 'month'; render(); return; }
   if (!og) return;
