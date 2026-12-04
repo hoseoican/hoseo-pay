@@ -983,7 +983,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-19';
+const APP_VERSION = '2026.12.04-20';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -3775,8 +3775,11 @@ function applyInternal() {
   loadedFname = `${y}년 ${m}월 ${exactName(work.proj) || '강사료'}.xlsx`;
   singleText = `수기 입력 자료 (${y}년 ${m}월 · 수업 ${n}건) — 적용 중`;
   $('sheet').innerHTML = wb.SheetNames.map(s => `<option>${s}</option>`).join('');
+  // 시트 목록을 새로 만들면 첫 시트(강사 정보)가 골라지므로, 지금 화면(월별 출강 내역 등)에 맞는 시트로 (월별 띠로 달을 바꿀 때 출강 내역이 비던 문제)
+  if (mode === 'info' || mode === 'days') { const pk = pickSheet(mode); if (pk) $('sheet').value = pk; try { loadNote(); } catch (e) {} }
   defaultTitles();
   if (payInit) { $('payYear').value = y; $('payMonth').value = m; }
+  try { updateDropText(); } catch (e) {}
 }
 // 다른 탭으로 갈 때: 입력 자료를 쓰는 중이거나 불러온 엑셀이 없으면 입력 자료로 작업
 function maybeApplyInternal() {
