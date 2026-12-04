@@ -340,6 +340,10 @@
   .stat table.st button { padding: 3px 10px; font-size: 12px; }
   .stat .ok { color: #15803d; font-weight: 700; }
   .stat .no { color: #9ca3af; }
+  .stat .st-dc { background: none; box-shadow: none; border: 0; padding: 2px 8px; border-radius: 6px; font-size: 12.5px; cursor: pointer; min-width: 36px; }
+  .stat .st-dc.no { color: #9ca3af; } .stat .st-dc.no:hover { background: #F6F1F0; color: var(--hs); }
+  .stat .st-dc.mk { color: #15803d; background: #E7F3EC; font-weight: 600; font-size: 11.5px; } .stat .st-dc.mk:hover { background: #d6ecdf; }
+  .stat .st-auto { display: inline-block; color: #5b4c4d; background: #F1ECEC; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 600; }
   .stat .st-act { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 0; }
   .stat .st-empty { padding: 18px; text-align: center; color: var(--mute); background: #fff; border: 1px dashed var(--line); border-radius: 10px; }
   .stat .st-det { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #FCFAFA; }
@@ -966,7 +970,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-11';
+const APP_VERSION = '2026.12.04-12';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -6508,10 +6512,20 @@ function drawStat(H) {
       <div><small>미지출 기안</small><b class="${unpaidN ? 'warn' : ''}">${unpaidN}<i>/${gians.filter(k => g && g.specs[k]).length}</i></b></div>
     </div>`;
     // 기안 × 단계
-    const cell = (gk, kinds) => { const f = files.filter(x => (x.gian || '') === gk && kinds.includes(x.kind)).sort((a, b) => a.at < b.at ? 1 : -1)[0]; return f ? `<td class="c" title="${eAttr(f.name + ' · ' + atText(f.at))}"><span class="ok">${mdText(f.at)}</span></td>` : '<td class="c"><span class="no">–</span></td>'; };
+    // 단계 칸: 이 프로그램에서 저장한 파일 날짜 > 직접 완료 표시(g.done[기안][단계]) > 지출이 끝난 사용 현황표 기안은 자동 「완료」 > – (누르면 완료 표시)
+    const DN = (g && g.done) || {};
+    const cell = (gk, s) => {
+      const f = files.filter(x => (x.gian || '') === gk && s[2].includes(x.kind)).sort((a, b) => a.at < b.at ? 1 : -1)[0];
+      if (f) return `<td class="c" title="${eAttr(f.name + ' · ' + atText(f.at))}"><span class="ok">${mdText(f.at)}</span></td>`;
+      const at = (DN[gk] || {})[s[0]], dat = `data-dg="${eAttr(gk)}" data-ds="${s[0]}"`;
+      if (at) return `<td class="c"><button type="button" class="st-dc mk" ${dat} data-dv="1" title="직접 완료 표시 (${eAttr(atText(at))}) — 누르면 표시를 지웁니다">완료 ${mdText(at)}</button></td>`;
+      const sp = g && g.specs[gk];
+      if (sp && sp.src === 'ledger' && (sp.rows || []).length && !specUnpaid(sp)) return `<td class="c"><span class="st-auto" title="사용 현황표 기록 · 지출이 끝나 처리 완료로 봅니다">완료</span></td>`;
+      return `<td class="c"><button type="button" class="st-dc no" ${dat} title="이 단계를 완료로 표시">–</button></td>`;
+    };
     const payCell = gk => { const sp = g && g.specs[gk]; return sp ? `<td class="c">${specPayTxt(sp)}</td>` : '<td class="c"><span class="no">–</span></td>'; };
     const prog = gians.length ? `<table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +
-      gians.map(gk => { const sp = g && g.specs[gk], led = sp && sp.src === 'ledger'; return `<tr><td><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}</td>${steps.map(s => led ? '<td class="c"><span class="no">·</span></td>' : cell(gk, s[2])).join('')}${payCell(gk)}</tr>`; }).join('') +
+      gians.map(gk => { const sp = g && g.specs[gk], led = sp && sp.src === 'ledger'; return `<tr><td><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}</td>${steps.map(s => cell(gk, s)).join('')}${payCell(gk)}</tr>`; }).join('') +
       `</tbody></table>` : '<div class="st-empty">이 달에 처리한 기안이 없습니다.</div>';
     // 기안별 명세(접어 둠)
     const det = g && gians.length ? gians.map(gk => specBlock(gk, g.specs[gk], files.filter(f => (f.gian || '') === gk), KN)).join('') : '';
@@ -6842,6 +6856,18 @@ $('paper').addEventListener('click', async e => {
   if (t.dataset.tomanual) { histToManual(); return; }
   if (t.dataset.ledx) { ledgerExport().catch(err => { console.error(err); alert('내보내지 못했습니다: ' + (err.message || err)); }); return; }
   const H = await histLoad(), part = isFee() ? 'fee' : 'lec', openYm = statOpen || statYm, og = H.groups[histKey(biz, part, openYm)];
+  if (t.dataset.ds) {   // 진행 표 단계 칸: 직접 완료 표시 / 지우기
+    const gk = t.dataset.dg || '', st = t.dataset.ds, nm = (statSteps().find(x => x[0] === t.dataset.ds) || [])[1] || '', g0 = H.groups[histKey(biz, part, statYm)];
+    if (!g0) return;
+    const lab = `${ymText(statYm)} 「${gianLabel(gk)}」 · ${nm}`, off = !!t.dataset.dv;
+    if (!confirm(off ? `${lab}\n직접 넣은 완료 표시를 지울까요?` : `${lab}\n이 단계를 완료로 표시할까요? (이 프로그램에서 파일을 저장하지 않고 처리한 경우)`)) return;
+    t.textContent = '저장 중…'; t.disabled = true;
+    g0.done = g0.done || {}; const D = g0.done[gk] = g0.done[gk] || {};
+    if (off) { delete D[st]; if (!Object.keys(D).length) delete g0.done[gk]; } else D[st] = new Date().toISOString();
+    await histSave(); render();
+    $('msg').style.color = ''; $('msg').textContent = `${lab} ${off ? '완료 표시를 지웠습니다' : '완료로 표시했습니다'}`;
+    return;
+  }
   if (t.dataset.go) {
     const m = t.dataset.go;
     if (m !== 'hwp' && m !== 'edit') { if (biz === 'aisw' || srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw(); else maybeApplyInternal(); }
@@ -7174,6 +7200,7 @@ async function gianTidyOpen(preset) {
         delete g.specs[k];
       });
       (g.files || []).forEach(f => { if (pick.includes(f.gian || '')) f.gian = target; });
+      if (g.done) pick.forEach(k => { if (g.done[k]) { g.done[target] = { ...g.done[k], ...(g.done[target] || {}) }; delete g.done[k]; } });
     });
     H.alias = H.alias || {}; const AL = H.alias[biz] = H.alias[biz] || {};
     pick.forEach(k => { AL[k] = target; Object.keys(AL).forEach(o => { if (AL[o] === k) AL[o] = target; }); });
@@ -7802,6 +7829,7 @@ $('bkFile').addEventListener('change', async () => {
             c.specs = c.specs || {}; if (c.spec && !c.specMoved) { c.specs[''] = c.spec; c.specMoved = true; }
             const gs = g.specs || (g.spec ? { '': g.spec } : {});
             Object.entries(gs).forEach(([k, sp]) => { if (!c.specs[k] || sp.at > c.specs[k].at) c.specs[k] = sp; });
+            if (g.done) { c.done = c.done || {}; Object.entries(g.done).forEach(([k, d]) => { c.done[k] = { ...d, ...(c.done[k] || {}) }; }); }
           });
           await idb.set(k, cur);
         } else if (k === 'workSets') {
