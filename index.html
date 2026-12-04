@@ -364,6 +364,24 @@
   #tmDlg .tm-list label:hover { background: #FBF6F6; }
   #tmDlg .tm-list small { margin-left: auto; color: var(--mute); }
   #tmDlg.tidy { width: min(680px, 94vw); }
+  .st-mvg { margin-left: 10px; font-size: 12px; }
+  tr.st-mvon td { background: #FCF3F3 !important; }
+  .st-mvbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 10px 12px; border: 1px solid #F0D9B5; background: #FFF8EC; border-radius: 10px; font-size: 13px; }
+  .st-mvbar select { min-width: 180px; } .st-mvbar input[type=text] { width: 170px; }
+  @media print { .st-mvg, .st-mvbar { display: none !important; } }
+  #tmDlg.limp { width: min(900px, 96vw); }
+  #tmDlg .li-lab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid #EBD9D9; border-radius: 10px; background: #FCF8F8; font-size: 13px; margin-bottom: 10px; }
+  #tmDlg .li-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  #tmDlg .li-tabs button { padding: 5px 10px; font-size: 12.5px; background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+  #tmDlg .li-tabs button.on { background: var(--hs); color: #fff; border-color: var(--hs); }
+  #tmDlg .li-tabs em { font-style: normal; font-size: 11px; opacity: .8; }
+  #tmDlg .li-tbl { max-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  #tmDlg .li-tbl table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  #tmDlg .li-tbl th { position: sticky; top: 0; background: #F7F2F2; color: var(--mute); font-size: 11.5px; padding: 6px; text-align: left; }
+  #tmDlg .li-tbl td { padding: 3px 4px; border-top: 1px solid #F1EAEA; }
+  #tmDlg .li-tbl .num { text-align: right; white-space: nowrap; padding-right: 8px; }
+  #tmDlg .li-tbl input { padding: 4px 6px; font-size: 12.5px; box-sizing: border-box; }
+  #tmDlg .li-tbl tr.bad td { background: #FDECEC; }
   #tmDlg .td-sub .st-lnk { background: none; border: 0; box-shadow: none; color: var(--hs); padding: 0 6px; font-weight: 700; font-size: 14px; cursor: pointer; }
   #tmDlg.tidy h3 small { font-size: 12px; color: var(--mute); font-weight: 500; margin-left: 6px; }
   #tmDlg .td-sub { margin: -4px 0 10px; font-size: 12.5px; color: var(--mute); }
@@ -941,7 +959,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-6';
+const APP_VERSION = '2026.12.04-7';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4046,7 +4064,8 @@ function lesImpParse(wbk) {
         const first = (k, from = 0) => t.findIndex((c, i) => i >= from && c === k);
         const iNo = first('연번'), iMain = t.indexOf('주강사') >= 0 ? t.indexOf('주강사') : iNo + 1, iTot = first('총액');
         const iSub = t.findIndex((c, i) => i > iTot && /보조\s*강사/.test(c));
-        H = { iNo, iMain, iSch: first('학교명'), iProg: first('프로그램'), iD: first('일자'), iT: first('시간'), iA: first('금액'), iC: first('차수'), iTot,
+        const lab = t.indexOf('주강사') >= 0 ? '주강사' : /보조\s*강사/.test(t[iMain] || '') ? '보조강사' : '주강사';   // 주강사 열이 없고 첫 이름 열이 「보조강사」면 보조강사 파일
+        H = { lab, iNo, iMain, iSch: first('학교명'), iProg: first('프로그램'), iD: first('일자'), iT: first('시간'), iA: first('금액'), iC: first('차수'), iTot,
           iSub, iSD: iSub >= 0 ? first('일자', iSub) : -1, iST: iSub >= 0 ? first('시간', iSub) : -1, iSA: iSub >= 0 ? first('금액', iSub) : -1 };
         return;
       }
@@ -4060,7 +4079,7 @@ function lesImpParse(wbk) {
       const per = nD && cha && cha % nD === 0 ? String(cha / nD) : '';
       const L = { name: hasName(name) ? name : '', school: nm(r[H.iSch]), program: mm ? prog.slice(mm[0].length).trim() : prog, dates, time: nm(r[H.iT]), amt: nm(r[H.iA]) ? fmtN(toNum(r[H.iA])) : '', per };
       if (H.iSub >= 0 && hasName(nm(r[H.iSub]))) { L.sName = nm(r[H.iSub]); L.sDates = nm(r[H.iSD]); L.sTime = nm(r[H.iST]); L.sAmt = nm(r[H.iSA]) ? fmtN(toNum(r[H.iSA])) : ''; }
-      rows.push({ m: mm ? +mm[1] : 0, L, xTot: toNum(r[H.iTot]) });
+      rows.push({ m: mm ? +mm[1] : 0, L, xTot: toNum(r[H.iTot]), lab: H.lab });
     });
     const hi = findInfoHeader(R);
     if (hi >= 0) {
@@ -4083,39 +4102,58 @@ function lesImpOpen(fname, buf) {
   const st = { defM: fm && +fm[1] >= 1 && +fm[1] <= 12 ? +fm[1] : +work.ym.slice(5), sy: fy ? +fy[1] : syOf(work.ym), how: 'add' };
   if (fy && rows.some(x => (x.m || st.defM) <= 2) && !rows.some(x => (x.m || st.defM) >= 3)) st.sy = +fy[1] - 1;   // 1·2월만 있는 「2027년 1월」 파일 → 2026학년도
   let d = $('tmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'tmDlg'; document.body.appendChild(d); }
-  d.className = 'tidy';
+  d.className = 'tidy limp';
+  const nSub = rows.filter(x => x.lab === '보조강사').length;
+  st.lab = nSub > rows.length / 2 ? '보조강사' : '주강사'; st.tab = '';
   const ymOf = M => `${M >= 3 ? st.sy : st.sy + 1}-${pad2(M)}`;
+  const totOf = x => { const c = lesCalc(x.L); return c.tot + c.sTot; };
   const draw = () => {
-    const by = new Map(); rows.forEach(x => { const k = ymOf(x.m || st.defM); (by.get(k) || by.set(k, []).get(k)).push(x); });
-    const ks = [...by.keys()].sort();
+    const by = new Map(); rows.forEach((x, i) => { const k = ymOf(x.m || st.defM); (by.get(k) || by.set(k, []).get(k)).push(i); });
+    const ks = [...by.keys()].sort(); if (!ks.includes(st.tab)) st.tab = ks[0];
     const have = k => (work.lessons[k] || []).filter(x => hasName(x.name)).length;
+    const otherHas = Object.keys(work.lessons || {}).some(k => !ks.includes(k) && have(k));
     const newR = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName).map(exactName)))].filter(n => !work.roster.some(r => exactName(r.name) === n)).length;
+    const tabTxt = k => { const I = by.get(k); return `${+k.slice(5)}월 ${I.length}건 · <span data-tt="${k}">${fmtN(I.reduce((a, i) => a + totOf(rows[i]), 0))}</span>원${have(k) ? ` <em>기존 ${have(k)}건</em>` : ''}`; };
+    const inp = (i, f, w) => `<input data-li="${i}" data-f="${f}" value="${eAttr(rows[i].L[f] ?? '')}" style="width:${w}px">`;
+    const bad = i => rows[i].xTot && Math.round(totOf(rows[i])) !== Math.round(rows[i].xTot);
     d.innerHTML = `<h3>엑셀에서 수업 가져오기</h3>
       <p class="td-sub">${esc(fname)} → 기안 「${esc(tlName())}」 · <button type="button" class="st-lnk" data-sy="-1">‹</button> ${st.sy}학년도 <button type="button" class="st-lnk" data-sy="1">›</button></p>
-      <div class="td-list"><div class="td-hd" style="grid-template-columns:90px 1fr 1fr 1fr 120px"><span>달</span><span>수업</span><span>강사</span><span>총액</span><span>지금 기안</span></div>
-        ${ks.map(k => { const X = by.get(k), tot = X.reduce((a, x) => { const c = lesCalc(x.L); return a + c.tot + c.sTot; }, 0), ppl = new Set(X.flatMap(x => [x.L.name, x.L.sName].filter(hasName))).size;
-          return `<div class="td-row" style="grid-template-columns:90px 1fr 1fr 1fr 120px;cursor:default"><b>${ymText(k).replace(/^\d+년 /, '')}</b><span>${X.length}건</span><span>${ppl}명</span><span>${fmtN(tot)}원</span><span style="color:${have(k) ? '#854F0B' : 'var(--mute)'}">${have(k) ? `수업 ${have(k)}건 있음` : '비어 있음'}</span></div>`; }).join('')}</div>
-      <div class="td-sub" style="margin:0 0 8px;display:flex;flex-direction:column;gap:6px;color:var(--ink)">
+      <div class="li-lab"><span>이 파일의 강사 구분</span><select id="liLab"><option${st.lab === '주강사' ? ' selected' : ''}>주강사</option><option${st.lab === '보조강사' ? ' selected' : ''}>보조강사</option></select>
+        <span class="st-src">${nSub ? '머리글이 「보조강사」라 보조강사로 넣습니다' : '머리글 기준 주강사'} · 기안 「${esc(tlName())}」의 강사 구분이 이것으로 정해집니다${otherHas && (work.mainLabel || '주강사') !== st.lab ? ` <b style="color:#b45309">(다른 달 수업도 ${st.lab}로 바뀜)</b>` : ''}</span></div>
+      <div class="li-tabs">${ks.map(k => `<button type="button" data-lt="${k}" class="${k === st.tab ? 'on' : ''}">${tabTxt(k)}</button>`).join('')}</div>
+      <div class="li-tbl"><table><thead><tr><th>${esc(st.lab)}</th><th>학교명</th><th>프로그램</th><th>일자</th><th>시간</th><th class="num">단가</th><th class="num">차시</th><th class="num">총액</th></tr></thead><tbody>
+        ${by.get(st.tab).map(i => `<tr class="${bad(i) ? 'bad' : ''}"><td>${inp(i, 'name', 64)}</td><td>${inp(i, 'school', 110)}</td><td>${inp(i, 'program', 150)}</td><td>${inp(i, 'dates', 90)}</td><td>${inp(i, 'time', 92)}</td><td>${inp(i, 'amt', 64)}</td><td>${inp(i, 'per', 30)}</td><td class="num" data-rt="${i}" title="${rows[i].xTot ? '엑셀 총액 ' + fmtN(rows[i].xTot) : ''}">${fmtN(totOf(rows[i]))}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="td-sub" style="margin:8px 0;display:flex;flex-direction:column;gap:6px;color:var(--ink)">
         ${noMonth ? `<span>달 표시가 없는 줄 ${noMonth}건 → <select id="liM">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map(M => `<option value="${M}"${M === st.defM ? ' selected' : ''}>${M}월</option>`).join('')}</select> 에 넣음</span>` : ''}
-        <span>강사 명부: ${newR ? `새로 ${newR}명 추가 · ` : ''}이미 있는 사람은 빈 칸(주민번호·계좌 등)만 채움${ros.size ? '' : ' (「강사 정보」 시트 없음 — 이름만 추가)'}</span>
-        <span>프로그램 앞 「(○월)」은 떼고 넣음 · 일일 차시 = 차수 ÷ 일수</span>
+        <span>강사 명부: ${newR ? `새로 ${newR}명 추가 · ` : ''}이미 있는 사람은 빈 칸(주민번호·계좌 등)만 채움${ros.size ? '' : ' (「강사 정보」 시트 없음 — 이름만 추가)'} · 빨간 줄 = 엑셀 총액과 다름</span>
         ${ks.some(k => have(k)) ? `<span>이미 수업이 있는 달 <label><input type="radio" name="liHow" value="add"${st.how === 'add' ? ' checked' : ''}> 이어 붙이기</label> <label><input type="radio" name="liHow" value="rep"${st.how === 'rep' ? ' checked' : ''}> 바꾸기</label></span>` : ''}</div>
       <div class="td-act"><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">${ks.length}개월 가져오기</button></div>`;
     d.querySelector('#tmNo').onclick = () => d.close();
     d.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => { st.sy += +b.dataset.sy; draw(); });
+    d.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { st.tab = b.dataset.lt; draw(); });
+    d.querySelector('#liLab').onchange = e => { st.lab = e.target.value; draw(); };
     const sm = d.querySelector('#liM'); if (sm) sm.onchange = () => { st.defM = +sm.value; draw(); };
     d.querySelectorAll('input[name=liHow]').forEach(x => x.onchange = () => { st.how = x.value; });
+    d.querySelector('.li-tbl').addEventListener('input', e => {   // 고치면 그 줄 총액·달 합계만 다시 계산(칸은 그대로)
+      const x = e.target.closest('[data-li]'); if (!x) return; const i = +x.dataset.li; rows[i].L[x.dataset.f] = x.value;
+      const td = d.querySelector(`[data-rt="${i}"]`); if (td) td.textContent = fmtN(totOf(rows[i]));
+      x.closest('tr').classList.toggle('bad', bad(i));
+      const tt = d.querySelector(`[data-tt="${st.tab}"]`); if (tt) tt.textContent = fmtN(by.get(st.tab).reduce((a, j) => a + totOf(rows[j]), 0));
+    });
     d.querySelector('#tmOk').onclick = async () => {
       const rep = st.how === 'rep' && ks.some(k => have(k));
       if (rep && !confirm(`이미 수업이 있는 달(${ks.filter(k => have(k)).map(k => ymText(k)).join(', ')})의 수업을 지우고 엑셀 내용으로 바꿀까요?`)) return;
+      if (otherHas && (work.mainLabel || '주강사') !== st.lab && !confirm(`기안 「${tlName()}」의 강사 구분을 「${st.lab}」(으)로 바꿉니다. 다른 달 수업도 ${st.lab}로 표시됩니다. 계속할까요?`)) return;
       const ok = d.querySelector('#tmOk'); ok.textContent = '가져오는 중…'; ok.disabled = true;
       await new Promise(r => setTimeout(r, 30));
       let bad = 0;
       ks.forEach(k => {
-        const add = by.get(k).map(x => { const c = lesCalc(x.L); if (x.xTot && Math.round(c.tot) !== Math.round(x.xTot)) bad++; return { ...x.L }; });
+        const add = by.get(k).map(i => { const x = rows[i]; if (x.xTot && Math.round(lesCalc(x.L).tot) !== Math.round(x.xTot)) bad++; return { ...x.L }; });
         const keep = rep ? [] : (work.lessons[k] || []).filter(x => Object.values(x).some(v => String(v ?? '').trim()));
         work.lessons[k] = [...keep, ...add];
       });
+      work.mainLabel = st.lab;
       let nNew = 0, nFill = 0;
       const names = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName)))];
       names.forEach(n => {
@@ -4124,7 +4162,7 @@ function lesImpOpen(fname, buf) {
         else { let f = false; ROS_F.forEach(([fk]) => { if (!String(o[fk] ?? '').trim() && info[fk]) { o[fk] = info[fk]; f = true; } }); if (f) nFill++; }
       });
       work.ym = ks[ks.length - 1]; selLes.clear(); saveWork(); d.close(); render();
-      $('msg').style.color = bad ? '#b45309' : ''; $('msg').textContent = `엑셀에서 ${ks.map(k => +k.slice(5) + '월').join('·')} 수업 ${rows.length}건을 넣었습니다 · 명부 새로 ${nNew}명${nFill ? `, 빈 칸 채움 ${nFill}명` : ''}` + (bad ? ` · ※ 엑셀 총액과 계산 금액이 다른 줄 ${bad}건 — 일자·차시를 확인하세요` : ' · 금액이 엑셀 총액과 같습니다');
+      $('msg').style.color = bad ? '#b45309' : ''; $('msg').textContent = `엑셀에서 ${ks.map(k => +k.slice(5) + '월').join('·')} 수업 ${rows.length}건을 ${st.lab}로 넣었습니다 · 명부 새로 ${nNew}명${nFill ? `, 빈 칸 채움 ${nFill}명` : ''}` + (bad ? ` · ※ 엑셀 총액과 계산 금액이 다른 줄 ${bad}건 — 일자·차시를 확인하세요` : ' · 금액이 엑셀 총액과 같습니다');
     };
   };
   draw(); d.showModal();
@@ -6334,6 +6372,7 @@ function renderStat() {
 const sumOf = (A, f) => A.reduce((a, y) => a + (f(y) || 0), 0);
 const dedOf = y => y.it + y.lt + y.ins1 + y.ins2;
 let statTab = 'month';
+var statMove = null;   // 처리 현황 「다른 기안으로 옮기기」: { gk, sel:Set(줄 번호) }
 const statPayDate = {};          // 기안별로 고른 지출일자(일괄·사람별 체크에 씀)            // month = 월 현황, year = 연간 이력
 const statOpenG = new Set();      // 펼쳐 둔 기안 명세
 const mdText = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}.`; };
@@ -6408,6 +6447,34 @@ function drawStat(H) {
   }
   paper.innerHTML = `<div class="stat">${top}${body}</div>`;
 }
+// 처리 현황: 고른 줄을 다른 기안(같은 달)으로 옮김. 사용 현황표 줄이면 옮긴 것을 기억해 다음에 다시 불러와도 그 기안으로
+async function statMoveGo(btn) {
+  const H = await histLoad(), part = isFee() ? 'fee' : 'lec', ym = statOpen || statYm, g = H.groups[histKey(biz, part, ym)];
+  const gk = statMove.gk, sp = g && g.specs[gk]; if (!sp) { statMove = null; render(); return; }
+  const nwEl = document.querySelector('[data-mvnew]'); if (nwEl) statMove.nw = nwEl.value;
+  const selEl = document.querySelector('[data-mvt]'); if (selEl && !statMove.to) statMove.to = selEl.value;
+  const to = statMove.to === '__new__' ? String(statMove.nw || '').trim() : statMove.to;
+  if (!to) { alert('옮길 기안 이름을 고르거나 넣으세요.'); return; }
+  if (to === gk) { alert('같은 기안입니다.'); return; }
+  const idx = [...statMove.sel].sort((a, b) => a - b), rows = idx.map(i => sp.rows[i]).filter(Boolean);
+  if (!rows.length) return;
+  if (!confirm(`${ymText(ym)} 「${gianLabel(gk)}」에서 ${[...new Set(rows.map(r => r.name))].join(', ')} (${fmtN(sumOf(rows, r => r.amt))}원)을(를) 「${to}」(으)로 옮길까요?\n지출 표시·지출일자는 그대로 옮겨집니다.`)) return;
+  btn.textContent = '옮기는 중…'; btn.disabled = true;
+  specPaySync(sp);
+  const { rows: _r, ...meta } = sp;
+  let dst = g.specs[to]; if (!dst) dst = g.specs[to] = { ...meta, rows: [] };
+  dst.rows = [...(dst.rows || []), ...rows];
+  sp.rows = sp.rows.filter((r, i) => !statMove.sel.has(i));
+  if (sp.src === 'ledger') {   // 다음에 사용 현황표를 다시 불러와도 옮긴 기안으로
+    H.rowMove = H.rowMove || {}; const MV = H.rowMove[biz] = H.rowMove[biz] || {};
+    rows.forEach(r => { MV[`${ym}|${exactName(r.name)}|${r.place || gk}`] = to; });
+  }
+  if (!sp.rows.length) delete g.specs[gk];
+  Object.values(g.specs).forEach(x => specPaySync(x));
+  await histSave();
+  statOpenG.add(to); statMove = null; render();
+  $('msg').style.color = ''; $('msg').textContent = `${rows.length}줄을 「${gianLabel(gk)}」에서 「${to}」(으)로 옮겼습니다.`;
+}
 // 기안 하나: 요약 줄(펼치기) → 지출일자·지출 완료, 명세 표, 저장한 파일
 function specBlock(gk, sp, fl, KN) {
   const ga = eAttr(gk), r = sp ? sp.rows || [] : [], led = sp && sp.src === 'ledger', un = sp && specUnpaid(sp);
@@ -6418,10 +6485,14 @@ function specBlock(gk, sp, fl, KN) {
     const ins = r.some(y => y.ins1 || y.ins2);
     const nUn = r.filter(y => !rowPaid(sp, y)).length, nOk = r.length - nUn;
     const ctl = `<span class="st-pay">지출일자 <input type="date" data-bdate="${ga}" value="${eAttr(statPayDate[gk] || bkDay())}">${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
-    inner += `<div class="st-bar"><span class="st-src">${led ? '사용 현황표 「' + esc(sp.file || '') + '」' : esc(atText(sp.at)) + ' 저장 기준'}</span>${ctl}<button type="button" class="st-lnk st-danger" data-delspec="${ga}">명세 삭제</button></div>`;
-    inner += led ? ledgerTable(sp, KN, ga) : `<div class="st-scroll"><table class="st st-in"><thead><tr><th>성명</th><th>생년월일</th>${isFee() ? '<th>구분</th>' : ''}<th class="num">청구액</th><th class="num">소득세</th><th class="num">지방세</th>${ins ? '<th class="num">산재</th><th class="num">고용</th>' : ''}<th class="num">실지급액</th><th>은행</th><th>계좌번호</th><th class="c">지출</th></tr></thead><tbody>` +
-      r.map((y, i) => `<tr><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`).join('') +
+    inner += `<div class="st-bar"><span class="st-src">${led ? '사용 현황표 「' + esc(sp.file || '') + '」' : esc(atText(sp.at)) + ' 저장 기준'}</span>${ctl}${isFee() ? '' : `<button type="button" class="st-lnk" data-mvstart="${ga}">줄 옮기기</button>`}<button type="button" class="st-lnk st-danger" data-delspec="${ga}">명세 삭제</button></div>`;
+    inner += led ? ledgerTable(sp, KN, ga, gk) : `<div class="st-scroll"><table class="st st-in"><thead><tr><th>성명</th><th>생년월일</th>${isFee() ? '<th>구분</th>' : ''}<th class="num">청구액</th><th class="num">소득세</th><th class="num">지방세</th>${ins ? '<th class="num">산재</th><th class="num">고용</th>' : ''}<th class="num">실지급액</th><th>은행</th><th>계좌번호</th><th class="c">지출</th></tr></thead><tbody>` +
+      r.map((y, i) => `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`).join('') +
       `<tr class="sum"><td colspan="${isFee() ? 3 : 2}">합계 ${r.length}명</td><td class="num">${fmtN(sumOf(r, y => y.amt))}</td><td class="num">${fmtN(sumOf(r, y => y.it))}</td><td class="num">${fmtN(sumOf(r, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(sumOf(r, y => y.ins1))}</td><td class="num">${fmtN(sumOf(r, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(sumOf(r, y => y.net))}</td><td colspan="2"></td><td class="c">${nOk}/${r.length}</td></tr></tbody></table></div>`;
+  }
+  if (sp && statMove && statMove.gk === gk) {
+    const M = [...statMove.sel].map(i => r[i]).filter(Boolean), others = [...new Set([...(typeof gianEntries === 'function' ? gianEntries().map(e => e.name) : []), ...Object.keys((HIST && HIST.groups[histKey(biz, 'lec', statOpen || statYm)] || {}).specs || {})])].filter(k => k && k !== gk).sort((a, b) => a.localeCompare(b, 'ko'));
+    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1">${others.map(k => `<option${k === statMove.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${statMove.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${statMove.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(statMove.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
   }
   if (fl.length) inner += `<div class="st-files"><b>저장한 파일</b>${fl.slice().sort((a, b) => a.at < b.at ? 1 : -1).map(f => `<div class="st-file"><span>${esc(f.kind)}</span><span class="st-fn" title="${eAttr(f.name)}">${esc(f.name)}</span><span class="st-src">${esc(atText(f.at))} · ${kb(f.size)}</span><button type="button" class="st-lnk" data-dl="${f.id}">다운로드</button><button type="button" class="st-lnk st-danger" data-del="${f.id}">삭제</button></div>`).join('')}</div>`;
   return `<details class="st-g" data-gk="${ga}"${statOpenG.has(gk) ? ' open' : ''}><summary><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}<span class="st-src">${sumTxt}${fl.length ? ` · 파일 ${fl.length}` : ''}</span>${stat}</summary><div class="st-gb">${inner || '<div class="st-empty">명세가 없습니다.</div>'}</div></details>`;
@@ -6524,14 +6595,15 @@ function ledSplit(sp) {
   (sp.rows || []).forEach(r => { const k = r.place || '기타'; if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
   return [...by.entries()].map(([k, rows]) => [k, { ...sp, rows }]);
 }
-function ledgerTable(sp, KN, ga) {
+function ledgerTable(sp, KN, ga, gk) {
   const r = sp.rows, ins = r.some(y => y.ins1 || y.ins2), s = (A, f) => A.reduce((a, y) => a + (f(y) || 0), 0);
   const groups = []; r.forEach(y => { const ok = rowPaid(sp, y), pd = rowPd(sp, y), k = (ok ? '1' : '0') + '|' + pd; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, paid: ok, pd, rows: [] }); g.rows.push(y); });
   const cols = 9 + (ins ? 2 : 0);
-  const line = (y, i) => `<tr><td>${i + 1}</td><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
+  const mv = statMove && gk !== undefined && statMove.gk === gk ? statMove : null;
+  const line = (y, i) => `<tr${mv && mv.sel.has(r.indexOf(y)) ? ' class="st-mvon"' : ''}><td>${mv ? `<input type="checkbox" data-mvr="${r.indexOf(y)}"${mv.sel.has(r.indexOf(y)) ? ' checked' : ''}> ` : ''}${i + 1}</td><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
   const sumRow = (A, label) => `<tr class="sum"><td colspan="5">${label}</td><td class="num">${fmtN(s(A, y => y.amt))}</td><td class="num">${fmtN(s(A, y => y.it))}</td><td class="num">${fmtN(s(A, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(s(A, y => y.ins1))}</td><td class="num">${fmtN(s(A, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(s(A, y => y.net))}</td><td class="c">${A.filter(y => rowPaid(sp, y)).length}/${A.length}</td></tr>`;
   return `<div class="st-scroll"><table class="st"><thead><tr><th>순번</th><th>성명</th><th>생년월일</th><th>역할</th><th>프로그램</th><th class="num">청구액</th><th class="num">소득세</th><th class="num">지방소득세</th>${ins ? '<th class="num">산재</th><th class="num">고용</th>' : ''}<th class="num">실지급액</th><th class="c">지출</th></tr></thead><tbody>` +
-    groups.map(g => `<tr class="st-sub"><td colspan="${cols + 1}">${g.paid ? '지출일자 ' + esc(g.pd ? dText(g.pd) : '미기재') : '<span class="st-unpaid">미지출</span>'} · ${g.rows.length}명 · ${fmtN(s(g.rows, y => y.amt))}원</td></tr>` + g.rows.map(line).join('')).join('') +
+    groups.map(g => `<tr class="st-sub"><td colspan="${cols + 1}">${g.paid ? '지출일자 ' + esc(g.pd ? dText(g.pd) : '미기재') : '<span class="st-unpaid">미지출</span>'} · ${g.rows.length}명 · ${fmtN(s(g.rows, y => y.amt))}원<button type="button" class="st-lnk st-mvg" data-mvg="${ga}" data-mvi="${g.rows.map(y => r.indexOf(y)).join(',')}">다른 기안으로 옮기기</button></td></tr>` + g.rows.map(line).join('')).join('') +
     sumRow(r, `합계 ${r.length}줄 · ${new Set(r.map(y => y.name)).size}명`) + `</tbody></table></div>`;
 }
 async function ledgerImport(file) {
@@ -6542,7 +6614,11 @@ async function ledgerImport(file) {
     const H = await histLoad(), yms = Object.keys(L.months).sort();
     const AL = gianAlias();
     const split = {}; yms.forEach(ym => {   // 비고별로 나누고, 합친 이름이 있으면 그 기안으로 묶음(줄의 비고는 원래대로 둠)
-      const m = new Map(); ledSplit({ rows: L.months[ym] }).forEach(([k, sp]) => { const k2 = AL[k] || k; if (m.has(k2)) m.get(k2).rows.push(...sp.rows); else m.set(k2, { ...sp, rows: sp.rows.slice() }); });
+      const MV = (H.rowMove || {})[biz] || {};
+      const m = new Map(); ledSplit({ rows: L.months[ym] }).forEach(([k, sp]) => sp.rows.forEach(r => {   // 처리 현황에서 옮긴 줄은 옮긴 기안으로, 아니면 합친 이름(별칭) 기안으로
+        const k2 = MV[`${ym}|${exactName(r.name)}|${r.place || k}`] || AL[k] || k;
+        if (m.has(k2)) m.get(k2).rows.push(r); else m.set(k2, { ...sp, rows: [r] });
+      }));
       split[ym] = [...m.entries()];
     });
     const own = []; yms.forEach(ym => { const g = H.groups[histKey(biz, 'lec', ym)]; if (g) split[ym].forEach(([k]) => { const sp = g.specs[k]; if (sp && !sp.src) own.push(`${ymText(ym)} ${k}`); }); });
@@ -6666,6 +6742,9 @@ $('paper').addEventListener('change', async e => {
   if (t.id === 'stYm') { statYm = t.value; statOpen = ''; render(); return; }
   if (t.id === 'ledgerFile' && t.files[0]) { ledgerImport(t.files[0]); return; }
   if (mode !== 'stat') return;
+  if (t.dataset.mvr !== undefined && statMove) { const i = +t.dataset.mvr; if (t.checked) statMove.sel.add(i); else statMove.sel.delete(i); render(); return; }
+  if (t.dataset.mvt && statMove) { statMove.to = t.value; render(); if (t.value === '__new__') { const x = document.querySelector('[data-mvnew]'); if (x) x.focus(); } return; }
+  if (t.dataset.mvnew && statMove) { statMove.nw = t.value; return; }
   if (t.dataset.bdate !== undefined) { statPayDate[t.dataset.bdate] = t.value; return; }
   if (t.dataset.rowpay !== undefined) {
     const H = await histLoad(), og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', statOpen || statYm)];
@@ -6678,6 +6757,10 @@ $('paper').addEventListener('change', async e => {
 $('paper').addEventListener('click', async e => {
   if (mode !== 'stat') return;
   const t = e.target.closest('button,[data-open],[data-sm]'); if (!t) return;
+  if (t.dataset.mvg !== undefined) { statMove = { gk: t.dataset.mvg, sel: new Set(t.dataset.mvi.split(',').filter(Boolean).map(Number)), to: statMove && statMove.to || '' }; statOpenG.add(t.dataset.mvg); render(); return; }
+  if (t.dataset.mvstart !== undefined) { statMove = { gk: t.dataset.mvstart, sel: new Set(), to: '' }; render(); return; }
+  if (t.dataset.mvcancel) { statMove = null; render(); return; }
+  if (t.dataset.mvgo !== undefined) { statMoveGo(t); return; }
   if (t.dataset.tab) { statTab = t.dataset.tab; render(); return; }
   if (t.dataset.sm) { statYm = t.dataset.sm; render(); return; }
   if (t.dataset.smy) { const y = +statYm.slice(0, 4) + +t.dataset.smy; statYm = `${y}-${statYm.slice(5)}`; render(); return; }
@@ -7633,6 +7716,7 @@ $('bkFile').addEventListener('change', async () => {
         } else if (k === 'payHist') {
           cur.groups = cur.groups || {};
           if (v.alias) { cur.alias = cur.alias || {}; Object.entries(v.alias).forEach(([b, m]) => { cur.alias[b] = { ...m, ...(cur.alias[b] || {}) }; }); }
+          if (v.rowMove) { cur.rowMove = cur.rowMove || {}; Object.entries(v.rowMove).forEach(([b, m]) => { cur.rowMove[b] = { ...m, ...(cur.rowMove[b] || {}) }; }); }
           Object.entries(v.groups || {}).forEach(([gk, g]) => {
             const c = cur.groups[gk];
             if (!c) { cur.groups[gk] = g; return; }
