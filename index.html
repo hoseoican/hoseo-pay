@@ -996,7 +996,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-25';
+const APP_VERSION = '2026.12.04-26';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4544,7 +4544,8 @@ async function rosPeople() {
     const rs = p.rs.slice().sort((a, b) => a.rank - b.rank || (b.at || '').localeCompare(a.at || ''));
     p.best = {}; ROS_F.forEach(([f]) => { const r = rs.find(x => exactName(x.f[f])); p.best[f] = r ? exactName(r.f[f]) : ''; });
     if (p.key[0] === 'j') p.best.jumin = p.key.slice(1);
-    p.srcs = [...new Set(rs.filter(x => ROS_F.some(([f]) => exactName(x.f[f]))).map(x => x.src))]; if (!p.srcs.length) p.srcs = [rs[0].src];   // 값을 준 곳만 p.gians = [...new Set(rs.flatMap(x => x.gians || []))];
+    p.srcs = [...new Set(rs.filter(x => ROS_F.some(([f]) => exactName(x.f[f]))).map(x => x.src))]; if (!p.srcs.length) p.srcs = [rs[0].src];   // 값을 준 곳만
+    p.gians = [...new Set(rs.flatMap(x => x.gians || []))];
     p.blank = ['jumin', 'tel', 'bank', 'acct'].filter(f => !p.best[f]);
   });
   return P.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
