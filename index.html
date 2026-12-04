@@ -670,9 +670,9 @@
       <label class="subm" hidden><input type="radio" name="mode" value="ins">보험료 집계</label>
       <label class="subm" hidden><input type="radio" name="mode" value="acq">피보험자격 취득신고</label>
       <div class="navg"><span>③</span>지급 청구</div>
-      <label><input type="radio" name="mode" value="pay">대량청구 일괄등록</label>
-      <label><input type="radio" name="mode" value="app">지급신청서(증빙)</label>
-      <label><input type="radio" name="mode" value="reg">인력 등록</label>
+      <label id="navPay"><input type="radio" name="mode" value="pay">지급 청구</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="app">지급신청서(증빙)</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="reg">인력 등록</label>
       <div class="navg"><span>④</span>현황</div>
       <label><input type="radio" name="mode" value="stat">처리 현황</label>
     </div>
@@ -983,7 +983,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-17';
+const APP_VERSION = '2026.12.04-18';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -1099,6 +1099,7 @@ function setMode(m) {
   });
   if (isReview(m)) { $('navReview').classList.add('on'); lastReview = m; try { localStorage.setItem('lastReview', m); } catch (e) {} }
   if (isReg(m)) { $('navReg').classList.add('on'); lastReg = m; try { localStorage.setItem('lastReg', m); } catch (e) {} }
+  if (isPay(m)) { $('navPay').classList.add('on'); lastPay = m; try { localStorage.setItem('lastPay', m); } catch (e) {} }
   revFlow();
   $('title').value = m === 'info' || m === 'days' ? curTitle() : titles[m] ?? '';
   const ins = m === 'ins', pay = m === 'pay', edit = m === 'edit', acq = m === 'acq', reg = m === 'reg', app = m === 'app', hwp = m === 'hwp', stat = m === 'stat';
@@ -1209,6 +1210,10 @@ document.querySelectorAll('#modes input').forEach(r => r.addEventListener('chang
   }
   if (e.isTrusted && r.closest('#navReg') && lastReg !== 'hwp' && !isFee()) {   // 왼쪽 「자료 등록」 → 마지막에 보던 화면
     const t = document.querySelector(`#modes input[value="${lastReg}"]`);
+    if (t) { t.checked = true; t.dispatchEvent(new Event('change')); return; }
+  }
+  if (e.isTrusted && r.closest('#navPay') && lastPay !== 'pay') {   // 왼쪽 「지급 청구」 → 마지막에 보던 단계
+    const t = document.querySelector(`#modes input[value="${lastPay}"]`);
     if (t) { t.checked = true; t.dispatchEvent(new Event('change')); return; }
   }
   if (biz === 'aisw') { if (r.value !== 'hwp') maybeApplyAisw(); }
@@ -7741,8 +7746,23 @@ var REG = [['edit', '입력', '수기 입력'], ['ros', '명부', '강사 명부
 var editView = 'les'; try { if (localStorage.getItem('editView') === 'ros') editView = 'ros'; } catch (e) {}   // 수기 입력 화면: les = 수업, ros = 강사 명부
 function isReg(m) { return m === 'hwp' || m === 'edit'; }
 var lastReg = 'edit'; try { const v = localStorage.getItem('lastReg'); if (isReg(v)) lastReg = v; } catch (e) {}
+// 지급 청구: 왼쪽 메뉴 하나 + 위쪽 단계 막대(대량청구 일괄등록 · 지급신청서(증빙) · 인력 등록), 강사료·자문료 모두
+var PAY_STEPS = [['pay', '청구', '대량청구 일괄등록'], ['app', '증빙', '지급신청서(증빙)'], ['reg', '등록', '인력 등록']];
+var PAY_KINDS = { pay: ['대량청구 일괄등록'], app: ['지급신청서(증빙)', '개인별 지급신청서(한글)'], reg: ['인력 등록'] };
+function isPay(m) { return ['pay', 'app', 'reg'].includes(m); }
+var lastPay = 'pay'; try { const v = localStorage.getItem('lastPay'); if (isPay(v)) lastPay = v; } catch (e) {}
 function revFlow() {
   const el = $('revFlow'); if (!el || typeof REVIEW === 'undefined' || !REVIEW || printing) return;   // 강사정보 계산 중(captureInfoRows)에는 건드리지 않음
+  if (isPay(mode)) {   // 이 기안(자문료는 자문료 기록)·이 달에 그 단계 파일을 저장했으면 「저장 12. 4.」
+    el.hidden = false;
+    let g = null, gk = '';
+    try { if (HIST) { const part = histPart(); gk = histGian(part); g = HIST.groups[histKey(biz, part, histYM())]; } } catch (e) {}
+    el.innerHTML = PAY_STEPS.map(([m, grp, name], i) => {
+      const f = g && (g.files || []).filter(x => (x.gian || '') === gk && PAY_KINDS[m].includes(x.kind)).sort((a, b) => a.at < b.at ? 1 : -1)[0];
+      return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}" title="${f ? eAttr(f.name + ' · ' + atText(f.at)) : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
+    }).join('');
+    return;
+  }
   if (isReg(mode)) {   // 자문료는 수기 입력이 없어 막대를 숨김
     el.hidden = isFee(); if (isFee()) return;
     let nA = 0, nL = 0;
