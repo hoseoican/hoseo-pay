@@ -374,6 +374,7 @@
   .st-mvbar select { min-width: 180px; } .st-mvbar input[type=text] { width: 170px; }
   @media print { .st-mvg, .st-mvbar { display: none !important; } }
   #tmDlg.limp { width: min(900px, 96vw); }
+  .ra-t td.ra-ad { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #tmDlg .rf-l { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; }
   #tmDlg .rf-l > div { display: flex; gap: 10px; align-items: baseline; } #tmDlg .rf-l b { min-width: 170px; font-weight: 700; }
   #tmDlg .rf-ok { color: #15803d; } #tmDlg .rf-amb { color: #854F0B; } #tmDlg .rf-no { color: var(--mute); }
@@ -995,7 +996,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-24';
+const APP_VERSION = '2026.12.04-25';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4486,7 +4487,7 @@ function rosAllHtml() {
   const mAcct = v => mask && v ? v.replace(/\d(?=[\d-]{4})/g, '*') : v;
   const row = p => {
     const stt = p.diff.length ? `<span class="ra-w">${p.diff.map(f => ROS_F.find(x => x[0] === f)[1]).join('·')} 다름</span>` : p.blank.length ? `<span class="ra-b">빈칸 ${p.blank.length}</span>` : '<span class="ra-ok">완료</span>';
-    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : '<span class="ra-b">없음</span>'}</td><td>${esc(p.best.tel) || '<span class="ra-b">없음</span>'}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : '<span class="ra-b">없음</span>'}</td><td>${p.gians.map(g => `<span class="ra-g">${esc(g)}</span>`).join(' ')}</td><td>${stt}</td></tr>`;
+    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : '<span class="ra-b">없음</span>'}</td><td>${esc(p.best.tel) || '<span class="ra-b">없음</span>'}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : '<span class="ra-b">없음</span>'}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || '<span class="ra-b">없음</span>'}</td><td>${p.gians.map(g => `<span class="ra-g">${esc(g)}</span>`).join(' ')}</td><td>${stt}</td></tr>`;
   };
   let ed = '';
   const sp = all.find(p => p.key === rosSel);
@@ -4499,7 +4500,7 @@ function rosAllHtml() {
       <div class="ra-ef">${ROS_F.map(fld).join('')}</div>${sp.diff.length ? '<div class="st-src" style="margin-top:6px">값이 다른 칸은 목록에서 맞는 값을 고르면 입력 칸에 들어갑니다.</div>' : ''}</div>`;
   }
   return `<div class="ra-top"><span class="st-src">${all.length}명 · 빈칸 있음 ${nBlank} · 정보 다름 ${nDiff}</span><input type="search" id="raQ" placeholder="이름·기안 찾기" value="${eAttr(rosQ)}" autocomplete="off"></div>
-    ${ed}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>주민번호</th><th>연락처</th><th>은행·계좌</th><th>소속 기안</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || '<tr><td colspan="6">강사가 없습니다</td></tr>'}</tbody></table></div>`;
+    ${ed}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>주민번호</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>소속 기안</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || '<tr><td colspan="7">강사가 없습니다</td></tr>'}</tbody></table></div>`;
 }
 function rosAllSave() {
   const p = rosAll().find(x => x.key === rosSel); if (!p) return;
