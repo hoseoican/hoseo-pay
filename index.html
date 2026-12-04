@@ -405,7 +405,7 @@
   #gianBar .gs-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); margin-top: 6px; padding: 8px 6px 2px; font-size: 12px; color: var(--mute); }
   #gianBar .gs-foot button { padding: 5px 12px; font-size: 12.5px; }
   #tmDlg .tm-act { display: flex; gap: 8px; justify-content: flex-end; align-items: center; font-size: 13px; }
-  .stat .st-kpi { display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 18px; }
+  .stat .st-kpi { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 18px; }
   .stat .st-kpi > div { padding: 11px 16px; border-left: 1px solid #f1ecec; }
   .stat .st-kpi > div:first-child { border-left: 0; }
   .stat .st-kpi small { display: block; color: var(--mute); font-size: 12px; font-weight: 600; }
@@ -413,6 +413,12 @@
   .stat .st-kpi b i { font-style: normal; font-size: 12px; font-weight: 500; color: var(--mute); margin-left: 2px; }
   .stat .st-kpi b.warn { color: #B42318; }
   .stat .st-kpi .st-unpaid { font-size: 11.5px; }
+  .stat .st-kpi .st-ded { background: #FCF7F7; } .stat .st-kpi .st-dsub { display: block; font-size: 11px; color: var(--mute); margin-top: 2px; line-height: 1.35; word-break: keep-all; }
+  .stat .st-dh { display: flex; align-items: center; gap: 8px; }
+  .stat .st-sw { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: 4px; }
+  .stat .st-sw button { background: #fff; color: var(--mute); box-shadow: none; border: 0; border-radius: 0; padding: 3px 11px; font-size: 12px; font-weight: 600; }
+  .stat .st-sw button.on { background: var(--hs); color: #fff; }
+  .stat table.st-ded td.dd, .stat table.st-ded th.dd { color: var(--hs); }
   .stat h4 { margin: 0 0 8px; }
   .stat h4 ~ h4 { margin-top: 20px; }
   .stat table.st td.c, .stat table.st th.c { text-align: center; }
@@ -970,7 +976,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-12';
+const APP_VERSION = '2026.12.04-13';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -6454,6 +6460,28 @@ const statPayDate = {};          // 기안별로 고른 지출일자(일괄·사
 const statOpenG = new Set();      // 펼쳐 둔 기안 명세
 const mdText = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}.`; };
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+/* --- 세부 공제 통계: 소득세(기타소득세)·지방소득세·산재·고용 합계. 공제 합계 = 네 항목의 합, 실지급액 = 청구액 − 공제 합계 --- */
+var statDedView = (() => { try { return localStorage.getItem('statDedView') || 'month'; } catch (e) { return 'month'; } })();
+function dedSum(rows) {
+  const o = { n: new Set(rows.filter(r => hasName(r.name)).map(r => r.name)).size, amt: 0, it: 0, lt: 0, ins1: 0, ins2: 0, net: 0 };
+  rows.forEach(r => { ['amt', 'it', 'lt', 'ins1', 'ins2', 'net'].forEach(k => { o[k] += +r[k] || 0; }); });
+  o.ded = o.it + o.lt + o.ins1 + o.ins2; return o;
+}
+const DED_HEAD = ins => ['인원', '청구액', '소득세', '지방세', ...(ins ? ['산재', '고용'] : []), '공제 합계', '실지급액'];
+const dedVals = (o, ins) => [o.n, o.amt, o.it, o.lt, ...(ins ? [o.ins1, o.ins2] : []), o.ded, o.net];
+function dedTableHtml(first, items, totLabel, ins) {
+  if (!items.length) return '<div class="st-empty">공제 내역이 없습니다.</div>';
+  const H = DED_HEAD(ins), dd = H.indexOf('공제 합계');
+  const tr = (lab, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${dedVals(o, ins).map((v, i) => `<td class="num${i === dd ? ' dd' : ''}">${fmtN(v)}</td>`).join('')}</tr>`;
+  const all = dedSum(items.flatMap(x => x.rows));
+  return `<div class="st-scroll"><table class="st st-ded"><thead><tr><th>${first}</th>${H.map((h, i) => `<th class="num${i === dd ? ' dd' : ''}">${h}</th>`).join('')}</tr></thead><tbody>` +
+    items.map(x => tr(x.label, dedSum(x.rows))).join('') + tr(totLabel, all, 'sum') + `</tbody></table></div>`;
+}
+// 엑셀용: 이 달 기안별 공제 내역 표 (머리글 줄 + 기안 줄 + 합계 줄)
+function dedAoa(g, ins) {
+  const items = specList(g).map(([gk, sp]) => ({ label: gianLabel(gk) + (sp.src === 'ledger' ? ' (현황표)' : ''), rows: sp.rows || [] })).filter(x => x.rows.length);
+  return [['기안', ...DED_HEAD(ins)], ...items.map(x => [x.label, ...dedVals(dedSum(x.rows), ins)]), ['합계', ...dedVals(dedSum(items.flatMap(x => x.rows)), ins)]];
+}
 function drawStat(H) {
   const paper = $('paper'), part = isFee() ? 'fee' : 'lec', KN = isFee() ? '자문료' : '강사료';
   const groups = Object.values(H.groups).filter(g => g.biz === biz && g.part === part);
@@ -6508,6 +6536,7 @@ function drawStat(H) {
       <div><small>등록</small><b>${apps.length}<i>건</i></b>${chk ? `<span class="st-unpaid">확인 필요 ${chk}</span>` : ''}</div>
       <div><small>지급 인원</small><b>${R.length ? new Set(R.map(r => r.name)).size : 0}<i>명</i></b></div>
       <div><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
+      ${(() => { const o = dedSum(R), t = `소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)}${isFee() ? '' : ` · 산재 ${fmtN(o.ins1)} · 고용 ${fmtN(o.ins2)}`}`; return `<div class="st-ded" title="${eAttr(t)}"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${t}</span></div>`; })()}
       <div><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
       <div><small>미지출 기안</small><b class="${unpaidN ? 'warn' : ''}">${unpaidN}<i>/${gians.filter(k => g && g.specs[k]).length}</i></b></div>
     </div>`;
@@ -6529,7 +6558,13 @@ function drawStat(H) {
       `</tbody></table>` : '<div class="st-empty">이 달에 처리한 기안이 없습니다.</div>';
     // 기안별 명세(접어 둠)
     const det = g && gians.length ? gians.map(gk => specBlock(gk, g.specs[gk], files.filter(f => (f.gian || '') === gk), KN)).join('') : '';
-    body = `${sum}<h4>진행</h4>${prog}${det ? `<h4>기안별 명세</h4>${det}` : ''}
+    const insC = !isFee();
+    const dedItems = statDedView === 'year'
+      ? tms.map(k => ({ label: `${+k.slice(0, 4)}년 ${+k.slice(5)}월`, rows: gOf(k) ? specRows(gOf(k)) : [] })).filter(x => x.rows.length)
+      : (g ? specList(g).map(([gk, sp]) => ({ label: `<b>${esc(gianLabel(gk))}</b>${sp.src === 'ledger' ? ' <span class="st-tag">현황표</span>' : ''}`, rows: sp.rows || [] })).filter(x => x.rows.length) : []);
+    const dedSec = `<h4 class="st-dh">공제 내역<span class="st-sw"><button type="button" data-dedv="month" class="${statDedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${statDedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span></h4>` +
+      dedTableHtml(statDedView === 'year' ? '귀속 연월' : '기안', dedItems, statDedView === 'year' ? `${base}학년도 합계` : '합계', insC);
+    body = `${sum}<h4>진행</h4>${prog}${dedSec}${det ? `<h4>기안별 명세</h4>${det}` : ''}
       ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? '<button type="button" class="st-lnk" data-specx="1">이 달 명세 엑셀 저장</button>' : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
   }
   paper.innerHTML = `<div class="stat">${top}${body}</div>`;
@@ -6751,7 +6786,7 @@ function ledgerRowsOf(gs) {
   L.sort(ord); I.sort(ord);
   return { L, I };
 }
-async function ledgerBook(gs) {
+async function ledgerBook(gs, dedG) {
   const { L, I } = ledgerRowsOf(gs);
   const wbx = new ExcelJS.Workbook();
   const AR = { name: 'Arial', size: 11 }, MG = { name: '맑은 고딕', size: 11 }, thin = { style: 'thin', color: { argb: 'FF000000' } }, box = { top: thin, left: thin, bottom: thin, right: thin };
@@ -6813,6 +6848,14 @@ async function ledgerBook(gs) {
   });
   dv(wi, 'E', 6, lastI, '초등학교,월봉센터,센터,입찰수수료'); dv(wi, 'F', 6, lastI, '주강사,보조강사'); dv(wi, 'G', 6, lastI, '고용보험료(0.8%),산재보험료(0.33%)');
   wi.autoFilter = `B4:L${lastI}`;
+  if (dedG) {   // 이 달 명세 저장: 「공제 내역」 시트 추가 (센터 양식 시트 2개는 그대로)
+    const A = dedAoa(dedG, true), wd = wbx.addWorksheet('공제 내역');
+    wd.getCell('A1').value = `${ymText(dedG.ym)} ${bizName()} 강사료 공제 내역`; wd.getCell('A1').font = { ...MG, bold: true, size: 13 };
+    A.forEach((r, i) => { const row = wd.getRow(i + 3); r.forEach((v, j) => { const c = row.getCell(j + 1); c.value = v; c.font = { ...MG, bold: i === 0 || i === A.length - 1 }; c.border = box; if (j > 0 && i > 0) c.numFmt = '#,##0'; if (i === 0) { c.fill = fill('FFF2E8E8'); c.alignment = C; } }); });
+    wd.columns = A[0].map((h, j) => ({ width: j === 0 ? 24 : 13 }));
+    wd.getCell(`A${A.length + 4}`).value = '공제 합계 = 소득세 + 지방세 + 산재 + 고용 · 실지급액 = 청구액 − 공제 합계 (사용 현황표 기록의 소득세·지방세는 프로그램 계산값)';
+    wd.getCell(`A${A.length + 4}`).font = { ...MG, size: 9, color: { argb: 'FF666666' } };
+  }
   return { buf: await wbx.xlsx.writeBuffer(), nL: L.length, nI: I.length };
 }
 async function ledgerExport() {
@@ -6849,6 +6892,7 @@ $('paper').addEventListener('click', async e => {
   if (t.dataset.mvcancel) { statMove = null; render(); return; }
   if (t.dataset.mvgo !== undefined) { statMoveGo(t); return; }
   if (t.dataset.tab) { statTab = t.dataset.tab; render(); return; }
+  if (t.dataset.dedv) { statDedView = t.dataset.dedv; try { localStorage.setItem('statDedView', statDedView); } catch (er) {} render(); return; }
   if (t.dataset.sm) { statYm = t.dataset.sm; render(); return; }
   if (t.dataset.smy) { const y = +statYm.slice(0, 4) + +t.dataset.smy; statYm = `${y}-${statYm.slice(5)}`; render(); return; }
   const mn = t.closest('details.st-menu'); if (mn) mn.open = false;
@@ -6911,10 +6955,10 @@ $('paper').addEventListener('click', async e => {
   }
   if (t.dataset.specx && !isFee()) {   // 강사료: 센터 사용 현황표 양식으로 이 달만
     if (typeof ExcelJS === 'undefined') { alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; }
-    const { buf, nL, nI } = await ledgerBook([og]);
+    const { buf, nL, nI } = await ledgerBook([og], og);
     const nm = `강사료_사용현황표_${bizName()}_${openYm.replace('-', '년')}월.xlsx`;
     startDownload(new Blob([buf], { type: XLSX_MIME }), nm);
-    $('msg').style.color = ''; $('msg').textContent = `「${nm}」(으)로 저장했습니다 · 강사료 ${nL}줄 · 보험료 ${nI}줄 — [다운로드] 폴더(Ctrl+J)`;
+    $('msg').style.color = ''; $('msg').textContent = `「${nm}」(으)로 저장했습니다 · 강사료 ${nL}줄 · 보험료 ${nI}줄 · 공제 내역 시트 — [다운로드] 폴더(Ctrl+J)`;
     return;
   }
   if (t.dataset.specx) {
@@ -6926,6 +6970,8 @@ $('paper').addEventListener('click', async e => {
       ...all.map((y, i) => { const pd = y.xPd, paid = y.xPaid; return [i + 1, gianLabel(y.gk), pd ? dText(pd) : '', paid ? '지출' : '미지출', y.name, String(y.jumin).slice(0, 6), y.kind, y.prog || '', y.amt, y.it, y.lt, ...(ins ? [y.ins1, y.ins2] : []), y.net, y.bank, y.acct, y.detail]; })];
     const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = head.map(h => ({ wch: h === '산출 내역' ? 60 : h === '프로그램' ? 30 : h === '기안' ? 18 : 11 }));
     const w = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w, ws, '지급 명세');
+    const wsD = XLSX.utils.aoa_to_sheet([[`${ymText(openYm)} ${bizName()} ${isFee() ? '자문료' : '강사료'} 공제 내역`], [], ...dedAoa(og, ins)]); wsD['!cols'] = [{ wch: 24 }, ...DED_HEAD(ins).map(() => ({ wch: 13 }))];
+    XLSX.utils.book_append_sheet(w, wsD, '공제 내역');
     startDownload(new Blob([XLSX.write(w, { type: 'array', bookType: 'xlsx' })], { type: XLSX_MIME }), `지급명세_${bizName()}_${isFee() ? '자문료' : '강사료'}_${openYm.replace('-', '년')}월.xlsx`);
   }
 });
