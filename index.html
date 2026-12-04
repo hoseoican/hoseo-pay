@@ -976,7 +976,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-13';
+const APP_VERSION = '2026.12.04-14';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -7130,15 +7130,45 @@ function gianOpenEntry(name, src) {
   else { e.man.at = new Date().toISOString(); wsetOpen(e.man.id, mode !== 'edit'); }
   draftBar();
 }
-function gianRename(name) {
+// 처리 현황 기록의 기안 이름 바꾸기(이름 고치기): 달마다 명세·만든 파일·완료 표시·운영 기간·별칭·줄 옮기기 기억을 새 이름으로
+// 같은 달에 새 이름 기록이 이미 있으면 기안 정리와 같은 규칙(둘 다 사용 현황표면 줄 이어 붙임, 아니면 새 이름 쪽 유지 + 지출 표시 이어 받기)
+async function histRenameGian(from, to) {
+  const H = await histLoad(); let n = 0;
+  Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => {
+    const a = g.specs && g.specs[from];
+    if (a) {
+      const b = g.specs[to];
+      if (!b) g.specs[to] = a;
+      else if (a.src === 'ledger' && b.src === 'ledger') b.rows = [...(b.rows || []), ...(a.rows || [])];
+      else {
+        const pm = new Map((a.rows || []).filter(r => rowPaid(a, r)).map(r => [r.name, r]));
+        (b.rows || []).forEach(r => { const o = pm.get(r.name); if (o && !rowPaid(b, r)) { r.paid = true; r.payDate = rowPd(a, o) || r.payDate || ''; } });
+        specPaySync(b);
+      }
+      delete g.specs[from]; n++;
+    }
+    (g.files || []).forEach(f => { if ((f.gian || '') === from) { f.gian = to; n += a ? 0 : 1; } });
+    if (g.done && g.done[from]) { g.done[to] = { ...g.done[from], ...(g.done[to] || {}) }; delete g.done[from]; }
+  });
+  const PB = H.period && H.period[biz]; if (PB && PB[from]) { if (!PB[to]) PB[to] = PB[from]; delete PB[from]; }
+  H.alias = H.alias || {}; const AL = H.alias[biz] = H.alias[biz] || {};   // 사용 현황표를 다시 불러와도 새 이름으로 묶임 (내보내기 비고는 원래대로)
+  AL[from] = to; Object.keys(AL).forEach(o => { if (AL[o] === from) AL[o] = to; }); delete AL[to];
+  const MV = H.rowMove && H.rowMove[biz]; if (MV) Object.keys(MV).forEach(k => { if (MV[k] === from) MV[k] = to; });
+  await histSave();
+  return n;
+}
+async function gianRename(name) {
   const e = gianEntries().find(x => x.name === name); if (!e) return;
   const v = prompt('기안 이름 (사용 현황표의 비고와 같게 하면 같은 기안으로 이어집니다)', name); if (!v || !v.trim() || v.trim() === name) return;
   const nv = v.trim();
-  if (gianEntries().some(x => x.name === nv) && !confirm(`「${nv}」 기안이 이미 있습니다. 하나로 합쳐 보이게 할까요?`)) return;
+  if (gianEntries().some(x => x.name === nv) && !confirm(`「${nv}」 기안이 이미 있습니다. 하나로 합쳐 보이게 할까요?\n처리 현황 기록도 「${nv}」(으)로 합쳐집니다.`)) return;
   drafts.filter(d => d.biz === biz && d.name === name).forEach(d => { d.name = nv; });
   if (e.man) { if ((e.man.work.proj || '') === name) e.man.work.proj = nv; e.man.name = nv; if (e.man.id === wsets.cur) saveWork(); }
-  try { const PB = HIST && HIST.period && HIST.period[biz]; if (PB && PB[name]) { if (!PB[nv]) PB[nv] = PB[name]; delete PB[name]; histSave(); } } catch (er) {}
-  draftsPersist(); wsetsPersist(); gbMenu = ''; render();
+  draftsPersist(); wsetsPersist(); gbMenu = '';
+  let n = 0; try { n = await histRenameGian(name, nv); } catch (er) { console.error(er); }
+  if (statOpenG.has(name)) { statOpenG.delete(name); statOpenG.add(nv); }
+  render();
+  $('msg').style.color = ''; $('msg').textContent = `기안 이름을 「${name}」 → 「${nv}」(으)로 바꿨습니다` + (n ? ` · 처리 현황 기록 ${n}건도 함께 바꿈` : '');
 }
 function gianArchive(name) {
   const e = gianEntries().find(x => x.name === name); if (!e) return;
