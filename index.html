@@ -452,6 +452,8 @@
   .stat .st-act-r { justify-content: flex-end; margin-top: 10px; }
   .stat tr.st-link { cursor: pointer; }
   .stat tr.st-link:hover td { background: #FBF6F6; }
+  .stat .st-rp { display: inline-block; font-size: 11px; font-weight: 700; color: #854F0B; background: #FAEEDA; border-radius: 5px; padding: 0 6px; }
+  .stat select.st-pk { font-size: 11.5px; padding: 1px 4px; margin-left: 4px; border-radius: 5px; } .stat select.st-pk.rp { color: #854F0B; background: #FDF6EA; }
   .stat td.st-pc label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; font-size: 12px; color: #15803d; font-weight: 600; }
   .stat .st-foot { margin: 6px 2px 0; color: var(--mute); font-size: 12px; }
   @media (max-width: 900px) { .stat .st-kpi { grid-template-columns: repeat(2, 1fr); } }
@@ -981,7 +983,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-15';
+const APP_VERSION = '2026.12.04-16';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -6418,13 +6420,32 @@ function specPaySync(sp) {   // 줄마다 값을 채우고, 기안 요약(모두
   sp.paid = rs.length > 0 && rs.every(r => r.paid);
   sp.payDate = rs.filter(r => r.paid).map(r => r.payDate).filter(Boolean).sort().pop() || '';
 }
+// 대표 지출일 = 가장 많은 사람이 지출한 날(같으면 앞 날)
+function specMainPd(sp) {
+  const c = new Map(); (sp.rows || []).forEach(r => { if (rowPaid(sp, r)) { const d = rowPd(sp, r); if (d) c.set(d, (c.get(d) || 0) + 1); } });
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '';
+}
+// 자동 판단: 그 날 지출한 사람 수가 대표 지출일보다 적으면 재지급(같으면 정상). 명세에서 고른 값(payKind 'repay'·'normal')이 우선
+function rowRepay(sp, r, main) {
+  const d = rowPd(sp, r); if (!rowPaid(sp, r) || !d || !main || d === main) return false;
+  if (r.payKind === 'repay') return true; if (r.payKind === 'normal') return false;
+  const cnt = x => (sp.rows || []).filter(y => rowPaid(sp, y) && rowPd(sp, y) === x).length;
+  return cnt(d) < cnt(main);
+}
 function specPayTxt(sp) {
   const rs = sp.rows || [], n = rs.filter(r => rowPaid(sp, r)).length;
   if (!rs.length) return '';
-  if (n === rs.length) { const ds = [...new Set(rs.map(r => rowPd(sp, r)).filter(Boolean))]; return `<span class="ok">지출${ds.length === 1 ? ' ' + esc(dText(ds[0])) : ds.length > 1 ? ' ' + ds.length + '회' : ''}</span>`; }
+  if (n === rs.length) {
+    const main = specMainPd(sp); if (!main) return '<span class="ok">지출</span>';
+    const off = rs.filter(r => { const d = rowPd(sp, r); return d && d !== main; }), rp = off.filter(r => rowRepay(sp, r, main)), nm = off.filter(r => !rowRepay(sp, r, main));
+    const who = A => A.map(r => `${dn(r.name)} ${dText(rowPd(sp, r))}`).join(', ');
+    return `<span class="ok">지출 ${esc(dText(main))}</span>` + (rp.length ? ` <span class="st-rp" title="${eAttr('재지급: ' + who(rp))}">재지급 ${rp.length}명</span>` : '') +
+      (nm.length ? ` <span class="st-src" title="${eAttr(who(nm))}">외 ${nm.length}명 ${esc([...new Set(nm.map(r => mdText(rowPd(sp, r) + 'T00:00')))].join(', '))}</span>` : '');
+  }
   return n ? `<span class="st-unpaid">일부 지출 ${n}/${rs.length}</span>` : '<span class="st-unpaid">미지출</span>';
 }
-const payBox = (ga, sp, r, i) => { const ok = rowPaid(sp, r), d = rowPd(sp, r); return `<td class="c st-pc"><label><input type="checkbox" data-rowpay="${ga}" data-ri="${i}"${ok ? ' checked' : ''}><span>${ok ? (d ? esc(mdText(d + 'T00:00')) : '지출') : ''}</span></label></td>`; };
+const payKindSel = (ga, sp, r, i) => { const main = specMainPd(sp), d = rowPd(sp, r); if (!rowPaid(sp, r) || !d || !main || d === main) return ''; const rp = rowRepay(sp, r, main); return ` <select class="st-pk${rp ? ' rp' : ''}" data-rowkind="${eAttr(ga)}" data-ri="${i}" title="대표 지출일(${eAttr(dText(main))})과 다른 날 지출"><option value="repay"${rp ? ' selected' : ''}>재지급</option><option value="normal"${rp ? '' : ' selected'}>정상</option></select>`; };
+const payBox = (ga, sp, r, i) => { const ok = rowPaid(sp, r), d = rowPd(sp, r); return `<td class="c st-pc"><label><input type="checkbox" data-rowpay="${ga}" data-ri="${i}"${ok ? ' checked' : ''}><span>${ok ? (d ? esc(mdText(d + 'T00:00')) : '지출') : ''}</span></label>${payKindSel(ga, sp, r, i)}</td>`; };
 
 /* --- 처리 현황 화면 --- */
 let statYm = '', statOpen = '';
@@ -6884,6 +6905,15 @@ $('paper').addEventListener('change', async e => {
   if (t.dataset.mvt && statMove) { statMove.to = t.value; render(); if (t.value === '__new__') { const x = document.querySelector('[data-mvnew]'); if (x) x.focus(); } return; }
   if (t.dataset.mvnew && statMove) { statMove.nw = t.value; return; }
   if (t.dataset.bdate !== undefined) { statPayDate[t.dataset.bdate] = t.value; return; }
+  if (t.dataset.rowkind !== undefined) {   // 대표 지출일과 다른 날 지출한 사람: 재지급 / 정상(추가 지급)
+    const H = await histLoad(), og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', statOpen || statYm)];
+    const sp = og && og.specs[t.dataset.rowkind], r = sp && sp.rows[+t.dataset.ri]; if (!r) return;
+    const to = t.value === 'normal' ? '정상(추가 지급)' : '재지급';
+    if (!confirm(`${dn(r.name)} (${dText(rowPd(sp, r))} 지출)을 「${to}」(으)로 바꿀까요?`)) { render(); return; }
+    r.payKind = t.value === 'normal' ? 'normal' : 'repay'; await histSave(); render();
+    $('msg').style.color = ''; $('msg').textContent = `${dn(r.name)} 지출 구분을 「${to}」(으)로 바꿨습니다`;
+    return;
+  }
   if (t.dataset.rowpay !== undefined) {
     const H = await histLoad(), og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', statOpen || statYm)];
     const gk = t.dataset.rowpay, sp = og && og.specs[gk], r = sp && sp.rows[+t.dataset.ri]; if (!r) return;
