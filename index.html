@@ -363,6 +363,24 @@
   #tmDlg .tm-list label { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
   #tmDlg .tm-list label:hover { background: #FBF6F6; }
   #tmDlg .tm-list small { margin-left: auto; color: var(--mute); }
+  #tmDlg.tidy { width: min(680px, 94vw); }
+  #tmDlg.tidy h3 small { font-size: 12px; color: var(--mute); font-weight: 500; margin-left: 6px; }
+  #tmDlg .td-sub { margin: -4px 0 10px; font-size: 12.5px; color: var(--mute); }
+  #tmDlg #tdQ { width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 7px 10px; font-size: 13px; }
+  #tmDlg .td-list { max-height: 48vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; font-size: 13px; }
+  #tmDlg .td-hd, #tmDlg .td-row { display: grid; grid-template-columns: 26px minmax(0,1fr) 90px 100px 56px; gap: 8px; align-items: center; padding: 7px 12px; }
+  #tmDlg .td-hd { position: sticky; top: 0; background: #F7F2F2; color: var(--mute); font-size: 11.5px; font-weight: 600; z-index: 1; }
+  #tmDlg .td-row { border-top: 1px solid #F1EAEA; cursor: pointer; }
+  #tmDlg .td-row:hover { background: #FBF6F6; } #tmDlg .td-row.on { background: #FCF3F3; }
+  #tmDlg .td-row[hidden] { display: none; }
+  #tmDlg .td-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  #tmDlg .td-s { color: var(--mute); font-size: 12px; } #tmDlg .r { text-align: right; }
+  #tmDlg .td-keep { margin-left: 6px; font-size: 11px; font-weight: 600; background: #E7F3EC; color: #15803d; border-radius: 5px; padding: 1px 6px; }
+  #tmDlg .td-ar { font-style: normal; font-size: 11px; color: var(--mute); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; margin-left: 4px; }
+  #tmDlg .td-act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  #tmDlg .td-act select { min-width: 180px; } #tmDlg .td-act #tdNew { width: 170px; }
+  #gianBar .gs-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); margin-top: 6px; padding: 8px 6px 2px; font-size: 12px; color: var(--mute); }
+  #gianBar .gs-foot button { padding: 5px 12px; font-size: 12.5px; }
   #tmDlg .tm-act { display: flex; gap: 8px; justify-content: flex-end; align-items: center; font-size: 13px; }
   .stat .st-kpi { display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 18px; }
   .stat .st-kpi > div { padding: 11px 16px; border-left: 1px solid #f1ecec; }
@@ -911,7 +929,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.03-25';
+const APP_VERSION = '2026.12.04-1';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -6725,14 +6743,15 @@ function draftBar() {
     return `<div class="gs-row${on ? ' on' : ''}" data-gname="${eAttr(e.name)}"><span class="gs-ck">${on ? '✓' : ''}</span><span class="gs-n">${esc(e.name)}</span><span class="gs-tag">${gianTag(e)}</span>` +
       (both && mode !== 'edit' ? `<span class="gs-src"><button type="button" data-gsrc="ex">엑셀</button><button type="button" data-gsrc="man">수기</button></span>` : '') +
       `<span class="gs-m">${esc(e.meta)}</span><button type="button" class="gs-dot" data-gmenu="${eAttr(e.name)}" aria-label="기안 메뉴">⋯</button>` +
-      (gbMenu === e.name ? `<span class="gs-pop"><button type="button" data-gact="ren">이름 고치기</button><button type="button" data-gact="merge">다른 이름 합치기</button><button type="button" data-gact="arch">${e.archived ? '보관 해제' : '보관'}</button><button type="button" data-gact="del" class="gs-del">삭제</button></span>` : '') + `</div>`;
+      (gbMenu === e.name ? `<span class="gs-pop"><button type="button" data-gact="ren">이름 고치기</button><button type="button" data-gact="arch">${e.archived ? '보관 해제' : '보관'}</button><button type="button" data-gact="del" class="gs-del">삭제</button></span>` : '') + `</div>`;
   };
   const list = act.filter(hit), alist = arch.filter(hit);
   const html = `<span class="gb-l">기안</span>
     <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${gbOpen}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
     ${gbOpen ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기" value="${eAttr(gbQ)}" autocomplete="off">
       <div class="gs-cap">사용 중 · 최근 순</div>${list.map(row).join('') || '<div class="gs-empty">기안이 없습니다</div>'}
-      ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${gbArch || q ? '▴' : '▾'}</button>${gbArch || q ? alist.map(row).join('') : ''}` : ''}</div>` : ''}</div>
+      ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${gbArch || q ? '▴' : '▾'}</button>${gbArch || q ? alist.map(row).join('') : ''}` : ''}
+      ${isFee() ? '' : `<div class="gs-foot"><button type="button" class="ghost" id="gsTidy">기안 정리</button><span>이름만 다른 기안을 하나로 합치기</span></div>`}</div>` : ''}</div>
     <span class="gs-cnt">사용 중 ${act.length}${arch.length ? ` · 보관 ${arch.length}` : ''}</span>
     <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).<br>기안 이름을 사용 현황표의 비고와 같게 하면 처리 현황에서 같은 기안으로 이어집니다.</span></span>
     <button type="button" class="ghost gadd" id="${mode === 'edit' ? 'wAdd' : 'gianAdd'}" title="${mode === 'edit' ? '새 수기 입력 기안' : '강사료 엑셀 파일로 기안 추가'}">기안 추가</button>
@@ -6787,32 +6806,80 @@ function gianDelete(name) {
 // 기안 합치기: 학기마다 비고 이름이 바뀐 기안(예: 아산시가족센터 본원 → 아산시_본원)을 하나로. 처리 현황 기록·파일 기록·엑셀/수기 기안 이름을 옮기고,
 // 별칭을 기억해 사용 현황표를 다시 불러와도 같은 기안으로 묶음. 내보낼 때 비고는 원래 이름 그대로
 function gianAlias() { try { const H = HIST || {}; return ((H.alias || {})[biz]) || {}; } catch (e) { return {}; } }
-async function gianMergeOpen(target) {
-  const H = await histLoad(), names = new Map();
-  Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => Object.keys(g.specs || {}).forEach(k => { if (k && k !== target) { const o = names.get(k) || []; o.push(g.ym); names.set(k, o); } }));
-  gianEntries().forEach(e => { if (e.name !== target && !names.has(e.name)) names.set(e.name, []); });
-  const list = [...names.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko'));
-  if (!list.length) { alert('합칠 다른 기안이 없습니다.'); return; }
+// 기안 정리: 지금 사업 구분(강사료)의 기안을 모두 보여 주고, 이름만 다른 기안을 체크해 남길 이름 하나로 합침
+// 합치는 것: 처리 현황 기록(달마다 · 지출 표시 이어 받기) · 파일 기록 · 별칭(다음 사용 현황표도 묶임) · 엑셀 기안 이름 · 수기 기안(명부는 이름 기준, 같은 달 수업은 이어 붙임)
+async function gianTidyInfo() {
+  const H = await histLoad(), info = new Map();
+  const get = k => { let o = info.get(k); if (!o) info.set(k, o = { name: k, src: new Set(), yms: new Set(), ppl: new Set(), archived: false }); return o; };
+  Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => Object.entries(g.specs || {}).forEach(([k, sp]) => {
+    if (!k) return; const o = get(k); o.src.add('기록'); o.yms.add(g.ym); (sp.rows || []).forEach(r => { if (hasName(r.name)) o.ppl.add(exactName(r.name)); });
+  }));
+  if (typeof wsReady !== 'undefined' && wsReady) { wsetSync(); wsBizList().forEach(w => {
+    const o = get(w.name), W = w.work || {}; o.src.add('수기'); if (w.archived) o.archived = true;
+    (W.roster || []).forEach(r => { if (hasName(r.name)) o.ppl.add(exactName(r.name)); });
+    Object.entries(W.lessons || {}).forEach(([ym, L]) => { if ((L || []).some(x => hasName(x.name))) o.yms.add(ym); (L || []).forEach(x => { if (hasName(x.name)) o.ppl.add(exactName(x.name)); }); });
+  }); }
+  drafts.filter(d => d.biz === biz).forEach(d => { const o = get(d.name); o.src.add('엑셀'); if (d.archived) o.archived = true; });
+  info.forEach(o => { if (o.src.has('수기') || o.src.has('엑셀')) { const e = gianEntries().find(x => x.name === o.name); o.archived = !!(e && e.archived); } });
+  return { H, list: [...info.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
+}
+async function gianTidyOpen(preset) {
+  if (isFee()) return;
+  const { H, list } = await gianTidyInfo();
+  if (list.length < 2) { alert('합칠 기안이 없습니다. (기안이 하나뿐입니다)'); return; }
+  const ymsTxt = o => o.yms.size ? srMonths([...o.yms]) : '–';
   let d = $('tmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'tmDlg'; document.body.appendChild(d); }
-  d.innerHTML = `<h3>「${esc(target)}」에 합칠 이름</h3>
-    <div class="tm-list">${list.map(([k, yms]) => `<label><input type="checkbox" value="${eAttr(k)}">${esc(k)}<small>${yms.length ? [...new Set(yms)].sort().map(y => +y.slice(5) + '월').join(', ') + ' 기록' : '기안만 있음'}</small></label>`).join('')}</div>
-    <div class="tm-act"><span class="st-src">고른 이름의 처리 현황 기록·파일·기안이 「${esc(target)}」(으)로 옮겨집니다</span><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">합치기</button></div>`;
+  d.classList.add('tidy');
+  const bizName = biz === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육';
+  d.innerHTML = `<h3>기안 정리 <small>${esc(bizName)} · 강사료</small></h3>
+    <p class="td-sub">같은 기안을 체크하고 남길 이름을 고르면 처리 현황 기록·수기 수업·강사 명부·엑셀 파일이 한 기안으로 합쳐집니다.</p>
+    <input type="search" id="tdQ" placeholder="기안 이름 찾기 (예: 월봉, 여름방학)" autocomplete="off">
+    <div class="td-list"><div class="td-hd"><span></span><span>기안 이름</span><span>자료</span><span>기록 있는 달</span><span class="r">강사</span></div>
+      ${list.map((o, i) => `<label class="td-row" data-i="${i}" data-n="${eAttr(o.name.toLowerCase())}"><input type="checkbox" value="${i}"${o.name === preset ? ' checked' : ''}><span class="td-n">${esc(o.name)}${o.archived ? ' <em class="td-ar">보관</em>' : ''}<b class="td-keep" hidden>남길 이름</b></span><span class="td-s">${[...o.src].join('·')}</span><span>${ymsTxt(o)}</span><span class="r">${o.ppl.size ? o.ppl.size + '명' : '–'}</span></label>`).join('')}</div>
+    <div class="td-act"><span>남길 이름</span><select id="tdT"></select><input type="text" id="tdNew" placeholder="새 이름" hidden><span id="tdSum" class="st-src"></span><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk" disabled>합치기</button></div>`;
   d.showModal();
+  const picked = () => [...d.querySelectorAll('.td-row input:checked')].map(x => list[+x.value]);
+  let tSel = preset || '';
+  const refresh = () => {
+    const P = picked(), sel = d.querySelector('#tdT'), nw = d.querySelector('#tdNew');
+    if (!P.some(o => o.name === tSel) && tSel !== '__new__') tSel = P.length ? [...P].sort((a, b) => b.yms.size - a.yms.size || b.ppl.size - a.ppl.size)[0].name : '';
+    sel.innerHTML = P.map(o => `<option value="${eAttr(o.name)}"${o.name === tSel ? ' selected' : ''}>${esc(o.name)}</option>`).join('') + `<option value="__new__"${tSel === '__new__' ? ' selected' : ''}>새 이름 입력…</option>`;
+    nw.hidden = tSel !== '__new__';
+    d.querySelectorAll('.td-row').forEach(r => { const o = list[+r.dataset.i]; r.querySelector('.td-keep').hidden = !(o.name === tSel && r.querySelector('input').checked); r.classList.toggle('on', r.querySelector('input').checked); });
+    const cnt = new Map(); P.forEach(o => o.ppl.forEach(n => cnt.set(n, (cnt.get(n) || 0) + 1)));
+    const ov = [...cnt.values()].filter(v => v > 1).length;
+    d.querySelector('#tdSum').textContent = P.length ? `${P.length}개 → 1개${ov ? ` · 겹치는 강사 ${ov}명` : ''}` : '합칠 기안을 2개 이상 체크하세요';
+    const ok = d.querySelector('#tmOk'); ok.disabled = P.length < 2 && !(P.length === 1 && tSel === '__new__' && nw.value.trim()); ok.textContent = P.length >= 2 ? `${P.length}개 합치기` : P.length === 1 && tSel === '__new__' ? '이름 바꾸기' : '합치기';
+  };
+  refresh();
+  d.querySelector('.td-list').addEventListener('change', refresh);
+  d.querySelector('#tdT').onchange = e => { tSel = e.target.value; refresh(); if (tSel === '__new__') d.querySelector('#tdNew').focus(); };
+  d.querySelector('#tdNew').oninput = refresh;
+  const filt = () => { const q = d.querySelector('#tdQ').value.trim().toLowerCase(); d.querySelectorAll('.td-row').forEach(r => { r.hidden = !!q && !r.dataset.n.includes(q) && !r.querySelector('input').checked; }); };
+  d.querySelector('#tdQ').addEventListener('input', e => { if (!e.isComposing) filt(); });
+  d.querySelector('#tdQ').addEventListener('compositionend', filt);
   d.querySelector('#tmNo').onclick = () => d.close();
   d.querySelector('#tmOk').onclick = async () => {
-    const pick = [...d.querySelectorAll('.tm-list input:checked')].map(x => x.value); if (!pick.length) { d.close(); return; }
-    const clash = [];
-    Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => pick.forEach(k => { const a = g.specs[k], b = g.specs[target]; if (a && b && !(a.src === 'ledger' && b.src === 'ledger')) clash.push(ymText(g.ym) + ' ' + k); }));
-    if (!confirm(`${pick.join(', ')}을(를) 「${target}」에 합칠까요?\n처리 현황 기록과 파일 기록, 같은 이름의 기안이 「${target}」(으)로 옮겨지고, 다음에 사용 현황표를 불러올 때도 하나로 묶입니다.` +
-      (clash.length ? `\n\n※ 같은 달에 두 기록이 모두 있는 곳: ${clash.join(', ')}\n그 달은 「${target}」 기록을 남기고, 옮겨 온 기록의 지출 표시·지출일자는 같은 이름에 이어 받습니다.` : ''))) return;
+    const P = picked().map(o => o.name);
+    const target = tSel === '__new__' ? d.querySelector('#tdNew').value.trim() : tSel;
+    if (!target) { alert('남길 이름을 넣으세요.'); return; }
+    if (tSel === '__new__' && !P.includes(target) && list.some(o => o.name === target)) { if (!confirm(`「${target}」 기안이 이미 있습니다(체크하지 않음). 그 기안에도 함께 합칠까요?`)) return; P.push(target); }
+    const pick = P.filter(k => k !== target);
+    if (!pick.length) { d.close(); return; }
+    const G = Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec'), clash = [];
+    G.forEach(g => { const have = [...P].filter(k => g.specs && g.specs[k]); if (have.length > 1 && !have.every(k => g.specs[k].src === 'ledger')) clash.push(ymText(g.ym)); });
+    if (!confirm(`${pick.map(k => `「${k}」`).join(', ')}을(를) 「${target}」(으)로 합칠까요?\n처리 현황 기록·파일 기록·수기 수업과 강사 명부·엑셀 기안이 「${target}」 하나로 모이고, 다음에 사용 현황표를 불러올 때도 하나로 묶입니다.` +
+      (clash.length ? `\n\n※ 같은 달에 기록이 둘 이상 있는 달: ${[...new Set(clash)].join(', ')}\n그 달은 「${target}」 기록(없으면 먼저 것)을 남기고, 나머지 기록의 지출 표시·지출일자는 같은 이름에 이어 받습니다.` : ''))) return;
     const ok = d.querySelector('#tmOk'); ok.textContent = '합치는 중…'; ok.disabled = true;
-    Object.values(H.groups).filter(g => g.biz === biz && g.part === 'lec').forEach(g => {
+    await new Promise(r => setTimeout(r, 30));
+    // 1) 처리 현황 기록
+    G.forEach(g => {
       pick.forEach(k => {
-        const a = g.specs[k]; if (!a) return;
+        const a = g.specs && g.specs[k]; if (!a) return;
         const b = g.specs[target];
         if (!b) g.specs[target] = a;
         else if (a.src === 'ledger' && b.src === 'ledger') b.rows = [...(b.rows || []), ...(a.rows || [])];
-        else {   // 같은 달에 둘 다 있으면 「${target}」 기록을 남기되, 옮겨 온 기록(예: 사용 현황표)의 지출 표시·지출일자를 같은 이름 줄에 이어 받음
+        else {
           const pm = new Map((a.rows || []).filter(r => rowPaid(a, r)).map(r => [r.name, r]));
           (b.rows || []).forEach(r => { const o = pm.get(r.name); if (o && !rowPaid(b, r)) { r.paid = true; r.payDate = rowPd(a, o) || r.payDate || ''; } });
           specPaySync(b);
@@ -6822,17 +6889,35 @@ async function gianMergeOpen(target) {
       (g.files || []).forEach(f => { if (pick.includes(f.gian || '')) f.gian = target; });
     });
     H.alias = H.alias || {}; const AL = H.alias[biz] = H.alias[biz] || {};
-    pick.forEach(k => { AL[k] = target; Object.keys(AL).forEach(o => { if (AL[o] === k) AL[o] = target; }); });   // 이미 그 이름으로 합쳐 둔 것도 함께
+    pick.forEach(k => { AL[k] = target; Object.keys(AL).forEach(o => { if (AL[o] === k) AL[o] = target; }); });
     delete AL[target];
     await histSave();
-    // 같은 이름의 엑셀·수기 기안: 대상 이름 기안이 없으면 이름만 바꾸고, 있으면 그대로 둠(보관 권장)
-    const have = new Set(gianEntries().map(e => e.name)), left = [];
-    pick.forEach(k => {
-      drafts.filter(x => x.biz === biz && x.name === k).forEach(x => { if (!drafts.some(y => y.biz === biz && y.name === target)) x.name = target; else left.push(k + '(엑셀)'); });
-      wsBizList().filter(w => w.name === k).forEach(w => { if (!wsBizList().some(y => y.name === target)) { w.name = target; if ((w.work.proj || '') === k) w.work.proj = target; } else left.push(k + '(수기)'); });
-    });
+    // 2) 엑셀 기안: 이름만 바꿈
+    let nEx = 0; drafts.forEach(x => { if (x.biz === biz && pick.includes(x.name)) { x.name = target; nEx++; } });
+    // 3) 수기 기안: 하나로 (남길 이름 기안 → 없으면 처음 것), 명부는 이름 기준으로 합치고 같은 달 수업은 이어 붙임
+    let nMan = 0;
+    if (typeof wsReady !== 'undefined' && wsReady) {
+      wsetSync();
+      const W = wsBizList().filter(w => w.name === target || pick.includes(w.name));
+      if (W.length) {
+        const base = W.find(w => w.name === target) || W[0], others = W.filter(w => w !== base);
+        const bw = base.work = base.work || wsNewWork(target); bw.roster = bw.roster || []; bw.lessons = bw.lessons || {};
+        others.forEach(w => {
+          const ow = w.work || {};
+          (ow.roster || []).forEach(r => { const k = exactName(r.name); const o = k && bw.roster.find(x => exactName(x.name) === k); if (!o) bw.roster.push(r); else Object.keys(r).forEach(f => { if ((o[f] === undefined || o[f] === '') && r[f]) o[f] = r[f]; }); });
+          Object.entries(ow.lessons || {}).forEach(([ym, L]) => { const add = (L || []).filter(x => Object.values(x).some(v => String(v ?? '').trim())); if (add.length) bw.lessons[ym] = [...(bw.lessons[ym] || []).filter(x => hasName(x.name) || Object.values(x).some(v => String(v ?? '').trim())), ...add]; });
+          nMan++;
+        });
+        base.name = target; if (!bw.proj || pick.includes(bw.proj)) bw.proj = target;
+        if (base.archived && others.some(w => !w.archived)) base.archived = false;
+        const gone = new Set(others.map(w => w.id));
+        wsets.list = wsets.list.filter(w => !gone.has(w.id));
+        Object.keys(wsets.curBy || {}).forEach(k => { if (gone.has(wsets.curBy[k])) wsets.curBy[k] = base.id; });
+        if (gone.has(wsets.cur) || wsets.cur === base.id) { wsets.cur = ''; wsetOpen(base.id, srcInternal); }
+      }
+    }
     draftsPersist(); wsetsPersist(); d.close(); render();
-    $('msg').style.color = ''; $('msg').textContent = `「${target}」에 ${pick.join(', ')}을(를) 합쳤습니다.` + (left.length ? ` 같은 이름의 기안이 이미 있어 그대로 둔 것: ${left.join(', ')} — 필요 없으면 보관하세요.` : '');
+    $('msg').style.color = ''; $('msg').textContent = `${pick.map(k => `「${k}」`).join(', ')}을(를) 「${target}」(으)로 합쳤습니다.` + (nMan ? ` 수기 기안 ${nMan + 1}개 → 1개.` : '') + (nEx ? ` 엑셀 파일 ${nEx}개 이름 바꿈.` : '');
   };
 }
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
@@ -6893,15 +6978,16 @@ $('rvMonths').addEventListener('click', e => {
 });
 $('gianBar').addEventListener('click', e => {
   e.stopPropagation();   // 목록을 다시 그려도 바깥 클릭으로 보아 닫히지 않게
-  const x = e.target.closest('#gsBtn,#gsArch,[data-gsrc],[data-gmenu],[data-gact],.gs-row,#gianAdd,#wAdd,#gsQ'); if (!x) return;
+  const x = e.target.closest('#gsBtn,#gsArch,#gsTidy,[data-gsrc],[data-gmenu],[data-gact],.gs-row,#gianAdd,#wAdd,#gsQ'); if (!x) return;
   if (x.id === 'gsQ') return;
+  if (x.id === 'gsTidy') { gbOpen = false; gbMenu = ''; draftBar(); gianTidyOpen(); return; }
   if (x.id === 'wAdd') { gbOpen = false; wsetAdd(); return; }
   if (x.id === 'gianAdd') { gbOpen = false; draftBar(); $('file').click(); return; }
   if (x.id === 'gsBtn') { gbOpen = !gbOpen; gbMenu = ''; if (gbOpen && !HIST) histLoad().then(() => draftBar()).catch(() => {}); draftBar(); return; }
   if (x.id === 'gsArch') { gbArch = !gbArch; draftBar(); return; }
   const rowName = x.closest('.gs-row') && x.closest('.gs-row').dataset.gname;
   if (x.dataset.gmenu !== undefined) { gbMenu = gbMenu === x.dataset.gmenu ? '' : x.dataset.gmenu; draftBar(); return; }
-  if (x.dataset.gact) { const a = x.dataset.gact; if (a === 'merge') { gbOpen = false; gbMenu = ''; draftBar(); gianMergeOpen(rowName); return; } if (a === 'ren') gianRename(rowName); else if (a === 'arch') gianArchive(rowName); else gianDelete(rowName); return; }
+  if (x.dataset.gact) { const a = x.dataset.gact; if (a === 'ren') gianRename(rowName); else if (a === 'arch') gianArchive(rowName); else gianDelete(rowName); return; }
   if (x.dataset.gsrc) { gianOpenEntry(rowName, x.dataset.gsrc); return; }
   if (x.classList.contains('gs-row')) gianOpenEntry(rowName);
 });
