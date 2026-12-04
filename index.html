@@ -929,7 +929,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-1';
+const APP_VERSION = '2026.12.04-2';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -2098,6 +2098,16 @@ function render() {
     if (mode === 'days') calcSums();           // 선택한 행만으로 합계 다시 계산
     warn = '';                                 // 일부만 선택하면 시트 합계 비교 생략
   }
+
+  /* ---------- 연번 다시 매기기: 인쇄·저장에 들어가는 행(선택·검색 후)만 1부터 차례로. 해제한 행은 빈칸 ---------- */
+  { const iNo = cols.indexOf('연번');
+    if (iNo >= 0) {
+      const cp = (r, v) => { const c = r.slice(); Object.keys(r).forEach(k => { if (!/^\d+$/.test(k)) c[k] = r[k]; }); c[iNo] = v; return c; };
+      let n = 0; const map = new Map();
+      data.forEach(r => { const o = String(r[iNo] ?? '').trim(); map.set(r, o === '' ? r : cp(r, String(++n))); });
+      viewRows.forEach((r, i) => { viewRows[i] = map.get(r) || (String(r[iNo] ?? '').trim() === '' ? r : cp(r, '')); });
+      data.forEach((r, i) => { data[i] = map.get(r); });
+    } }
 
   /* ---------- 강사정보 합계: 표에 나오는 행의 금액(원) 열을 직접 더함 ---------- */
   let infoTot = [];
