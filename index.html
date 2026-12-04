@@ -940,7 +940,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.04-3';
+const APP_VERSION = '2026.12.04-5';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -4484,6 +4484,7 @@ function importFromWb(wbk, fname) {
 function curYM() {
   if (srcHwp) return aiswYM();
   if (srcInternal) return ymParts();
+  if (typeof wsetEmptyPick !== 'undefined' && wsetEmptyPick && !wb) return ymParts();
   const t = (titles.info || '') + ' ' + loadedFname + ' ' + (wb ? wb.SheetNames.join(' ') : '');
   const mm = t.match(/(\d{1,2})\s*월/), yy = t.match(/(20\d\d)/), d = new Date();
   return { y: yy ? +yy[1] : d.getFullYear(), m: mm && +mm[1] >= 1 && +mm[1] <= 12 ? +mm[1] : (d.getMonth() || 12) };
@@ -6700,7 +6701,7 @@ async function draftOpen(id) {
   const buf = await idb.get('dbuf:' + id).catch(() => null);
   if (!buf) { alert(`기안 「${d.name}」의 파일 내용을 찾지 못했습니다. 파일을 다시 불러오세요.`); return; }
   let w2; try { w2 = XLSX.read(new Uint8Array(buf), { type: 'array' }); } catch (e) { alert('파일을 읽지 못했습니다.'); return; }
-  draftCur = id; hwpAutoStart = false; draftsPersist();
+  draftCur = id; hwpAutoStart = false; wsetEmptyPick = ''; draftsPersist();
   applyLoadedWb(w2, d.fname, d.state);
   $('msg').style.color = ''; $('msg').textContent = `기안 「${d.name}」을(를) 열었습니다 (${d.fname}).`;
 }
@@ -6735,6 +6736,7 @@ function gianCurName() {
   if (mode === 'edit' && typeof wsReady !== 'undefined' && wsReady && wsetNow()) return wsetNow().name;   // 수기 입력 화면은 수기 기안
   if (draftOn()) return draftNow().name;
   if ((srcInternal || mode === 'edit') && typeof wsReady !== 'undefined' && wsReady && wsetNow()) return wsetNow().name;
+  if (wsetEmptyPick && !wb && typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().id === wsetEmptyPick) return wsetNow().name;
   return '';
 }
 const gianTag = e => e.ex && e.man ? '엑셀·수기' : e.ex ? '엑셀' : '수기';
@@ -7024,7 +7026,7 @@ function rvMonths() { try { rvDraw(); } catch (e) { const el = $('rvMonths'); if
 function rvDraw() {
   const el = $('rvMonths'); if (!el) return;
   const name = (typeof gianCurName === 'function') ? gianCurName() : '';
-  const show = isReview(mode) && !isFee() && !printing && !!name && (draftOn() || srcInternal);
+  const show = isReview(mode) && !isFee() && !printing && !!name && (draftOn() || srcInternal || (!!wsetEmptyPick && !wb));
   el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
   const { y, m } = curYM(), cur = `${y}-${pad2(m)}`, today = todayYm();
   const base = syOf(cur) + (rvYearOff || 0), months = syMonths(base);
@@ -7035,7 +7037,7 @@ function rvDraw() {
     const big = les.length ? `수업 ${les.length}건` : ex ? '엑셀 파일' : sp ? fmtN(sumOf(sp.rows || [], r => r.amt)) : '–';
     const sub = sp ? specPayTxt(sp) : les.length ? `<span>${fmtN(lesTot(les))}원</span>` : ex ? `<span>${esc(ex.fname)}</span>` : '';
     const has = les.length || ex || sp;
-    return `<button type="button" class="tl-c tl-${kind}${k === cur ? ' tl-cur' : ''}${has ? '' : ' empty'}${!les.length && ex ? ' rv-file' : ''}" data-rvm="${k}" title="${has ? ymText(k) + ' 내역 보기' : '자료 없음'}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
+    return `<button type="button" class="tl-c tl-${kind}${k === cur ? ' tl-cur' : ''}${has ? '' : ' empty'}${!les.length && ex ? ' rv-file' : ''}" data-rvm="${k}" title="${has ? ymText(k) + ' 내역 보기' : '자료 없음 — 누르면 수기 입력에서 그 달 수업을 넣습니다'}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
   };
   el.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(name)}</b><span class="st-src">${base}학년도 · 검토할 달을 고르세요</span>
       <span class="tl-nav"><button type="button" class="st-lnk" data-rvy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-rvy="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
@@ -7057,7 +7059,12 @@ async function rvGo(k) {
     const r = document.querySelector('#modes input[value="stat"]'); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
     render(); say(`${ymText(k)}에는 「${name}」 수업·파일이 없어 처리 현황 기록을 펼쳤습니다.`); return;
   }
-  say(`${ymText(k)}에는 「${name}」 자료가 없습니다. 수기 입력에서 그 달 수업을 넣거나 그 달 엑셀 파일을 불러오세요.`);
+  // 자료가 없는 달: 그 기안의 수기 입력 화면을 그 달로 열어 바로 입력하게 함
+  if (!w) { const e = gianEntries().find(x => x.name === name); if (!e) { say(`${ymText(k)}에는 「${name}」 자료가 없습니다.`); return; } }
+  editView = 'les'; try { localStorage.setItem('editView', editView); } catch (er) {}
+  const r = document.querySelector('#modes input[value="edit"]'); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
+  gianOpenEntry(name, 'man'); work.ym = k; selLes.clear(); saveWork(); rvYearOff = 0; render();
+  say(`${ymText(k)}에는 「${name}」 자료가 없어 수기 입력 화면을 그 달로 열었습니다. 수업을 넣은 뒤 「내역 검토」로 돌아오면 그 달 내역이 나옵니다.`);
 }
 $('rvMonths').addEventListener('click', e => {
   const b = e.target.closest('[data-rvm],[data-rvy]'); if (!b) return;
@@ -7229,6 +7236,7 @@ function wsetBizSwitch(quiet) {
   if (srcInternal) { if (hasLessons()) { lastSig = ''; applyInternal(); } else { wb = null; srcInternal = false; lastSig = ''; loadedFname = ''; singleText = ''; $('sheet').innerHTML = ''; } }
   if (!quiet) draftBar();
 }
+var wsetEmptyPick = '';   // 내역 검토에서 고른, 수업이 하나도 없는 수기 기안 id (자료는 없어도 기안 이름은 보이게)
 function wsetOpen(id, apply) {
   const it = wsets.list.find(x => x.id === id); if (!it) return;
   if (id === wsets.cur && !(apply && !srcInternal)) { draftBar(); return; }   // 이미 열린 기안
@@ -7238,16 +7246,25 @@ function wsetOpen(id, apply) {
   work.roster = work.roster || []; work.lessons = work.lessons || {};
   it.work = work; idb.set('workData', work).catch(() => {}); wsetsPersist();
   const msg = $('msg');
+  let jumped = '';
+  wsetEmptyPick = '';
+  if (apply && !hasLessons()) {   // 내역 검토에서 고른 수기 기안: 지금 달에 수업이 없으면 수업이 있는 마지막 달로
+    const yms = Object.keys(work.lessons || {}).filter(k => (work.lessons[k] || []).some(x => hasName(x.name))).sort();
+    if (yms.length) { work.ym = yms[yms.length - 1]; saveWork(); jumped = work.ym; }
+  }
   if (apply || srcInternal) {
     if (hasLessons()) {
       lastSig = ''; applyInternal();
       const st = it.state || {};
       excluded = new Set(st.ex || []); linkedOff = new Set(st.lo || []); forcedOn = new Set(st.fo || []); noteMemo = st.note || {}; if (st.titleUser) titleUser = st.titleUser;
       if (wb && (mode === 'info' || mode === 'days')) { const pk = pickSheet(mode); if (pk) $('sheet').value = pk; loadNote(); }
-    } else if (srcInternal) { wb = null; srcInternal = false; lastSig = ''; loadedFname = ''; singleText = ''; $('sheet').innerHTML = ''; }
+    } else {   // 수업이 하나도 없는 기안: 앞서 보던 자료(다른 기안의 엑셀·수기)는 내리고, 이 기안을 고른 상태로 둠(기안 상자·월별 띠에 이름이 보이게)
+      if (srcInternal || (apply && wb)) { wb = null; srcInternal = false; lastSig = ''; loadedFname = ''; singleText = ''; $('sheet').innerHTML = ''; }
+      if (apply) wsetEmptyPick = id;
+    }
   }
   updateDropText(); render();
-  msg.style.color = ''; msg.textContent = `수기 입력 기안 「${it.name}」을(를) 열었습니다` + (hasLessons() ? '' : ' — 이 달 수업이 없습니다(「자료 등록 › 수기 입력」에서 입력)');
+  msg.style.color = ''; msg.textContent = `수기 입력 기안 「${it.name}」을(를) 열었습니다` + (jumped ? ` — 수업이 있는 마지막 달 ${ymText(jumped)}로 열었습니다` : '') + (hasLessons() ? '' : ' — 이 기안에는 입력한 수업이 없습니다(「자료 등록 › 수기 입력」에서 입력, 처리 현황 기록이 있는 달은 위 월별 칸에서 확인)');
 }
 function wsetAdd() {
   if (!wsReady) return;
@@ -7333,7 +7350,9 @@ function revFlow() {
   el.hidden = !show; if (!show) return;
   // 이 기안·이 달에 그 단계 파일을 저장했으면 표시 (기록을 이미 읽어 둔 때만)
   let g = null, gk = '';
-  try { if (HIST) { gk = histGian('lec'); const { y, m } = curYM(); g = HIST.groups[histKey(biz, 'lec', `${y}-${pad2(m)}`)]; } } catch (e) {}
+  // 불러온 자료가 없거나(엑셀·수기·취합 파일 모두 없음) 기안 이름이 비어 있으면 표시하지 않음 — 기안 없이 저장한 예전 기록이 아무 자료도 없을 때 떠 보이던 문제
+  const hasData = !!(wb || (typeof insFiles !== 'undefined' && insFiles.length));
+  try { if (HIST && hasData) { gk = histGian('lec'); const { y, m } = curYM(); if (gk || insFiles.length) g = HIST.groups[histKey(biz, 'lec', `${y}-${pad2(m)}`)]; } } catch (e) {}
   el.innerHTML = REVIEW.map(([m, grp, name], i) => {
     const f = g && g.files.filter(x => (x.gian || '') === gk && REVIEW_KINDS[m].includes(x.kind)).sort((a, b) => a.at < b.at ? 1 : -1)[0];
     return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
