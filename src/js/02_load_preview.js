@@ -42,6 +42,10 @@ function loadFiles(list) {
     restoreWork(files[0]);
     return;
   }
+  if (/\.zip$/i.test(files[0].name)) {
+    manRestoreZip(files[0]);
+    return;
+  }
   if (mode === 'edit') {
     importExcelFile(files[0]);
     return;

@@ -59,7 +59,7 @@
 
   <div id="drop"><span id="dropText">강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)</span>
     <button type="button" id="closeFile" style="display:none;margin-left:12px;padding:3px 12px;font-size:12px;background:#dc2626">업로드 파일 삭제</button></div>
-  <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.hwpx,.hwp" multiple style="display:none">
+  <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.zip,.hwpx,.hwp" multiple style="display:none">
   <div id="gianBar" hidden></div>
   <div id="rvMonths" hidden></div>
   <div id="insX" hidden></div>
@@ -82,11 +82,11 @@
       <button type="button" id="eWipeRos" style="background:#dc2626">강사 명부 삭제</button>
       <span style="flex:1"></span>
       <label title="개인식별번호·계좌번호 마스킹"><input type="checkbox" id="eSec" checked> 마스킹</label>
-      <span class="hint tip" tabindex="0">백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관<i class="ti">i</i><span class="tipbody">백업 파일은 엑셀(.xlsx)이라 열어서 확인·수정할 수 있습니다. 개인식별번호·계좌번호가 그대로 들어 있으니 안전한 곳에 보관하세요. 다른 PC에서는 백업 파일을 불러오면 됩니다.</span></span>
+      <span class="hint tip" tabindex="0"><span id="eBkHint">백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관</span><i class="ti">i</i><span class="tipbody"><b>백업 키가 없을 때</b>: 엑셀(.xlsx)로 저장되어 열어서 확인·수정할 수 있습니다. 개인식별번호·계좌번호가 그대로 들어 있으니 안전한 곳에 보관하세요.<br><b>백업 키가 있을 때</b>: 엑셀 파일을 통째로 암호화해 「…_암호화.zip」으로 저장합니다. 엑셀에서 바로 열리지 않고 [복원]으로만 불러옵니다. 백업 키는 왼쪽 아래 [데이터 백업·복원]에서 만듭니다.<br>다른 PC에서는 백업 파일을 [복원]으로 불러오면 됩니다(암호화 파일은 백업 키 필요).</span></span>
       <span class="vsep" aria-hidden="true" style="width:1px;height:22px;background:#d6d3d1"></span>
       <button type="button" id="eBackup" style="background:#16a34a">백업</button>
       <button type="button" class="ghost" id="eRestore">복원</button>
-      <input type="file" id="eFile" accept=".xlsx,.json" style="display:none">
+      <input type="file" id="eFile" accept=".xlsx,.json,.zip" style="display:none">
     </div>
   </div>
 

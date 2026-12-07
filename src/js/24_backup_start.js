@@ -155,19 +155,55 @@ async function bkUnseal(ab, K) {
   if (!(await crypto.subtle.verify('HMAC', K.mac, mac, body))) throw new Error('백업 키가 맞지 않거나 파일이 손상되었습니다');
   return crypto.subtle.decrypt({ name: 'AES-CBC', iv: body.subarray(0, 16) }, K.enc, body.subarray(16));
 }
-async function bkMake() {
-  const { blob, info } = await bkMakePlain();
+// 암호화 묶음 만들기: 키가 없으면 null. 키가 있는데 암호화할 수 없으면 평문으로 저장하지 않고 멈춤
+async function bkEncWrap(blob, info) {
   const kt = bkKeyText();
-  if (!kt) return blob;
-  // 키가 있는데 암호화할 수 없으면 평문으로 저장하지 않고 멈춤
+  if (!kt) return null;
   const raw = bkKeyBytes(kt);
-  if (!raw) throw new Error('이 PC에 저장된 백업 키가 올바르지 않습니다 — [키 지우기] 뒤 따로 보관한 키를 다시 입력하세요');
+  if (!raw) throw new Error('이 PC에 저장된 백업 키가 올바르지 않습니다 — [데이터 백업·복원 → 키 지우기] 뒤 따로 보관한 키를 다시 입력하세요');
   if (!bkCryptoOk()) throw new Error('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)');
+  if (noZip()) throw new Error('압축 라이브러리를 불러오지 못했습니다');
   const K = await bkKeys(raw),
     zip = new JSZip();
-  zip.file('backup-info.json', JSON.stringify({ ...info, format: 2, enc: 'enc1', kid: K.kid }));
+  zip.file('backup-info.json', JSON.stringify({ ...info, enc: 'enc1', kid: K.kid }));
   zip.file('backup.enc', await bkSeal(blob, K));
   return zip.generateAsync({ type: 'blob', compression: 'STORE' });
+}
+// 암호화 묶음 풀기: { ab, info }. 이 PC 키가 없거나 다르면 키 입력 칸을 띄우고 null(mode: 'restore' 데이터 백업 / 'manual' 수기 입력 백업)
+async function bkDecryptZip(zip, f, keyText, mode) {
+  const ef = zip.file('backup.enc'),
+    inf = zip.file('backup-info.json'),
+    I = inf ? JSON.parse(await inf.async('string')) : {};
+  if (!ef || (I.app && I.app !== 'hoseo-pay')) throw new Error('이 프로그램의 백업 파일이 아닙니다');
+  if (!bkCryptoOk()) throw new Error('이 브라우저에서는 암호화를 풀 수 없습니다(https 주소로 접속하세요)');
+  const mine = bkKeyText(),
+    raw = bkKeyBytes(keyText || mine),
+    K = raw ? await bkKeys(raw) : null,
+    kidTxt = I.kid ? ` (이 백업의 키 확인값 ${I.kid})` : '';
+  if (!K || (I.kid && K.kid !== I.kid)) {
+    if (keyText) throw new Error('백업 키가 맞지 않습니다' + kidTxt);
+    bkAsk(
+      mode,
+      (mine ? '이 백업은 다른 백업 키로 암호화되어 있습니다.' : '암호화된 백업입니다.') + ` 따로 보관한 백업 키를 붙여 넣으세요${kidTxt}.`,
+      f
+    );
+    bkMsg('');
+    return null;
+  }
+  bkMsg('암호를 푸는 중…');
+  const ab = await bkUnseal(await ef.async('arraybuffer'), K);
+  bkAskHide();
+  if (keyText && !mine && confirm(`이 백업 키(키 확인값 ${K.kid})를 이 PC에도 저장할까요?\n저장하면 이후 이 PC의 백업도 같은 키로 암호화됩니다.`)) {
+    try {
+      localStorage.setItem(BK_KEY_LS, 'HPK1-' + keyText.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
+    } catch (e) {}
+    await bkKeyRender();
+  }
+  return { ab, info: I };
+}
+async function bkMake() {
+  const { blob, info } = await bkMakePlain();
+  return (await bkEncWrap(blob, { ...info, format: 2 })) || blob;
 }
 async function bkMakePlain() {
   if (noZip()) throw new Error('압축 라이브러리를 불러오지 못했습니다');
@@ -222,10 +258,16 @@ async function bkKeyRender() {
   $('bkKeyView').hidden = !raw;
   $('bkKeyFile').hidden = !raw;
   $('bkKeyDel').hidden = !kt;
+  bkHintSet();
   $('bkNote').textContent = raw
     ? '백업 파일은 백업 키로 암호화됩니다. 백업 키는 백업 파일과 다른 곳에 따로 보관하세요.'
     : '개인식별번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.';
   return kid;
+}
+// 수기 입력 화면의 백업 안내 글
+function bkHintSet() {
+  const e = $('eBkHint');
+  if (e) e.textContent = bkKeyBytes(bkKeyText()) ? '백업 파일은 백업 키로 암호화됩니다' : '백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관';
 }
 function bkKeyBox(kt, kid, fresh) {
   const box = $('bkKeyShow');
@@ -270,8 +312,15 @@ async function bkKeySaveFile() {
 }
 var bkAskMode = '',
   bkPend = null; // 키 입력 칸 용도('enter' 다른 PC 키 저장 / 'restore' 복원), 키를 기다리는 백업 파일
-function bkAsk(mode, label) {
+function bkAsk(mode, label, f) {
+  if (!$('bkDlg').open) {
+    $('bkKeyShow').hidden = true;
+    $('bkKeyShow').innerHTML = '';
+    bkKeyRender();
+    $('bkDlg').showModal();
+  }
   bkAskMode = mode;
+  bkPend = f || null;
   $('bkAskLabel').textContent = label;
   $('bkAskIn').value = '';
   $('bkAsk').hidden = false;
@@ -348,6 +397,7 @@ $('bkAskOk').addEventListener('click', async () => {
       bkMsg('백업 키를 저장하지 못했습니다: ' + (e.message || e), true);
     }
   } else if (bkAskMode === 'restore' && bkPend) bkRestore(bkPend, t);
+  else if (bkAskMode === 'manual' && bkPend) manRestoreZip(bkPend, t);
 });
 function bkShow(warn) {
   const c = bkCfg(),
@@ -519,39 +569,11 @@ async function bkRestore(f, keyText) {
   try {
     if (noZip()) return;
     let zip = await JSZip.loadAsync(await f.arrayBuffer());
-    const ef = zip.file('backup.enc');
-    if (ef) {
-      const inf = zip.file('backup-info.json'),
-        I = inf ? JSON.parse(await inf.async('string')) : {};
-      if (I.app && I.app !== 'hoseo-pay') throw new Error('이 프로그램의 백업 파일이 아닙니다');
-      if (!bkCryptoOk()) throw new Error('이 브라우저에서는 암호화를 풀 수 없습니다(https 주소로 접속하세요)');
-      const mine = bkKeyText(),
-        raw = bkKeyBytes(keyText || mine),
-        K = raw ? await bkKeys(raw) : null,
-        kidTxt = I.kid ? ` (이 백업의 키 확인값 ${I.kid})` : '';
-      if (!K || (I.kid && K.kid !== I.kid)) {
-        if (keyText) throw new Error('백업 키가 맞지 않습니다' + kidTxt);
-        bkPend = f;
-        bkAsk(
-          'restore',
-          (mine ? '이 백업은 다른 백업 키로 암호화되어 있습니다.' : '암호화된 백업입니다.') + ` 따로 보관한 백업 키를 붙여 넣으세요${kidTxt}.`
-        );
-        bkMsg('');
-        return;
-      }
-      bkMsg('암호를 푸는 중…');
-      zip = await JSZip.loadAsync(await bkUnseal(await ef.async('arraybuffer'), K));
-      bkAskHide();
-      if (
-        keyText &&
-        !mine &&
-        confirm(`이 백업 키(키 확인값 ${K.kid})를 이 PC에도 저장할까요?\n저장하면 이후 이 PC의 백업도 같은 키로 암호화됩니다.`)
-      ) {
-        try {
-          localStorage.setItem(BK_KEY_LS, 'HPK1-' + keyText.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
-        } catch (e) {}
-        await bkKeyRender();
-      }
+    if (zip.file('backup.enc')) {
+      const r = await bkDecryptZip(zip, f, keyText, 'restore');
+      if (!r) return;
+      if (r.info.kind === 'manual') throw new Error('수기 입력 백업 파일입니다 — 「수기 입력」의 [복원]으로 불러오세요');
+      zip = await JSZip.loadAsync(r.ab);
     }
     const jf = zip.file('backup.json');
     if (!jf) throw new Error('이 프로그램의 백업 파일이 아닙니다');
@@ -682,6 +704,7 @@ async function bkRestore(f, keyText) {
   }
 }
 bkShow();
+bkHintSet();
 setTimeout(() => {
   const c = bkCfg();
   if (c.mode === 'daily') bkAuto();

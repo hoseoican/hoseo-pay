@@ -94,13 +94,67 @@ $('eBackup').addEventListener('click', async () => {
   months.forEach(k =>
     sheet(BK_LES + k, BK_LES_COLS, work.lessons[k], f => (f === 'stale' ? BK_FILL_ETC : /^s[A-Z]/.test(f) ? BK_FILL_SUB : BK_FILL_MAIN))
   );
-  const buf = await w.xlsx.writeBuffer();
-  const a = { download: `강사료자료_백업_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.xlsx` };
-  const bb = new Blob([buf], { type: XLSX_MIME });
-  startDownload(bb, a.download);
-  rememberSave(a.download, bb, 'dl');
-  $('msg').textContent = `「${a.download}」(으)로 백업했습니다 · 명부 ${work.roster.length}명 · ${months.length}개월 수업`;
+  const btn = $('eBackup'),
+    label = btn.textContent;
+  busyBtn(btn);
+  try {
+    const buf = await w.xlsx.writeBuffer(),
+      base = `강사료자료_백업_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+    let bb = new Blob([buf], { type: XLSX_MIME }),
+      name = base + '.xlsx';
+    // 백업 키가 있으면 엑셀 파일을 통째로 암호화(.zip) — [복원]으로만 불러올 수 있음
+    const enc = await bkEncWrap(bb, {
+      app: 'hoseo-pay',
+      kind: 'manual',
+      format: 1,
+      version: APP_VERSION,
+      created: d.toISOString(),
+      roster: work.roster.length,
+      months: months.length
+    });
+    if (enc) {
+      bb = enc;
+      name = base + '_암호화.zip';
+    }
+    startDownload(bb, name);
+    rememberSave(name, bb, 'dl');
+    $('msg').textContent =
+      `「${name}」(으)로 백업했습니다${enc ? '(백업 키로 암호화)' : ''} · 명부 ${work.roster.length}명 · ${months.length}개월 수업`;
+  } catch (e) {
+    console.error(e);
+    $('msg').textContent = '백업하지 못했습니다: ' + (e.message || e);
+  } finally {
+    btn.textContent = label;
+    btn.disabled = false;
+  }
 });
+// 암호화된 수기 입력 백업(.zip) 불러오기: keyText = 키 입력 칸에 넣은 키(없으면 이 PC의 키)
+async function manRestoreZip(f, keyText) {
+  try {
+    if (noZip()) return;
+    const zip = await JSZip.loadAsync(await f.arrayBuffer());
+    if (!zip.file('backup.enc')) {
+      $('msg').textContent = zip.file('backup.json')
+        ? '데이터 백업 파일입니다 — 왼쪽 아래 [데이터 백업·복원]에서 복원하세요.'
+        : '이 프로그램의 백업 파일이 아닙니다.';
+      return;
+    }
+    const r = await bkDecryptZip(zip, f, keyText, 'manual');
+    if (!r) return;
+    if (r.info.kind !== 'manual') {
+      bkMsg('데이터 백업 파일입니다 — 아래 「복원」의 [백업 파일 선택]으로 복원하세요.', true);
+      return;
+    }
+    if ($('bkDlg').open) $('bkDlg').close();
+    const w2 = XLSX.read(new Uint8Array(r.ab), { type: 'array' });
+    if (!isBackupWb(w2)) throw new Error('수기 입력 백업 내용이 아닙니다');
+    applyRestored(backupWbToWork(w2));
+  } catch (e) {
+    console.error(e);
+    if ($('bkDlg').open) bkMsg('복원하지 못했습니다: ' + (e.message || e), true);
+    else $('msg').textContent = '백업 파일을 불러오지 못했습니다: ' + (e.message || e);
+  }
+}
 const isBackupWb = wbk => wbk.SheetNames.includes(BK_INFO) && wbk.SheetNames.includes(BK_ROS);
 function backupWbToWork(wbk) {
   const rowsOf = n => XLSX.utils.sheet_to_json(wbk.Sheets[n], { header: 1, raw: false, defval: '' });
