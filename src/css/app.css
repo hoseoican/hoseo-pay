@@ -444,8 +444,11 @@
   .stat .bg-add { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 8px; font-size: 12.5px; }
   .stat .bg-add b { color: var(--hs-d); } .stat .bg-add .st-src { margin-right: 4px; }
   .stat .bg-add input, .stat .bg-add select { padding: 5px 8px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; }
-  .stat .bg-add #bgExN { width: 220px; } .stat .bg-add #bgExA { width: 120px; text-align: right; }
+  .stat .bg-add #bgExN { width: 220px; } .stat .bg-add #bgExA { text-align: right; }
   .stat .bg-add button { padding: 5px 12px; font-size: 12.5px; }
+  .stat .bg-add #bgExG { max-width: 300px; } .stat .bg-add #bgExA { width: 120px; }
+  .stat table.bg-t tr.bg-rep td { color: #a8a0a0; } .stat table.bg-t tr.bg-rep td.num { text-decoration: line-through; }
+  .stat table.bg-t tr.bg-rep .st-tag { background: #F2F4F7; color: #475467; }
   dialog.bgdlg .bg-f { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 13px; }
   dialog.bgdlg .bg-f input { flex: 1; padding: 7px 10px; }
   dialog.bgdlg #bgA { text-align: right; font-variant-numeric: tabular-nums; }
