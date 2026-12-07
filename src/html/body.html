@@ -299,8 +299,19 @@
 <dialog id="bkDlg">
   <form method="dialog">
     <h3>데이터 백업·복원</h3>
-    <p class="bknote">개인식별번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.</p>
-    <h4>지금 백업 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">이 PC 브라우저에 저장된 자료를 파일 하나(.zip)로 저장합니다: 등록한 지급신청서·강사 이력, 수기 입력, 인력 등록 직접 입력, 기안(불러온 파일·검토 내용), 월별 지급 이력(명세·파일), 등록한 양식, 화면 설정. 데이터베이스 연결 정보·암호 문구는 넣지 않습니다.</span></span></h4>
+    <p class="bknote" id="bkNote">개인식별번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.</p>
+    <h4>백업 암호화 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">강사서류와 같은 방식(AES-256 암호화 + 위변조 확인)으로 <b>백업 파일 전체</b>를 암호화합니다. 백업에 든 엑셀·한글 원본 파일도 함께 암호화됩니다.<br>키는 이 PC 브라우저에 저장되어 백업할 때마다(자동 백업 포함) 쓰입니다. <b>다른 PC에서 복원하거나 이 PC 자료가 지워졌을 때는 따로 보관한 키가 있어야 합니다.</b><br>키는 한 번 만들면 바꾸지 않습니다. 같은 키를 여러 PC에 입력해 두면 어느 PC의 백업이든 같은 키로 복원됩니다.</span></span></h4>
+    <div id="bkKeyState" class="bkkey"></div>
+    <div class="bkrow">
+      <button type="button" id="bkKeyNew">백업 키 만들기</button>
+      <button type="button" class="ghost" id="bkKeyEnter">다른 PC의 키 입력</button>
+      <button type="button" class="ghost" id="bkKeyView">키 보기</button>
+      <button type="button" class="ghost" id="bkKeyFile">키 파일 저장</button>
+      <button type="button" class="ghost" id="bkKeyDel">키 지우기</button>
+    </div>
+    <div id="bkKeyShow" class="bkshow" hidden></div>
+    <div class="bkrow bkask" id="bkAsk" hidden><span id="bkAskLabel"></span><input type="password" id="bkAskIn" autocomplete="off" spellcheck="false" placeholder="HPK1-…"><button type="button" id="bkAskOk">확인</button><button type="button" class="ghost" id="bkAskNo">취소</button></div>
+    <h4>지금 백업 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">이 PC 브라우저에 저장된 자료를 파일 하나(.zip)로 저장합니다: 등록한 지급신청서·강사 이력, 수기 입력, 인력 등록 직접 입력, 기안(불러온 파일·검토 내용), 월별 지급 이력(명세·파일), 등록한 양식, 화면 설정. 데이터베이스 연결 정보·암호 문구·백업 키는 넣지 않습니다. 백업 키가 있으면 파일 전체를 암호화합니다.</span></span></h4>
     <div class="bkrow"><button type="button" id="bkNow" autofocus>백업 파일 다운로드</button><span id="bkLast" class="hint"></span></div>
     <h4>자동 백업</h4>
     <label class="opt"><input type="radio" name="bkMode" value="off"><span>끄기</span></label>

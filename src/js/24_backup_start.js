@@ -84,7 +84,92 @@ async function bkDec(v, zip) {
   }
   return v;
 }
+/* --- 백업 암호화 (강사서류와 같은 방식: AES-256 암호화 뒤 HMAC-SHA256 위변조 확인, 키는 따로 보관) ---
+   키: 'HPK1-' + base64url(32바이트). 이 PC의 localStorage 'bkKey'에만 저장(백업 대상 아님).
+   암호화 백업 파일(.zip): backup-info.json(개인정보 없는 요약 + 키 확인값) + backup.enc(IV 16 + 암호문 + MAC 32, 속은 예전 형식 백업 zip) */
+const BK_KEY_LS = 'bkKey';
+const bkCryptoOk = () => !!(window.crypto && crypto.subtle);
+const bkKeyText = () => {
+  try {
+    return localStorage.getItem(BK_KEY_LS) || '';
+  } catch (e) {
+    return '';
+  }
+};
+function bkKeyBytes(t) {
+  const s = String(t || '')
+    .replace(/\s+/g, '')
+    .replace(/^HPK1-/i, '');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(s)) return null;
+  try {
+    const u = Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='), c => c.charCodeAt(0));
+    return u.length === 32 ? u : null;
+  } catch (e) {
+    return null;
+  }
+}
+function bkKeyNewText() {
+  const u = crypto.getRandomValues(new Uint8Array(32));
+  return (
+    'HPK1-' +
+    btoa(String.fromCharCode(...u))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '')
+  );
+}
+async function bkKeys(raw) {
+  const te = new TextEncoder(),
+    base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
+  const d = (info, alg, use) =>
+    crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: te.encode('hoseo-pay backup|' + info) },
+      base,
+      alg,
+      false,
+      use
+    );
+  const enc = await d('enc', { name: 'AES-CBC', length: 256 }, ['encrypt', 'decrypt']),
+    mac = await d('mac', { name: 'HMAC', hash: 'SHA-256', length: 256 }, ['sign', 'verify']);
+  const chk = new Uint8Array(await crypto.subtle.sign('HMAC', mac, te.encode('key-check'))).slice(0, 6);
+  const hex = [...chk]
+    .map(x => x.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return { enc, mac, kid: hex.match(/.{4}/g).join('-') };
+}
+async function bkSeal(blob, K) {
+  const iv = crypto.getRandomValues(new Uint8Array(16)),
+    ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, K.enc, await blob.arrayBuffer()));
+  const body = new Uint8Array(16 + ct.length);
+  body.set(iv);
+  body.set(ct, 16);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', K.mac, body));
+  return new Blob([body, mac]);
+}
+async function bkUnseal(ab, K) {
+  const u = new Uint8Array(ab);
+  if (u.length < 16 + 16 + 32) throw new Error('백업 파일이 손상되었습니다');
+  const body = u.subarray(0, u.length - 32),
+    mac = u.subarray(u.length - 32);
+  if (!(await crypto.subtle.verify('HMAC', K.mac, mac, body))) throw new Error('백업 키가 맞지 않거나 파일이 손상되었습니다');
+  return crypto.subtle.decrypt({ name: 'AES-CBC', iv: body.subarray(0, 16) }, K.enc, body.subarray(16));
+}
 async function bkMake() {
+  const { blob, info } = await bkMakePlain();
+  const kt = bkKeyText();
+  if (!kt) return blob;
+  // 키가 있는데 암호화할 수 없으면 평문으로 저장하지 않고 멈춤
+  const raw = bkKeyBytes(kt);
+  if (!raw) throw new Error('이 PC에 저장된 백업 키가 올바르지 않습니다 — [키 지우기] 뒤 따로 보관한 키를 다시 입력하세요');
+  if (!bkCryptoOk()) throw new Error('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)');
+  const K = await bkKeys(raw),
+    zip = new JSZip();
+  zip.file('backup-info.json', JSON.stringify({ ...info, format: 2, enc: 'enc1', kid: K.kid }));
+  zip.file('backup.enc', await bkSeal(blob, K));
+  return zip.generateAsync({ type: 'blob', compression: 'STORE' });
+}
+async function bkMakePlain() {
   if (noZip()) throw new Error('압축 라이브러리를 불러오지 못했습니다');
   const bins = [],
     kv = {};
@@ -101,13 +186,169 @@ async function bkMake() {
   } catch (e) {}
   const zip = new JSZip();
   const nApps = ((kv.aiswData && kv.aiswData.apps) || []).length;
-  zip.file(
-    'backup.json',
-    JSON.stringify({ app: 'hoseo-pay', format: 1, version: APP_VERSION, created: new Date().toISOString(), apps: nApps, kv, ls })
-  );
+  const info = { app: 'hoseo-pay', format: 1, version: APP_VERSION, created: new Date().toISOString(), apps: nApps };
+  zip.file('backup.json', JSON.stringify({ ...info, kv, ls }));
   bins.forEach((b, i) => zip.file('bin/' + i, b));
-  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  return { blob: await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } }), info };
 }
+/* --- 백업 키 화면 --- */
+async function bkKeyRender() {
+  const kt = bkKeyText(),
+    raw = bkKeyBytes(kt),
+    ok = bkCryptoOk();
+  let kid = '';
+  if (raw && ok)
+    try {
+      kid = (await bkKeys(raw)).kid;
+    } catch (e) {}
+  const st = $('bkKeyState');
+  if (!ok) {
+    st.className = 'bkkey off';
+    st.innerHTML = '<b>암호화를 쓸 수 없음</b><small>이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요).</small>';
+  } else if (kt && !raw) {
+    st.className = 'bkkey off';
+    st.innerHTML =
+      '<b>저장된 백업 키가 올바르지 않음</b><small>[키 지우기] 뒤 따로 보관한 키를 [다른 PC의 키 입력]으로 다시 넣으세요. 그 전까지 백업하지 않습니다.</small>';
+  } else if (raw) {
+    st.className = 'bkkey on';
+    st.innerHTML = `<b>암호화 사용 중</b> · 키 확인값 <code>${esc(kid)}</code><small>백업 파일 전체를 이 키로 암호화합니다(자동 백업 포함). 키를 잃으면 암호화된 백업을 복원할 수 없습니다.</small>`;
+  } else {
+    st.className = 'bkkey off';
+    st.innerHTML =
+      '<b>암호화 안 됨</b><small>백업 파일에 개인식별번호·계좌번호가 그대로 들어갑니다. [백업 키 만들기]를 누르면 이후 백업은 모두 암호화됩니다.</small>';
+  }
+  $('bkKeyNew').hidden = !ok || !!kt;
+  $('bkKeyEnter').hidden = !ok || !!kt;
+  $('bkKeyView').hidden = !raw;
+  $('bkKeyFile').hidden = !raw;
+  $('bkKeyDel').hidden = !kt;
+  $('bkNote').textContent = raw
+    ? '백업 파일은 백업 키로 암호화됩니다. 백업 키는 백업 파일과 다른 곳에 따로 보관하세요.'
+    : '개인식별번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.';
+  return kid;
+}
+function bkKeyBox(kt, kid, fresh) {
+  const box = $('bkKeyShow');
+  box.innerHTML =
+    (fresh ? '<b>백업 키를 만들었습니다.</b> 지금 복사하거나 키 파일로 저장해 PC 밖에 따로 보관하세요(인쇄 후 잠금 보관 등).' : '백업 키') +
+    `<code id="bkKeyTxt">${esc(kt)}</code>키 확인값 ${esc(kid)} · <b>키를 잃으면 암호화된 백업을 복원할 수 없습니다.</b>` +
+    '<div class="bkrow" style="margin-top:8px"><button type="button" class="ghost" id="bkKeyCopy">복사</button><button type="button" class="ghost" id="bkKeyFile2">키 파일 저장</button><button type="button" class="ghost" id="bkKeyHide">숨기기</button></div>';
+  box.hidden = false;
+  $('bkKeyCopy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(kt);
+      bkMsg('백업 키를 복사했습니다. 메모장 등에 붙여 넣어 따로 보관하세요.');
+    } catch (e) {
+      getSelection().selectAllChildren($('bkKeyTxt'));
+      bkMsg('복사하지 못했습니다 — 키를 선택해 두었으니 Ctrl+C로 복사하세요.', true);
+    }
+  };
+  $('bkKeyFile2').onclick = () => bkKeySaveFile();
+  $('bkKeyHide').onclick = () => {
+    box.hidden = true;
+    box.innerHTML = '';
+  };
+}
+async function bkKeySaveFile() {
+  const kt = bkKeyText(),
+    raw = bkKeyBytes(kt);
+  if (!raw) return;
+  const kid = (await bkKeys(raw)).kid;
+  const txt = [
+    '호서대학교 강사료·자문료 통합 처리 시스템 — 데이터 백업 키',
+    '',
+    '백업 키: ' + kt,
+    '키 확인값: ' + kid,
+    '저장한 날: ' + bkDay(),
+    '',
+    '- 암호화된 백업 파일을 복원할 때 이 키가 필요합니다. 키를 잃으면 복원할 수 없습니다.',
+    '- 백업 파일과 다른 곳(USB·인쇄 후 잠금 보관 등)에 보관하고, 공유 폴더·메일에 두지 마세요.',
+    '- 다른 PC에서도 같은 키로 백업하려면 [데이터 백업·복원 → 다른 PC의 키 입력]에 넣으세요.'
+  ].join('\r\n');
+  startDownload(new Blob(['﻿' + txt], { type: 'text/plain;charset=utf-8' }), '강사료시스템_백업키.txt');
+  bkMsg('「강사료시스템_백업키.txt」를 저장했습니다 — 백업 파일과 다른 곳에 옮겨 보관하고 [다운로드] 폴더에서는 지우세요.');
+}
+var bkAskMode = '',
+  bkPend = null; // 키 입력 칸 용도('enter' 다른 PC 키 저장 / 'restore' 복원), 키를 기다리는 백업 파일
+function bkAsk(mode, label) {
+  bkAskMode = mode;
+  $('bkAskLabel').textContent = label;
+  $('bkAskIn').value = '';
+  $('bkAsk').hidden = false;
+  $('bkAskIn').focus();
+}
+function bkAskHide() {
+  bkAskMode = '';
+  bkPend = null;
+  $('bkAsk').hidden = true;
+  $('bkAskIn').value = '';
+}
+$('bkKeyNew').addEventListener('click', async () => {
+  if (bkKeyText()) return;
+  try {
+    const kt = bkKeyNewText(),
+      kid = (await bkKeys(bkKeyBytes(kt))).kid;
+    localStorage.setItem(BK_KEY_LS, kt);
+    await bkKeyRender();
+    bkKeyBox(kt, kid, true);
+    bkMsg('');
+  } catch (e) {
+    console.error(e);
+    bkMsg('백업 키를 만들지 못했습니다: ' + (e.message || e), true);
+  }
+});
+$('bkKeyEnter').addEventListener('click', () => bkAsk('enter', '다른 PC에서 만든 백업 키를 붙여 넣으세요. 이 PC의 백업도 같은 키로 암호화됩니다.'));
+$('bkKeyView').addEventListener('click', async () => {
+  const kt = bkKeyText(),
+    raw = bkKeyBytes(kt);
+  if (raw) bkKeyBox(kt, (await bkKeys(raw)).kid, false);
+});
+$('bkKeyFile').addEventListener('click', () => bkKeySaveFile());
+$('bkKeyDel').addEventListener('click', async () => {
+  if (
+    !confirm(
+      '이 PC에서 백업 키를 지웁니다.\n\n- 이후 백업은 암호화되지 않습니다.\n- 이미 만든 암호화 백업을 복원하려면 따로 보관한 키가 있어야 합니다.\n\n키를 따로 보관해 두었습니까? 계속할까요?'
+    )
+  )
+    return;
+  try {
+    localStorage.removeItem(BK_KEY_LS);
+  } catch (e) {}
+  $('bkKeyShow').hidden = true;
+  $('bkKeyShow').innerHTML = '';
+  await bkKeyRender();
+  bkMsg('이 PC에서 백업 키를 지웠습니다.');
+});
+$('bkAskNo').addEventListener('click', () => {
+  bkAskHide();
+  bkMsg('');
+});
+$('bkAskIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('bkAskOk').click();
+  }
+});
+$('bkAskOk').addEventListener('click', async () => {
+  const t = $('bkAskIn').value,
+    raw = bkKeyBytes(t);
+  if (!raw) {
+    bkMsg('백업 키 형식이 아닙니다 — HPK1-로 시작하는 키 전체를 붙여 넣으세요.', true);
+    return;
+  }
+  if (bkAskMode === 'enter') {
+    if (bkKeyText()) return;
+    try {
+      const kid = (await bkKeys(raw)).kid;
+      localStorage.setItem(BK_KEY_LS, 'HPK1-' + t.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
+      bkAskHide();
+      await bkKeyRender();
+      bkMsg(`백업 키를 저장했습니다(키 확인값 ${kid}). 이후 이 PC의 백업도 이 키로 암호화됩니다.`);
+    } catch (e) {
+      bkMsg('백업 키를 저장하지 못했습니다: ' + (e.message || e), true);
+    }
+  } else if (bkAskMode === 'restore' && bkPend) bkRestore(bkPend, t);
+});
 function bkShow(warn) {
   const c = bkCfg(),
     last = c.last ? atText(c.last) : '';
@@ -184,6 +425,10 @@ $('bkBtn').addEventListener('click', async () => {
   }
   if (bkCfg().mode === 'dir' && h && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted')
     $('bkDirName').textContent = `「${h.name}」 — [폴더 선택]을 눌러 권한을 다시 허용하세요`;
+  bkAskHide();
+  $('bkKeyShow').hidden = true;
+  $('bkKeyShow').innerHTML = '';
+  await bkKeyRender();
   $('bkDlg').showModal();
 });
 $('bkNow').addEventListener('click', async () => {
@@ -262,14 +507,53 @@ $('bkRestoreBtn').addEventListener('click', () => {
   $('bkFile').value = '';
   $('bkFile').click();
 });
-$('bkFile').addEventListener('change', async () => {
+$('bkFile').addEventListener('change', () => {
   const f = $('bkFile').files[0];
   if (!f) return;
+  bkAskHide();
+  bkRestore(f);
+});
+// 복원: keyText = 키 입력 칸에 넣은 키(없으면 이 PC의 키)
+async function bkRestore(f, keyText) {
   const over = document.querySelector('input[name=bkHow]:checked').value === 'over';
   try {
     if (noZip()) return;
-    const zip = await JSZip.loadAsync(await f.arrayBuffer()),
-      jf = zip.file('backup.json');
+    let zip = await JSZip.loadAsync(await f.arrayBuffer());
+    const ef = zip.file('backup.enc');
+    if (ef) {
+      const inf = zip.file('backup-info.json'),
+        I = inf ? JSON.parse(await inf.async('string')) : {};
+      if (I.app && I.app !== 'hoseo-pay') throw new Error('이 프로그램의 백업 파일이 아닙니다');
+      if (!bkCryptoOk()) throw new Error('이 브라우저에서는 암호화를 풀 수 없습니다(https 주소로 접속하세요)');
+      const mine = bkKeyText(),
+        raw = bkKeyBytes(keyText || mine),
+        K = raw ? await bkKeys(raw) : null,
+        kidTxt = I.kid ? ` (이 백업의 키 확인값 ${I.kid})` : '';
+      if (!K || (I.kid && K.kid !== I.kid)) {
+        if (keyText) throw new Error('백업 키가 맞지 않습니다' + kidTxt);
+        bkPend = f;
+        bkAsk(
+          'restore',
+          (mine ? '이 백업은 다른 백업 키로 암호화되어 있습니다.' : '암호화된 백업입니다.') + ` 따로 보관한 백업 키를 붙여 넣으세요${kidTxt}.`
+        );
+        bkMsg('');
+        return;
+      }
+      bkMsg('암호를 푸는 중…');
+      zip = await JSZip.loadAsync(await bkUnseal(await ef.async('arraybuffer'), K));
+      bkAskHide();
+      if (
+        keyText &&
+        !mine &&
+        confirm(`이 백업 키(키 확인값 ${K.kid})를 이 PC에도 저장할까요?\n저장하면 이후 이 PC의 백업도 같은 키로 암호화됩니다.`)
+      ) {
+        try {
+          localStorage.setItem(BK_KEY_LS, 'HPK1-' + keyText.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
+        } catch (e) {}
+        await bkKeyRender();
+      }
+    }
+    const jf = zip.file('backup.json');
     if (!jf) throw new Error('이 프로그램의 백업 파일이 아닙니다');
     const B = JSON.parse(await jf.async('string'));
     if (B.app !== 'hoseo-pay') throw new Error('이 프로그램의 백업 파일이 아닙니다');
@@ -396,7 +680,7 @@ $('bkFile').addEventListener('change', async () => {
     console.error(e);
     bkMsg('복원하지 못했습니다: ' + (e.message || e), true);
   }
-});
+}
 bkShow();
 setTimeout(() => {
   const c = bkCfg();
