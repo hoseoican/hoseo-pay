@@ -1,0 +1,385 @@
+/* =====================================================================
+   월별 지급 이력: 파일을 저장할 때마다 (사업 · 강사료/자문료 · 귀속 연월) 기록 안의 「기안」별로
+   지급 명세(사람별 청구액·공제·실지급액, 수업별 줄)와 저장한 파일을 함께 남김
+   IndexedDB 'payHist' = { groups: { 'nb|lec|2026-11': { biz, part, ym, specs: { 기안명: spec }, files:[{id, kind, name, at, size, gian}] } } }
+   spec = { at, src('ledger' | 없음), file, payDate, paid, rows:[…], lines:[{name, role, school, prog, unit, hrs, amt}] }
+   파일 내용은 'hf:' + id 키에 Blob으로
+   ===================================================================== */
+let HIST = null;
+async function histLoad() {
+  if (HIST) return HIST;
+  HIST = (await idb.get('payHist').catch(() => null)) || {}; HIST.groups = HIST.groups || {};
+  let moved = false;   // 예전 형식(달마다 spec 하나) → 기안별 specs. 예전 값(spec)은 지우지 않고 남김(이전 버전으로 돌아가도 그대로 보이게)
+  Object.values(HIST.groups).forEach(g => {
+    g.files = g.files || [];
+    if (!g.specs) g.specs = {};
+    if (g.spec && !g.specMoved) {
+      if (g.spec.src === 'ledger') ledSplit(g.spec).forEach(([k, sp]) => { if (!g.specs[k]) g.specs[k] = sp; });
+      else if (!g.specs['']) g.specs[''] = g.spec;
+      g.specMoved = true; moved = true;
+    }
+  });
+  if (moved) await idb.set('payHist', HIST);
+  return HIST;
+}
+const histSave = () => idb.set('payHist', HIST);
+function histYM() {   // 파일의 귀속 연월: 탭의 연·월 칸, 없으면 지금 작업 중인 달
+  const g = (a, b) => { const y = parseInt($(a).value, 10), m = parseInt($(b).value, 10); return y > 2000 && m >= 1 && m <= 12 ? `${y}-${pad2(m)}` : ''; };
+  const v = { pay: () => g('payYear', 'payMonth'), reg: () => g('regYear', 'regMonth'), app: () => g('appYear', 'appMonth'), acq: () => g('acqY', 'acqM') }[mode];
+  const r = v ? v() : '';
+  if (r) return r;
+  const { y, m } = curYM(); return `${y}-${pad2(m)}`;
+}
+const histPart = () => FEE_MODES.includes(mode) && isFee() ? 'fee' : 'lec';
+const histKey = (b, part, ym) => `${b}|${part}|${ym}`;
+function histGian(part) {   // 지금 자료의 기안 이름
+  if (part === 'fee') return '자문료';
+  if (draftOn()) return draftNow().name;
+  if (srcHwp) return '지급신청서';
+  if (srcInternal) return (wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력';
+  return gianName(loadedFname);
+}
+const gianLabel = k => k || '기본';
+function histKind(defName, ext) {
+  if (ext === '.hwpx' || ext === '.zip') return '개인별 지급신청서(한글)';
+  if (/통합/.test(defName || '')) return '통합 저장';
+  return (MODE_META[mode] || [])[1] || mode;
+}
+// 수업별 줄(사용 현황표 내보내기용): 월별 출강 내역 시트에서 체크한 수업만, 주강사·보조강사 각각
+function daysLines() {
+  if (!wb) return [];
+  const sn = pickSheet('days'); if (!sn) return [];
+  const rows = sheetRows(sn), hi = findDaysHeader(rows); if (hi < 0) return [];
+  const head = T(rows[hi]);
+  const iTot1 = head.findIndex(c => c.startsWith('총액')), mainEnd = iTot1 >= 0 ? iTot1 : 8;
+  const iSub = head.findIndex((c, k) => k > mainEnd && c === '보조강사');
+  const subEnd = iSub > 0 ? head.findIndex((c, k) => k > iSub && c.startsWith('총액')) : -1;
+  const findIn = (name, a, b) => { for (let k = a; k <= b; k++) if (head[k] === name) return k; return -1; };
+  const iSch = head.findIndex((c, k) => k < mainEnd && /학교|기관|장소/.test(c)), iProg = head.indexOf('프로그램');
+  const parts = [{ role: '주강사', iN: mainNameIdx(head), iA: findIn('금액', 0, mainEnd), iC: findIn('차수', 0, mainEnd), iT: mainEnd }];
+  if (iSub > 0 && subEnd > iSub) parts.push({ role: '보조강사', iN: iSub, iA: findIn('금액', iSub, subEnd), iC: findIn('차수', iSub, subEnd), iT: subEnd });
+  let adj = null; try { adj = insAdjust(); } catch (e) {}
+  const out = [];
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i], first = String(r[0]).trim();
+    if (!/^\d+$/.test(first)) { if (first === '합계') break; continue; }
+    if (excluded.has('days|' + sn + '|' + i)) continue;
+    parts.forEach(pt => {
+      if (pt.iN < 0) return;
+      const nm = exactName(r[pt.iN]); if (!nm || nm === '-' || (adj && adj.off.has(nm))) return;
+      const unit = pt.iA >= 0 ? toNum(r[pt.iA]) : 0, hrs = pt.iC >= 0 ? toNum(r[pt.iC]) : 0;
+      let amt = toNum(r[pt.iT]); if (!amt) amt = unit * hrs; if (!amt) return;
+      out.push({ name: dn(nm), role: pt.role, school: iSch >= 0 ? String(r[iSch] ?? '').trim() : '', prog: iProg >= 0 ? String(r[iProg] ?? '').trim() : '', unit, hrs, amt });
+    });
+  }
+  return out;
+}
+// 지급 명세: 대량청구 일괄등록과 같은 계산(청구액·기타소득세·산재·고용)
+function histSpec() {
+  if (!wb && !isFee()) return null;
+  const msg = $('msg'), mt = msg.textContent, mc = msg.style.color;
+  let b = null, lines = [];
+  try { b = buildPayRows(); } catch (e) { console.error(e); }
+  if (!isFee()) try { lines = daysLines(); } catch (e) { console.error(e); }
+  try { render(); } catch (e) { console.error(e); }   // 강사정보 계산에 쓴 화면을 원래대로
+  msg.textContent = mt; msg.style.color = mc;
+  return specOf(b, lines);
+}
+function specOf(b, lines) {
+  if (!b || !b.rows || !b.rows.length) return null;
+  return { at: new Date().toISOString(), lines: lines || [], rows: b.rows.map(p => {
+    const t = otherTax(p.amt), d1 = p.ded1 || 0, d2 = p.ded2 || 0;
+    return { name: dn(p.name), jumin: p.jumin || '', kind: p.fee ? (p.feeKind || '자문료') : '', amt: p.amt || 0, it: t.it, lt: t.lt, ins1: d1, ins2: d2, net: (p.amt || 0) - t.it - t.lt - d1 - d2,
+      bank: (p.bank && p.bank.name) || p.bankSrc || '', acct: p.acct || '', detail: p.detail || '' };
+  }) };
+}
+// 같은 이름의 강사는 앞 명세의 지출 표시를 이어받음 (사용 현황표 기록 포함)
+function specCarryPay(sp, prev) {
+  if (!prev) return;
+  const pm = new Map((prev.rows || []).map(r => [r.name, r]));
+  sp.rows.forEach(r => { const o = pm.get(r.name); if (o) { r.paid = rowPaid(prev, o); r.payDate = rowPd(prev, o); } });
+  specPaySync(sp);
+}
+const specSumTxt = sp => `${new Set((sp.rows || []).map(r => r.name)).size}명 · ${fmtN(sumOf(sp.rows || [], r => r.amt))}원`;
+function histAdd(blob, name, defName, ext) {
+  let ym, part, kind, sp, gian;
+  try { ym = histYM(); part = histPart(); kind = histKind(defName, ext); gian = histGian(part); sp = part === 'lec' && !['pay', 'reg', 'app'].includes(mode) && !wb ? null : histSpec(); }
+  catch (e) { console.error(e); return; }
+  const b0 = biz;
+  (async () => {
+    const H = await histLoad(), key = histKey(b0, part, ym);
+    const g = H.groups[key] || (H.groups[key] = { biz: b0, part, ym, specs: {}, files: [] });
+    const old = g.files.filter(f => f.kind === kind && f.name === name && (f.gian || '') === gian);
+    for (const f of old) await idb.del('hf:' + f.id).catch(() => {});
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await idb.set('hf:' + id, blob);
+    g.files = g.files.filter(f => !old.includes(f));
+    g.files.push({ id, kind, name, gian, at: new Date().toISOString(), size: blob.size });
+    if (sp) {
+      const prev = g.specs[gian];
+      specCarryPay(sp, prev);
+      const keepLed = prev && prev.src === 'ledger' && !confirm(`${ymText(ym)} 「${gianLabel(gian)}」 처리 현황에 사용 현황표 기록이 있습니다.\n사용 현황표: ${specSumTxt(prev)}\n이번 파일: ${specSumTxt(sp)}\n\n처리 현황 명세를 이번 파일 내용으로 바꿀까요? (같은 강사의 지출 표시는 이어받음)\n[취소]를 누르면 사용 현황표 기록을 그대로 두고 파일만 기록합니다.`);
+      if (!keepLed) g.specs[gian] = sp;
+    }
+    g.updated = new Date().toISOString();
+    await histSave();
+    if (mode === 'stat') render(); else revFlow();
+  })().catch(e => console.error('지급 이력 기록 실패', e));
+}
+const specList = g => Object.entries(g.specs || {}).sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+const specRows = g => specList(g).flatMap(([, sp]) => sp.rows || []);
+// 지출 상태는 사람(줄)마다: r.paid / r.payDate. 예전에 기안 단위로 넣은 값(sp.paid / sp.payDate)은 줄에 값이 없을 때만 씀
+const rowPaid = (sp, r) => r.paid !== undefined && r.paid !== null ? !!r.paid : (sp.src !== 'ledger' && !!sp.paid);
+const rowPd = (sp, r) => r.payDate !== undefined && r.payDate !== null ? r.payDate || '' : (sp.src !== 'ledger' ? sp.payDate || '' : '');
+const specUnpaid = sp => (sp.rows || []).some(r => !rowPaid(sp, r));
+function specPaySync(sp) {   // 줄마다 값을 채우고, 기안 요약(모두 지출했는지·마지막 지출일)을 맞춤
+  const rs = sp.rows || [];
+  rs.forEach(r => { r.paid = rowPaid(sp, r); r.payDate = r.paid ? rowPd(sp, r) : (r.payDate || ''); });   // 미지출 줄의 날짜 = 지출 예정일(지우지 않음)
+  sp.paid = rs.length > 0 && rs.every(r => r.paid);
+  sp.payDate = rs.filter(r => r.paid).map(r => r.payDate).filter(Boolean).sort().pop() || '';
+}
+// 대표 지출일 = 가장 많은 사람이 지출한 날(같으면 앞 날)
+function specMainPd(sp) {
+  const c = new Map(); (sp.rows || []).forEach(r => { if (rowPaid(sp, r)) { const d = rowPd(sp, r); if (d) c.set(d, (c.get(d) || 0) + 1); } });
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '';
+}
+// 자동 판단: 그 날 지출한 사람 수가 대표 지출일보다 적으면 재지급(같으면 정상). 명세에서 고른 값(payKind 'repay'·'normal')이 우선
+function rowRepay(sp, r, main) {
+  const d = rowPd(sp, r); if (!rowPaid(sp, r) || !d || !main || d === main) return false;
+  if (r.payKind === 'repay') return true; if (r.payKind === 'normal') return false;
+  const cnt = x => (sp.rows || []).filter(y => rowPaid(sp, y) && rowPd(sp, y) === x).length;
+  return cnt(d) < cnt(main);
+}
+// 지출 예정일: 미지출 줄에 적힌 날짜(r.payDate, paid=false) — 사용 현황표의 「지출일자 있음 + 지출여부 FALSE」와 같은 방식이라 내보내기에도 그대로 지출일자·FALSE로 나감
+const rowPlan = (sp, r) => !rowPaid(sp, r) && r.payDate ? r.payDate : '';
+function specPlan(sp) {   // 미지출 줄의 가장 이른 예정일, 모든 미지출 줄에 예정일이 있는지
+  const un = (sp.rows || []).filter(r => !rowPaid(sp, r)); if (!un.length) return null;
+  const ds = un.map(r => rowPlan(sp, r)).filter(Boolean).sort(); if (!ds.length) return null;
+  return { d: ds[0], all: ds.length === un.length, late: ds[0] < bkDay() };
+}
+const planTag = (p, long) => !p ? '' : p.late ? `<span class="st-late" title="예정일 ${eAttr(dText(p.d))}이 지났습니다">예정일 지남 ${esc(mdText(p.d + 'T00:00'))}</span>` : `<span class="st-plan">${long ? '지출 예정 ' + esc(dText(p.d)) : '예정 ' + esc(mdText(p.d + 'T00:00'))}</span>`;
+function specPayTxt(sp) {
+  const rs = sp.rows || [], n = rs.filter(r => rowPaid(sp, r)).length;
+  if (!rs.length) return '';
+  if (n < rs.length) { const p = specPlan(sp); if (p) return (!n && p.all && !p.late ? planTag(p, true) : `${planTag(p)} ${n ? `<span class="st-unpaid">일부 지출 ${n}/${rs.length}</span>` : '<span class="st-unpaid">미지출</span>'}`); }
+  if (n === rs.length) {
+    const main = specMainPd(sp); if (!main) return '<span class="ok">지출</span>';
+    const off = rs.filter(r => { const d = rowPd(sp, r); return d && d !== main; }), rp = off.filter(r => rowRepay(sp, r, main)), nm = off.filter(r => !rowRepay(sp, r, main));
+    const who = A => A.map(r => `${dn(r.name)} ${dText(rowPd(sp, r))}`).join(', ');
+    return `<span class="ok">지출 ${esc(dText(main))}</span>` + (rp.length ? ` <span class="st-rp" title="${eAttr('재지급: ' + who(rp))}">재지급 ${rp.length}명</span>` : '') +
+      (nm.length ? ` <span class="st-src" title="${eAttr(who(nm))}">외 ${nm.length}명 ${esc([...new Set(nm.map(r => mdText(rowPd(sp, r) + 'T00:00')))].join(', '))}</span>` : '');
+  }
+  return n ? `<span class="st-unpaid">일부 지출 ${n}/${rs.length}</span>` : '<span class="st-unpaid">미지출</span>';
+}
+const payKindSel = (ga, sp, r, i) => { const main = specMainPd(sp), d = rowPd(sp, r); if (!rowPaid(sp, r) || !d || !main || d === main) return ''; const rp = rowRepay(sp, r, main); return ` <select class="st-pk${rp ? ' rp' : ''}" data-rowkind="${eAttr(ga)}" data-ri="${i}" title="대표 지출일(${eAttr(dText(main))})과 다른 날 지출"><option value="repay"${rp ? ' selected' : ''}>재지급</option><option value="normal"${rp ? '' : ' selected'}>정상</option></select>`; };
+const payBox = (ga, sp, r, i) => { const ok = rowPaid(sp, r), d = rowPd(sp, r), pl = rowPlan(sp, r); return `<td class="c st-pc"><label${pl ? ` title="지출 예정 ${eAttr(dText(pl))} — 체크하면 이 날짜로 지출 처리"` : ''}><input type="checkbox" data-rowpay="${ga}" data-ri="${i}"${ok ? ' checked' : ''}><span>${ok ? (d ? esc(mdText(d + 'T00:00')) : '지출') : ''}</span>${pl ? planTag({ d: pl, late: pl < bkDay() }) : ''}</label>${payKindSel(ga, sp, r, i)}</td>`; };
+
+/* --- 처리 현황 화면 --- */
+let statYm = '', statOpen = '';
+const ymText = k => `${+k.slice(0, 4)}년 ${+k.slice(5)}월`;
+const atText = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}. ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const dText = d => d ? `${+d.slice(0, 4)}. ${+d.slice(5, 7)}. ${+d.slice(8)}.` : '';
+function statNowYm() {   // 지금 작업 중인 달: 지급신청서 → 수기 입력 → 불러온 엑셀 순
+  if (srcHwp) return aisw.ym || prevYM();
+  if (srcInternal || wb) { const { y, m } = curYM(); return `${y}-${pad2(m)}`; }
+  if (aisw.ym && bizApps().length) return aisw.ym;
+  if (/^\d{4}-\d{2}$/.test(work.ym || '') && hasLessons()) return work.ym;
+  return prevYM();
+}
+function statSteps() {
+  if (isFee()) return [
+    ['pay', '일괄등록', ['대량청구 일괄등록']],
+    ['app', '지급신청서(증빙)', ['지급신청서(증빙)', '개인별 지급신청서(한글)']],
+    ['reg', '인력 등록', ['인력 등록']]];
+  const S = [['days', '인적사항·출강 내역', ['통합 저장', '월별 출강 내역', '강사 인적사항']]];
+  if (insOn()) S.push(['ins', '보험료 집계', ['보험료 집계', '통합 저장']]);
+  S.push(['acq', '취득신고', ['피보험자격 취득신고', '통합 저장']],
+    ['pay', '일괄등록', ['대량청구 일괄등록']],
+    ['app', '지급신청서(증빙)', ['지급신청서(증빙)', '개인별 지급신청서(한글)']],
+    ['reg', '인력 등록', ['인력 등록']]);
+  return S;
+}
+function renderStat() {
+  const paper = $('paper'), msg = $('msg');
+  paper.style.width = 'calc(100% - 32px)';
+  msg.style.color = ''; msg.textContent = '';
+  histLoad().then(H => { if (mode === 'stat') drawStat(H); }).catch(e => { console.error(e); paper.innerHTML = '<div class="stat"><div class="st-empty">기록을 읽지 못했습니다.</div></div>'; });
+}
+const sumOf = (A, f) => A.reduce((a, y) => a + (f(y) || 0), 0);
+const dedOf = y => y.it + y.lt + y.ins1 + y.ins2;
+let statTab = 'month';
+var statMove = null;   // 처리 현황 「다른 기안으로 옮기기」: { gk, sel:Set(줄 번호) }
+const statPayDate = {};          // 기안별로 고른 지출일자(일괄·사람별 체크에 씀)            // month = 월 현황, year = 연간 이력
+const statOpenG = new Set();      // 펼쳐 둔 기안 명세
+const mdText = iso => { if (!iso) return ''; const d = new Date(iso); return `${d.getMonth() + 1}. ${d.getDate()}.`; };
+const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+/* --- 세부 공제 통계: 소득세(기타소득세)·지방소득세·산재·고용 합계. 공제 합계 = 네 항목의 합, 실지급액 = 청구액 − 공제 합계 --- */
+var statKpiOpen = '';   // 요약 줄에서 펼친 칸: '' | amt(청구액) | ded(공제 합계) | net(실지급액)
+var statDedView = (() => { try { return localStorage.getItem('statDedView') || 'month'; } catch (e) { return 'month'; } })();
+function dedSum(rows) {
+  const o = { n: new Set(rows.filter(r => hasName(r.name)).map(r => r.name)).size, amt: 0, it: 0, lt: 0, ins1: 0, ins2: 0, net: 0 };
+  rows.forEach(r => { ['amt', 'it', 'lt', 'ins1', 'ins2', 'net'].forEach(k => { o[k] += +r[k] || 0; }); });
+  o.ded = o.it + o.lt + o.ins1 + o.ins2; return o;
+}
+// 강사료: 세금 계(소득세+지방세)·보험료 계(산재+고용) 열 포함 / 자문료: 산재·고용이 없어 세금만(세금 계 = 공제 합계라 생략)
+const DED_HEAD = ins => ['인원', '청구액', '소득세', '지방세', ...(ins ? ['세금 계', '산재', '고용', '보험료 계'] : []), '공제 합계', '실지급액'];
+const dedVals = (o, ins) => [o.n, o.amt, o.it, o.lt, ...(ins ? [o.it + o.lt, o.ins1, o.ins2, o.ins1 + o.ins2] : []), o.ded, o.net];
+function dedTableHtml(first, items, totLabel, ins, hl) {
+  if (!items.length) return '<div class="st-empty">내역이 없습니다.</div>';
+  const H = DED_HEAD(ins), dd = H.indexOf('공제 합계'), HL = new Set(hl || []);
+  const cl = i => `num${HL.has(H[i]) ? ' hl' : i === dd ? ' dd' : ''}${H[i] === '세금 계' ? ' dtx' : H[i] === '보험료 계' ? ' dins' : ''}`;
+  const tr = (lab, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${lab}</td>${dedVals(o, ins).map((v, i) => `<td class="${cl(i)}">${fmtN(v)}</td>`).join('')}</tr>`;
+  const all = dedSum(items.flatMap(x => x.rows));
+  return `<div class="st-scroll"><table class="st st-ded"><thead><tr><th>${first}</th>${H.map((h, i) => `<th class="${cl(i)}">${h}</th>`).join('')}</tr></thead><tbody>` +
+    items.map(x => tr(x.label, dedSum(x.rows))).join('') + tr(totLabel, all, 'sum') + `</tbody></table></div>`;
+}
+// 엑셀용: 이 달 기안별 공제 내역 표 (머리글 줄 + 기안 줄 + 합계 줄)
+function dedAoa(g, ins) {
+  const items = specList(g).map(([gk, sp]) => ({ label: gianLabel(gk) + (sp.src === 'ledger' ? ' (현황표)' : ''), rows: sp.rows || [] })).filter(x => x.rows.length);
+  return [['기안', ...DED_HEAD(ins)], ...items.map(x => [x.label, ...dedVals(dedSum(x.rows), ins)]), ['합계', ...dedVals(dedSum(items.flatMap(x => x.rows)), ins)]];
+}
+function drawStat(H) {
+  const paper = $('paper'), part = isFee() ? 'fee' : 'lec', KN = isFee() ? '자문료' : '강사료';
+  const groups = Object.values(H.groups).filter(g => g.biz === biz && g.part === part);
+  const appsK = bizApps().filter(a => !!a.fee === isFee());
+  const nowYm = statNowYm();
+  const months = [...new Set([nowYm, ...groups.map(g => g.ym), ...appsK.map(a => a.ym)].filter(k => /^\d{4}-\d{2}$/.test(k)))].sort().reverse();
+  if (!statYm) {   // 처음: 지금 작업 중인 달, 그 달에 아무 기록이 없으면 기록이 있는 가장 최근 달
+    const has = k => groups.some(g => g.ym === k) || appsK.some(a => a.ym === k);
+    statYm = has(nowYm) ? nowYm : (months.find(has) || nowYm);
+  }
+  const ym = statYm, g = H.groups[histKey(biz, part, ym)];
+  const apps = appsK.filter(a => a.ym === ym), chk = apps.filter(a => a.notes && a.notes.length).length;
+  const R = g ? specRows(g) : [];
+  const steps = statSteps(), files = g ? g.files : [];
+  const gians = [...new Set([...(g ? Object.keys(g.specs || {}) : []), ...files.map(f => f.gian || '')])].sort((a, b) => a.localeCompare(b, 'ko'));
+  if (!gians.length && ym === nowYm && (wb || isFee())) gians.push(histGian(part));
+  const unpaidN = gians.filter(k => g && g.specs[k] && specUnpaid(g.specs[k])).length;
+
+  // 위쪽: 학년도 타임라인(달마다 기안 수·청구액·지출 상태) + 학년도 합계 + 사용 현황표 메뉴
+  const base = syOf(ym), tms = syMonths(base), today = todayYm();
+  const gOf = k => H.groups[histKey(biz, part, k)];
+  const yRows = tms.flatMap(k => gOf(k) ? specRows(gOf(k)) : []);
+  const unM = tms.filter(k => { const x = gOf(k); return x && specList(x).some(([, sp]) => specUnpaid(sp)); }).length;
+  const scell = k => {
+    const x = gOf(k), sl = x ? specList(x) : [], r = x ? specRows(x) : [], M = +k.slice(5), un = sl.filter(([, sp]) => specUnpaid(sp)).length;
+    const kind = k === today ? 'now' : k < today ? 'past' : 'next';
+    const nA = appsK.filter(a => a.ym === k).length;
+    const pls = sl.filter(([, sp]) => specUnpaid(sp)).map(([, sp]) => specPlan(sp)), plE = pls.filter(Boolean).sort((a, b) => a.d.localeCompare(b.d))[0], plAll = plE && pls.every(Boolean);
+    const sub = !sl.length ? (nA ? `<span>등록 ${nA}건</span>` : '') : !un ? '<span class="ok">지출 완료</span>' : plE && (plAll || plE.late) ? planTag({ ...plE, late: plE.late }) : un < sl.length ? `<span class="st-unpaid">일부 지출 ${sl.length - un}/${sl.length}</span>` : '<span class="st-unpaid">미지출</span>';
+    return `<button type="button" class="tl-c tl-${kind}${k === ym ? ' tl-cur' : ''}${sl.length ? '' : ' empty'}" data-sm="${k}"><span class="tl-l">${M}월${sl.length ? ' · 기안 ' + sl.length : kind === 'now' ? ' · 이번 달' : ''}</span><span class="tl-b">${r.length ? fmtN(sumOf(r, y => y.amt)) : '–'}</span><span class="tl-s">${sub}</span></button>`;
+  };
+  const top = `<div class="tl st-tl"><div class="tl-h"><b>${base}학년도</b><span class="st-src">${esc(bizName())} · ${KN}</span>
+      <span class="st-ysum">합계 <b>${fmtN(sumOf(yRows, y => y.amt))}원</b>${unM ? ` · 미지출 <span class="st-unpaid">${unM}개월</span>` : ''}</span>
+      <span class="tl-nav"><button type="button" class="st-lnk" data-smy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-smy="1" aria-label="다음 학년도">${base + 1} ›</button>
+      ${isFee() ? '' : `<details class="st-menu"><summary>사용 현황표</summary><div><button type="button" class="ghost" data-ledger="1">불러오기</button><button type="button" class="ghost" data-ledx="1">내보내기</button><button type="button" class="ghost" data-tomanual="1">기안을 수기 입력에 추가</button></div></details><input type="file" id="ledgerFile" accept=".xlsx,.xlsm,.xls" hidden>`}</span></div>
+    <div class="tl-g">${tms.map(scell).join('')}</div></div>`;
+
+  let body = '';
+  if (false) {
+    const hist = groups.slice().sort((a, b) => a.ym < b.ym ? 1 : -1);
+    const rowsY = hist.map(x => {
+      const r = specRows(x), sl = specList(x), un = sl.filter(([, sp]) => specUnpaid(sp)).length;
+      return `<tr class="st-link" data-open="${x.ym}"><td><b>${ymText(x.ym)}</b></td><td class="num">${sl.length || '-'}</td><td class="num">${r.length ? new Set(r.map(y => y.name)).size : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.amt)) : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.net)) : '-'}</td><td>${un ? `<span class="st-unpaid">미지출 ${un}</span>` : sl.length ? '<span class="ok">완료</span>' : ''}</td></tr>`;
+    }).join('');
+    const all = hist.flatMap(specRows);
+    body = hist.length ? `<table class="st"><thead><tr><th>귀속 연월</th><th class="num">기안</th><th class="num">인원</th><th class="num">청구액</th><th class="num">실지급액</th><th>지출</th></tr></thead><tbody>${rowsY}
+      <tr class="sum"><td>합계</td><td></td><td class="num">${new Set(all.map(y => y.name)).size}</td><td class="num">${fmtN(sumOf(all, y => y.amt))}</td><td class="num">${fmtN(sumOf(all, y => y.net))}</td><td></td></tr></tbody></table>
+`
+      : '<div class="st-empty">아직 기록이 없습니다. 각 단계에서 파일을 저장하거나 사용 현황표를 불러오면 쌓입니다.</div>';
+  } else {
+    // 요약 한 줄
+    const sum = `<div class="st-kpi">
+      <div><small>등록</small><b>${apps.length}<i>건</i></b>${chk ? `<span class="st-unpaid">확인 필요 ${chk}</span>` : ''}</div>
+      <div><small>지급 인원</small><b>${R.length ? new Set(R.map(r => r.name)).size : 0}<i>명</i></b></div>
+      <div class="st-kc${statKpiOpen === 'amt' ? ' on' : ''}" data-kpi="amt" role="button" tabindex="0" title="누르면 청구액 내역"><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
+      ${(() => { const o = dedSum(R), tx = `세금 ${fmtN(o.it + o.lt)} (소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)})`, ins = `보험료 ${fmtN(o.ins1 + o.ins2)} (산재 ${fmtN(o.ins1)} · 고용 ${fmtN(o.ins2)})`;
+        const t = isFee() ? `소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)}` : `${tx} / ${ins}`;
+        const sub = isFee() ? esc(t) : `${esc(tx)}<br><span class="st-dins">${esc(ins)}</span>`;
+        return `<div class="st-ded st-kc${statKpiOpen === 'ded' ? ' on' : ''}" data-kpi="ded" role="button" tabindex="0" title="${eAttr(t)} — 누르면 공제 내역"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${sub}</span></div>`; })()}
+      <div class="st-kc${statKpiOpen === 'net' ? ' on' : ''}" data-kpi="net" role="button" tabindex="0" title="누르면 실지급액 내역"><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
+      <div><small>미지출 기안</small><b class="${unpaidN ? 'warn' : ''}">${unpaidN}<i>/${gians.filter(k => g && g.specs[k]).length}</i></b></div>
+    </div>`;
+    // 기안 × 단계
+    // 단계 칸: 이 프로그램에서 저장한 파일 날짜 > 직접 완료 표시(g.done[기안][단계]) > 그 달 사람이 모두 지출인 기안은 자동 「완료」(2026.12.04-17부터 기록 종류 상관없이) > – (누르면 완료 표시)
+    const DN = (g && g.done) || {};
+    const cell = (gk, s) => {
+      const f = files.filter(x => (x.gian || '') === gk && s[2].includes(x.kind)).sort((a, b) => a.at < b.at ? 1 : -1)[0];
+      if (f) return `<td class="c" title="${eAttr(f.name + ' · ' + atText(f.at))}"><span class="ok">${mdText(f.at)}</span></td>`;
+      const at = (DN[gk] || {})[s[0]], dat = `data-dg="${eAttr(gk)}" data-ds="${s[0]}"`;
+      if (at) return `<td class="c"><button type="button" class="st-dc mk" ${dat} data-dv="1" title="직접 완료 표시 (${eAttr(atText(at))}) — 누르면 표시를 지웁니다">완료 ${mdText(at)}</button></td>`;
+      const sp = g && g.specs[gk];
+      if (sp && (sp.rows || []).length && !specUnpaid(sp)) return `<td class="c"><span class="st-auto" title="${sp.src === 'ledger' ? '사용 현황표 기록 · ' : ''}지출이 끝나 처리 완료로 봅니다">완료</span></td>`;
+      return `<td class="c"><button type="button" class="st-dc no" ${dat} title="이 단계를 완료로 표시">–</button></td>`;
+    };
+    const payCell = gk => { const sp = g && g.specs[gk]; return sp ? `<td class="c">${specPayTxt(sp)}</td>` : '<td class="c"><span class="no">–</span></td>'; };
+    const prog = gians.length ? `<table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +
+      gians.map(gk => { const sp = g && g.specs[gk], led = sp && sp.src === 'ledger'; return `<tr><td><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}</td>${steps.map(s => cell(gk, s)).join('')}${payCell(gk)}</tr>`; }).join('') +
+      `</tbody></table>` : '<div class="st-empty">이 달에 처리한 기안이 없습니다.</div>';
+    // 기안별 명세(접어 둠)
+    const det = g && gians.length ? gians.map(gk => specBlock(gk, g.specs[gk], files.filter(f => (f.gian || '') === gk), KN)).join('') : '';
+    const insC = !isFee();
+    const dedItems = statDedView === 'year'
+      ? tms.map(k => ({ label: `${+k.slice(0, 4)}년 ${+k.slice(5)}월`, rows: gOf(k) ? specRows(gOf(k)) : [] })).filter(x => x.rows.length)
+      : (g ? specList(g).map(([gk, sp]) => ({ label: `<b>${esc(gianLabel(gk))}</b>${sp.src === 'ledger' ? ' <span class="st-tag">현황표</span>' : ''}`, rows: sp.rows || [] })).filter(x => x.rows.length) : []);
+    const KT = { amt: ['청구액 내역', ['청구액']], ded: ['공제 내역', ['소득세', '지방세', '세금 계', '산재', '고용', '보험료 계', '공제 합계']], net: ['실지급액 내역', ['실지급액']] }[statKpiOpen];
+    const dedSec = !KT ? '' : `<h4 class="st-dh">${KT[0]}<span class="st-sw"><button type="button" data-dedv="month" class="${statDedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${statDedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span><button type="button" class="st-lnk" data-kpi="">닫기 ▴</button></h4>` +
+      dedTableHtml(statDedView === 'year' ? '귀속 연월' : '기안', dedItems, statDedView === 'year' ? `${base}학년도 합계` : '합계', insC, KT[1]);
+    body = `${sum}<h4>진행</h4>${prog}${dedSec}${det ? `<h4>기안별 명세</h4>${det}` : ''}
+      ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? '<button type="button" class="st-lnk" data-specx="1">이 달 명세 엑셀 저장</button>' : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
+  }
+  paper.innerHTML = `<div class="stat">${top}${body}</div>`;
+}
+// 처리 현황: 고른 줄을 다른 기안(같은 달)으로 옮김. 사용 현황표 줄이면 옮긴 것을 기억해 다음에 다시 불러와도 그 기안으로
+async function statMoveGo(btn) {
+  const H = await histLoad(), part = isFee() ? 'fee' : 'lec', ym = statOpen || statYm, g = H.groups[histKey(biz, part, ym)];
+  const gk = statMove.gk, sp = g && g.specs[gk]; if (!sp) { statMove = null; render(); return; }
+  const nwEl = document.querySelector('[data-mvnew]'); if (nwEl) statMove.nw = nwEl.value;
+  const selEl = document.querySelector('[data-mvt]'); if (selEl && !statMove.to) statMove.to = selEl.value;
+  const to = statMove.to === '__new__' ? String(statMove.nw || '').trim() : statMove.to;
+  if (!to) { alert('옮길 기안 이름을 고르거나 넣으세요.'); return; }
+  if (to === gk) { alert('같은 기안입니다.'); return; }
+  const idx = [...statMove.sel].sort((a, b) => a - b), rows = idx.map(i => sp.rows[i]).filter(Boolean);
+  if (!rows.length) return;
+  if (!confirm(`${ymText(ym)} 「${gianLabel(gk)}」에서 ${[...new Set(rows.map(r => r.name))].join(', ')} (${fmtN(sumOf(rows, r => r.amt))}원)을(를) 「${to}」(으)로 옮길까요?\n지출 표시·지출일자는 그대로 옮겨집니다.`)) return;
+  btn.textContent = '옮기는 중…'; btn.disabled = true;
+  specPaySync(sp);
+  const { rows: _r, ...meta } = sp;
+  let dst = g.specs[to]; if (!dst) dst = g.specs[to] = { ...meta, rows: [] };
+  dst.rows = [...(dst.rows || []), ...rows];
+  sp.rows = sp.rows.filter((r, i) => !statMove.sel.has(i));
+  if (sp.src === 'ledger') {   // 다음에 사용 현황표를 다시 불러와도 옮긴 기안으로
+    H.rowMove = H.rowMove || {}; const MV = H.rowMove[biz] = H.rowMove[biz] || {};
+    rows.forEach(r => { MV[`${ym}|${exactName(r.name)}|${r.place || gk}`] = to; });
+  }
+  if (!sp.rows.length) delete g.specs[gk];
+  Object.values(g.specs).forEach(x => specPaySync(x));
+  await histSave();
+  statOpenG.add(to); statMove = null; render();
+  $('msg').style.color = ''; $('msg').textContent = `${rows.length}줄을 「${gianLabel(gk)}」에서 「${to}」(으)로 옮겼습니다.`;
+}
+// 기안 하나: 요약 줄(펼치기) → 지출일자·지출 완료, 명세 표, 저장한 파일
+function specBlock(gk, sp, fl, KN) {
+  const ga = eAttr(gk), r = sp ? sp.rows || [] : [], led = sp && sp.src === 'ledger', un = sp && specUnpaid(sp);
+  const sumTxt = sp ? `${new Set(r.map(y => y.name)).size}명 · ${fmtN(sumOf(r, y => y.amt))}원` : '명세 없음';
+  const stat = sp ? specPayTxt(sp) : '';
+  let inner = '';
+  if (sp) {
+    const ins = r.some(y => y.ins1 || y.ins2);
+    const nUn = r.filter(y => !rowPaid(sp, y)).length, nOk = r.length - nUn;
+    const pl = specPlan(sp), nPl = r.filter(y => rowPlan(sp, y)).length;
+    const ctl = `<span class="st-pay">날짜 <input type="date" data-bdate="${ga}" value="${eAttr(statPayDate[gk] || (pl && pl.d) || bkDay())}">${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
+    inner += `<div class="st-bar"><span class="st-src">${led ? '사용 현황표 「' + esc(sp.file || '') + '」' : esc(atText(sp.at)) + ' 저장 기준'}</span>${ctl}${isFee() ? '' : `<button type="button" class="st-lnk" data-mvstart="${ga}">줄 옮기기</button>`}<button type="button" class="st-lnk st-danger" data-delspec="${ga}">명세 삭제</button></div>`;
+    inner += led ? ledgerTable(sp, KN, ga, gk) : `<div class="st-scroll"><table class="st st-in"><thead><tr><th>성명</th><th>생년월일</th>${isFee() ? '<th>구분</th>' : ''}<th class="num">청구액</th><th class="num">소득세</th><th class="num">지방세</th>${ins ? '<th class="num">산재</th><th class="num">고용</th>' : ''}<th class="num">실지급액</th><th>은행</th><th>계좌번호</th><th class="c">지출</th></tr></thead><tbody>` +
+      r.map((y, i) => `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`).join('') +
+      `<tr class="sum"><td colspan="${isFee() ? 3 : 2}">합계 ${r.length}명</td><td class="num">${fmtN(sumOf(r, y => y.amt))}</td><td class="num">${fmtN(sumOf(r, y => y.it))}</td><td class="num">${fmtN(sumOf(r, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(sumOf(r, y => y.ins1))}</td><td class="num">${fmtN(sumOf(r, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(sumOf(r, y => y.net))}</td><td colspan="2"></td><td class="c">${nOk}/${r.length}</td></tr></tbody></table></div>`;
+  }
+  if (sp && statMove && statMove.gk === gk) {
+    const M = [...statMove.sel].map(i => r[i]).filter(Boolean), others = [...new Set([...(typeof gianEntries === 'function' ? gianEntries().map(e => e.name) : []), ...Object.keys((HIST && HIST.groups[histKey(biz, 'lec', statOpen || statYm)] || {}).specs || {})])].filter(k => k && k !== gk).sort((a, b) => a.localeCompare(b, 'ko'));
+    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1">${others.map(k => `<option${k === statMove.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${statMove.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${statMove.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(statMove.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
+  }
+  if (fl.length) inner += `<div class="st-files"><b>저장한 파일</b>${fl.slice().sort((a, b) => a.at < b.at ? 1 : -1).map(f => `<div class="st-file"><span>${esc(f.kind)}</span><span class="st-fn" title="${eAttr(f.name)}">${esc(f.name)}</span><span class="st-src">${esc(atText(f.at))} · ${kb(f.size)}</span><button type="button" class="st-lnk" data-dl="${f.id}">다운로드</button><button type="button" class="st-lnk st-danger" data-del="${f.id}">삭제</button></div>`).join('')}</div>`;
+  return `<details class="st-g" data-gk="${ga}"${statOpenG.has(gk) ? ' open' : ''}><summary><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}<span class="st-src">${sumTxt}${fl.length ? ` · 파일 ${fl.length}` : ''}</span>${stat}</summary><div class="st-gb">${inner || '<div class="st-empty">명세가 없습니다.</div>'}</div></details>`;
+}
+$('paper').addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('st-g')) { if (d.open) statOpenG.add(d.dataset.gk); else statOpenG.delete(d.dataset.gk); } }, true);
+

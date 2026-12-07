@@ -1,0 +1,335 @@
+<div id="overlay">파일 업로드 (엑셀 · 지급신청서)</div>
+
+<div id="app">
+<aside id="side">
+  <h1 class="brandbar"><img src="data:image/png;base64,@@asset:assets/logo_hoseo_brand.png@@" alt="호서대학교" class="brandlogo"><span class="brandtxt"><span class="brandname">강사료·자문료<br>통합 처리 시스템</span><span class="tagline">인건비 하이패스 <i>—</i> 계산부터 청구증빙까지 한 번에</span></span></h1>
+  <div class="row" id="bizRow">
+    <b class="sidecap">사업 구분</b>
+    <div class="modes" id="bizSel">
+      <label class="on"><input type="radio" name="biz" value="nb" checked>초등돌봄·교육</label>
+      <label><input type="radio" name="biz" value="aisw">AISW교육센터 (디지털새싹)</label>
+    </div>
+    <span class="hint tip" tabindex="0">사업별 공제·양식 차이<i class="ti">i</i><span class="tipbody"><b>초등돌봄·교육</b>: 지금까지와 같습니다(산재·고용보험 공제 포함).<br><b>AISW교육센터(디지털새싹)</b>: 산재·고용보험 공제를 넣지 않고, 청구내역·신청서 제목 등이 디지털새싹 양식으로 바뀝니다.<br>두 사업 모두 강사가 낸 <b>인건비 지급 신청서(한글 .hwpx·.hwp)</b>를 「지급신청서 등록」 탭에 끌어다 놓으면 강사정보·월별 수업일수·대량청구 일괄등록·대량청구 신청서가 한 번에 만들어집니다. 넣은 신청서는 <b>지금 고른 사업</b>의 자료로 따로 저장됩니다.</span></span>
+  </div>
+  <nav id="nav">
+    <div class="modes" id="modes">
+      <div class="navg"><span>①</span>자료 등록</div>
+      <label id="navReg"><input type="radio" name="mode" value="hwp">자료 등록</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="edit">수기 입력</label>
+      <div class="navg"><span>②</span>내역 검토</div>
+      <label class="on" id="navReview"><input type="radio" name="mode" value="info" checked>내역 검토</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="days">월별 출강 내역</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="ins">보험료 집계</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="acq">피보험자격 취득신고</label>
+      <div class="navg"><span>③</span>지급 청구</div>
+      <label id="navPay"><input type="radio" name="mode" value="pay">지급 청구</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="app">지급신청서(증빙)</label>
+      <label class="subm" hidden><input type="radio" name="mode" value="reg">인력 등록</label>
+      <div class="navg"><span>④</span>현황</div>
+      <label><input type="radio" name="mode" value="stat">처리 현황</label>
+    </div>
+  </nav>
+  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><button type="button" id="dbBtn" class="dbbtn" title="데이터베이스(Supabase) 연결"><i></i><span id="dbState">DB 미연결</span></button><div class="ver" id="verSide"></div></div>
+</aside>
+<main id="main">
+<div class="panel">
+  <div id="pageHead">
+    <div class="ph-l"><img id="bizLogo" alt=""><div id="phStep"></div><div class="ph-n"><span id="phName"></span><span id="phTip"></span></div>
+      <div class="modes" id="appPartSel"><label class="on"><input type="radio" name="appPart" value="lec" checked><span>강사료</span></label><label><input type="radio" name="appPart" value="fee"><span>자문료</span></label></div></div>
+    <div class="ph-r" id="actBar">
+        <button data-modes="hwp" type="button" id="hwApply" style="display:none;background:#ea580c">신청서 자료 적용</button>
+        <button data-modes="edit" type="button" id="eApply" style="display:none;background:#ea580c">입력 자료 적용</button>
+        <button id="btnPrint" onclick="window.print()">인쇄</button>
+        <button id="btnXlsx" onclick="exportExcel()" style="display:none;background:#16a34a">출강 내역 저장</button>
+        <button id="btnIns" onclick="exportIns()" style="display:none;background:#16a34a">보험료 산출서 저장</button>
+        <button data-modes="acq" type="button" onclick="exportAcq()" style="background:#16a34a">취득신고서 저장</button>
+        <button data-modes="pay" type="button" onclick="exportPay()" style="background:#16a34a">일괄등록 파일 저장</button>
+        <button data-modes="app" type="button" onclick="exportApp()" style="background:#16a34a">지급신청서 저장</button>
+        <button data-modes="reg" type="button" onclick="exportReg()" style="background:#16a34a">인력 등록 파일 저장</button>
+    </div>
+  </div>
+  <div class="flow" id="revFlow" hidden></div>
+  <div class="row" id="saveRow">
+    <label>파일명 <input type="text" id="fname" class="title" autocomplete="off"> <span id="fnameExt">.xlsx</span></label>
+    <button type="button" class="ghost" id="fnameLoaded">원본 파일명 적용</button>
+    <button type="button" class="ghost" id="fnameClear">초기화</button>
+    <label><input type="checkbox" id="pick"> 저장 위치 지정</label>
+    <span class="hint tip" tabindex="0" id="pickHint">모든 엑셀 저장에 적용<i class="ti">i</i><span class="tipbody">엑셀 파일을 불러오면 저장 파일명에 <b>불러온 파일 이름이 그대로</b> 들어가고, 뒤에 구분 글자가 붙습니다: 강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」, 그 밖의 탭 = 「_대량청구 일괄등록」「_대량청구 신청서」「_자문료 신청서」「_인력등록파일」. 모든 엑셀 저장 버튼에 적용됩니다. 파일명에 쓸 수 없는 문자(\ / : * ? " &lt; &gt; |)는 _ 로 바뀝니다.<br>체크하면 저장 창에서 고른 폴더에 바로 저장되며, 이때는 <b>브라우저 다운로드 기록(Ctrl+J)에 나오지 않습니다</b>. 체크를 끄면 [다운로드] 폴더로 저장되고 다운로드 기록에 나옵니다. 처음에는 꺼져 있고, 바꾼 값은 이 PC에서 기억합니다.</span></span>
+  </div>
+
+  <div id="drop"><span id="dropText">강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)</span>
+    <button type="button" id="closeFile" style="display:none;margin-left:12px;padding:3px 12px;font-size:12px;background:#dc2626">업로드 파일 삭제</button></div>
+  <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.hwpx,.hwp" multiple style="display:none">
+  <div id="gianBar" hidden></div>
+  <div id="rvMonths" hidden></div>
+  <div id="insX" hidden></div>
+
+  <div id="optCard">
+  <div class="row" id="viewRow">
+    <label id="sheetLbl">시트 <select id="sheet"></select></label>
+    <label id="titleLbl">제목 <input type="text" id="title" class="title" title="기본값은 불러온 파일 이름입니다. 직접 고칠 수 있습니다."></label>
+  </div>
+
+  <div id="editRow" style="display:none;margin-bottom:10px">
+    <span class="hint tip" tabindex="0">명부와 이번 달 수업만 입력하면 <b>모든 탭이 자동으로</b> 만들어집니다 · 자동 저장<i class="ti">i</i><span class="tipbody">엑셀 파일 없이 여기서 <b>강사 명부</b>와 <b>이번 달 수업</b>만 입력하면 청구액·차수·보험료·취득신고가 자동으로 계산되고, 다른 탭(강사정보·월별 수업일수·취득신고·보험료·대량청구 일괄등록·신청서)이 이 자료로 만들어집니다. 입력한 내용은 이 브라우저에 자동 저장됩니다.</span></span>
+    <div class="row" style="margin:8px 0 6px">
+      <label hidden><b>연도</b> <input type="text" id="eYear" class="small" style="width:60px"></label>
+      <label hidden><b>월</b> <input type="text" id="eMonth" class="small"></label>
+      <label>강사 구분 <select id="eMain"><option>주강사</option><option>보조강사</option></select></label>
+      <label>사업명 <input type="text" id="eProj" style="width:150px"></label>
+      <button type="button" class="ghost" id="eClear">당월 일자 초기화</button>
+      <button type="button" id="eWipeLes" style="background:#dc2626">수업 내역 삭제</button>
+      <button type="button" id="eWipeRos" style="background:#dc2626">강사 명부 삭제</button>
+      <span style="flex:1"></span>
+      <label title="개인식별번호·계좌번호 마스킹"><input type="checkbox" id="eSec" checked> 마스킹</label>
+      <span class="hint tip" tabindex="0">백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관<i class="ti">i</i><span class="tipbody">백업 파일은 엑셀(.xlsx)이라 열어서 확인·수정할 수 있습니다. 개인식별번호·계좌번호가 그대로 들어 있으니 안전한 곳에 보관하세요. 다른 PC에서는 백업 파일을 불러오면 됩니다.</span></span>
+      <span class="vsep" aria-hidden="true" style="width:1px;height:22px;background:#d6d3d1"></span>
+      <button type="button" id="eBackup" style="background:#16a34a">백업</button>
+      <button type="button" class="ghost" id="eRestore">복원</button>
+      <input type="file" id="eFile" accept=".xlsx,.json" style="display:none">
+    </div>
+  </div>
+
+  <div id="statRow" style="display:none;margin-bottom:10px">
+    <span class="hint tip" tabindex="0">귀속 연월별 등록·지급 진행과 저장한 파일<i class="ti">i</i><span class="tipbody">위쪽 「사업 구분」과 강사료/자문료 구분별로 봅니다.<br><b>진행 현황</b>: 고른 달에 등록한 지급신청서 건수, 「확인」 표시가 남은 건수, 각 단계 파일을 저장했는지와 저장한 때.<br><b>진행 현황</b>은 기안마다 한 줄씩 단계별 저장 여부와 지출 여부를 보여 줍니다.<br><b>월별 지급 이력</b>: 파일을 저장할 때마다 그 달(파일의 귀속 연월) 기록에 <b>기안별로</b> <b>지급 명세</b>(사람별 청구액·기타소득세·산재·고용·실지급액)와 <b>저장한 파일</b>이 함께 남습니다. 기안 명세를 펼쳐 지출일자를 고른 뒤 사람마다 「지출」을 체크하거나 [미지출 n명 지출 처리]로 한꺼번에 표시합니다. 체크를 끄거나 [지출 n명 취소]로 되돌릴 수 있습니다. 같은 이름의 파일을 다시 저장하면 새 파일로 바뀝니다. 기록은 이 PC 브라우저에만 있으므로 「데이터 백업·복원」으로 백업하세요.</span></span>
+  </div>
+  <div id="hwpRow" style="display:none;margin-bottom:10px">
+    <span class="hint tip" tabindex="0">강사별 <b>인건비 지급 신청서(.hwpx·.hwp)</b>를 한꺼번에 끌어다 놓으면 <b>모든 탭이 자동으로</b> 만들어집니다 · 자동 저장<i class="ti">i</i><span class="tipbody">주강사·보조강사가 낸 <b>인건비 지급 신청서(한글 .hwpx·.hwp)</b>를 여러 개 한꺼번에 끌어다 놓으세요. 넣은 신청서는 맨 위에서 고른 <b>사업(초등돌봄·교육/AISW)</b>의 자료로 저장됩니다. 신청서의 인적사항·일시·장소·내용·산출근거·금액·계좌번호를 읽어 강사정보·월별 수업일수·대량청구 일괄등록·대량청구 신청서를 만듭니다.<br>같은 학교·프로그램·일자의 주강사와 보조강사는 월별 수업일수에서 한 줄로 묶입니다. 같은 사람의 같은 수업 신청서를 다시 넣으면 새 내용으로 바뀝니다(고친 파일을 다시 넣으면 됩니다).<br>넣은 자료는 달별로 이 브라우저에 저장되어 아래 「연간 지급 내역」에서 확인할 수 있습니다. 개인식별번호·계좌번호가 들어 있으니 공용 PC에서는 주의하세요. 암호를 건 문서와 배포용 문서는 읽을 수 없습니다.</span></span>
+    <div class="row" style="margin:8px 0 6px">
+      <label><b>귀속 연월</b> <select id="hwYm"></select></label>
+      <button type="button" id="hwAdd">신청서 등록</button>
+      <button type="button" id="hwWipeM" style="background:#dc2626">당월 신청서 삭제</button>
+      <button type="button" id="hwWipeAll" style="background:#dc2626">사업 전체 삭제</button>
+      <label><input type="checkbox" id="hwMask" checked> 개인식별번호·계좌번호 마스킹</label>
+    </div>
+  </div>
+
+  <div id="acqRow" style="display:none;margin-bottom:10px">
+    <div class="row" style="margin:0 0 6px">
+      <label><b>연도</b> <input type="text" id="acqY" class="small" style="width:60px"></label>
+      <label><b>월</b> <input type="text" id="acqM" class="small"></label>
+      <label>제목 <input type="text" id="acqTitle" class="title"></label>
+      <label><input type="checkbox" id="acqMask"> 개인식별번호 마스킹</label>
+    </div>
+    <span class="hint tip" tabindex="0">수업마다 한 줄 · 수업일에 ○ 표시<i class="ti">i</i><span class="tipbody">「월별 수업 일수」의 수업마다 한 줄씩, 수업일에 ○를 표시합니다(보조강사도 한 줄). 차수 = ○ 개수 × 일일 차수, 총 지급액 = 단가 × 차수. 체크 해제한 수업·강사는 빠집니다. 제출용으로 주민번호 전체가 필요하면 「가리기」를 끄세요.</span></span>
+  </div>
+
+  <div id="payRow" style="display:none;margin-bottom:10px">
+    <span class="hint tip" tabindex="0"><b>연구행정 시스템 일괄등록용</b> .xlsx 파일<i class="ti">i</i><span class="tipbody"><b>연구행정 시스템 일괄등록용</b> 파일을 만듭니다. 불러온 강사료 파일의 「강사 정보」(주민번호·은행·계좌·예금주·청구액)와 산재보험료(원단위 절삭 → 기타공제1)·고용보험료(→ 기타공제2)를 대량청구 일괄등록 양식에 채워 <b>.xlsx 파일</b>로 저장하면, 연구행정 시스템에 그대로 올릴 수 있습니다. 양식의 수식·은행코드 시트는 그대로 유지되고, 매크로(.xlsm)만 빠집니다.</span></span>
+    <div id="payDrop" class="loaded" style="border:1px solid #86efac;border-radius:6px;background:#f0fdf4;padding:6px 12px;margin:8px 0;font-size:13px;color:#166534;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span id="payDropText">기본 양식(연구행정 일괄등록)</span>
+      <button type="button" class="ghost" id="payTplPick" style="padding:3px 10px;font-size:12px">양식 교체</button>
+      <button type="button" class="ghost" id="payTplClear" style="display:none;padding:3px 10px;font-size:12px">기본 양식 복원</button>
+      <span class="hint tip" tabindex="0">양식이 바뀌었을 때만 교체<i class="ti">i</i><span class="tipbody">양식이 바뀌었을 때만 교체하세요(파일을 화면에 끌어다 놓아도 됩니다). 교체한 양식은 이 브라우저에 기억됩니다.</span></span>
+    </div>
+    <input type="file" id="payFile" accept=".xlsm,.xlsx" style="display:none">
+    <div class="row" style="margin:6px 0">
+      <label><b>지출일</b> <input type="date" id="payDate"></label>
+      <label><b>연도</b> <input type="text" id="payYear" class="small" style="width:60px"></label>
+      <label><b>월</b> <input type="text" id="payMonth" class="small"></label>
+      <label><b>기본 학급</b> <input type="text" id="payClass" style="width:120px"></label>
+      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">학급은 아래 표에서 사람마다 따로 고칠 수 있고, 이름별로 기억됩니다.</span></span>
+    </div>
+    <div class="row" style="margin:6px 0">
+      <label><b>청구내역 서식</b> <input type="text" id="payFmt" style="width:640px" autocomplete="off"></label>
+      <button type="button" class="ghost" id="payFmtReset">기본값 복원</button>
+    </div>
+    <div class="row" style="margin:0 0 6px">
+      <span class="hint tip" tabindex="0">자리표시자 {지출일} {월} {연도} {이름} {실명} {학급}<i class="ti">i</i><span class="tipbody">자리표시자: <code>{지출일}</code> 지출일 6자리(예: 261123) · <code>{월}</code> 월 · <code>{연도}</code> 연도 · <code>{이름}</code> 가운데를 O로 가린 이름(구O영) · <code>{실명}</code> 가리지 않은 이름 · <code>{학급}</code> 학급 · 그 밖의 글자는 그대로 들어갑니다. 양식은 이 브라우저에 기억됩니다.</span></span>
+      <span class="hint">미리보기: <b id="payFmtPreview"></b></span>
+    </div>
+    <div class="row" id="payFeeRow" style="margin:0 0 6px;display:none">
+      <label><b>자문료 청구내역 서식</b> <input type="text" id="payFeeFmt" style="width:560px" autocomplete="off"></label>
+      <button type="button" class="ghost" id="payFeeFmtReset">기본값 복원</button>
+      <span class="hint">미리보기: <b id="payFeeFmtPreview"></b></span>
+    </div>
+    <div class="row" style="margin:6px 0">
+      <label><input type="checkbox" id="payPrev" checked> 업로드 시트 미리보기</label>
+      <label><input type="checkbox" id="payMask"> 개인식별번호 마스킹</label>
+      <span class="hint tip" tabindex="0">체크 해제·0원은 제외, 차감 반영 · 은행명 자동 맞춤<i class="ti">i</i><span class="tipbody">강사정보 미리보기에서 체크를 해제한 사람과 0원이 된 사람은 빠지고, 월별 수업일수 해제분이 차감된 청구액이 들어갑니다. 은행명은 양식의 「2.은행코드」 시트와 맞춰 자동으로 고칩니다(국민 → 국민은행).</span></span>
+    </div>
+  </div>
+
+  <div id="appRow" style="display:none;margin-bottom:10px">
+    <span class="hint tip" tabindex="0"><b>대량청구 신청 때 증빙으로 첨부</b>하는 인건비 지급 신청서<i class="ti">i</i><span class="tipbody"><b>대량청구 신청 때 증빙으로 첨부하는 인건비 지급 신청서</b>를 만듭니다. 「강사 정보」(체크 해제·차감 반영)와 「월별 수업 일수」에서 가져오며, 지급금액은 「대량청구 일괄등록」의 청구액과 같습니다. 산출근거는 수업마다 <code>단가원*일일차수시간*일수일</code>로 적고, 여러 가지면 <code>+</code>로 잇습니다. 주소는 강사 정보 시트의 주소 열 또는 「수기 입력」 강사 명부에서 가져옵니다.</span></span>
+    <div class="row" style="margin:8px 0 0">
+      <label><b>제목</b> <input type="text" id="appTitle" style="width:520px"></label>
+      <label><b>연도</b> <input type="text" id="appYear" class="small" style="width:60px"></label>
+      <label><b>월</b> <input type="text" id="appMonth" class="small"></label>
+    </div>
+    <div class="row" id="appFmtRow" style="margin:6px 0 0">
+      <label><b>내용 서식</b> <input type="text" id="appFmt" style="width:300px" autocomplete="off"></label>
+      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">자리표시자: <code>{월}</code> 월 · <code>{구분}</code> 주강사/보조강사 (예: 10월 집합형 돌봄(주강사))</span></span>
+      <label><b>기본 소속</b> <input type="text" id="appOrg" style="width:120px"></label>
+      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">소속은 아래 표에서 사람마다 고칠 수 있고, 이름별로 기억됩니다.</span></span>
+    </div>
+    <div class="row" style="margin:6px 0 0">
+      <label><b>신청일</b> <input type="date" id="appDate"></label>
+      <label><b>서명란</b> <input type="text" id="appBoss" style="width:320px"></label>
+      <label><input type="checkbox" id="appMask"> 개인식별번호 마스킹</label>
+    </div>
+    <div class="row" id="hwOutRow" style="margin:8px 0 0;padding:8px 12px;background:#F8F5F0;border:1px solid #E5DCCF;border-radius:10px">
+      <b>개인별 지급신청서(HWPX)</b>
+      <span id="hwTplInfo"></span>
+      <button type="button" class="ghost" id="hwTplBtn">양식 등록</button>
+      <button type="button" class="ghost" id="hwTplDel" style="display:none">양식 삭제</button>
+      <input type="file" id="hwTplFile" accept=".hwpx" style="display:none">
+      <button type="button" id="hwOutEach" onclick="exportHwpOut('each')" style="background:#2563eb">개인별 파일(ZIP)</button>
+      <button type="button" id="hwOutOne" onclick="exportHwpOut('one')" style="background:#2563eb">통합 파일</button>
+      <label title="끄면 이력서(일반사항·학력·경력) 쪽만 빼고 만듭니다. 통장 사본·개인정보 동의서는 남습니다."><input type="checkbox" id="hwOutCv" checked> 이력서 포함</label>
+      <span class="hint tip" tabindex="0">위 표의 사람마다 신청서를 채웁니다<i class="ti">i</i><span class="tipbody"><b>초등돌봄·교육·AISW교육센터 모두 같은 기본 양식이 들어 있어 양식을 넣지 않아도 됩니다</b>(양식이 바뀌면 [양식 교체]로 <b>내용을 지운 빈 인건비 지급 신청서(.hwpx)</b>를 넣으면 사업 구분별로 이 브라우저에 기억됩니다). 내용 칸: 초등돌봄·교육 = 「앵커 초등돌봄·교육 ○○강사 업무」 + 프로그램, AISW교육센터 = 등록한 지급신청서는 신청서에 적힌 내용 그대로, 수기 입력·엑셀은 「디지털새싹 ○○강사 업무」 + 프로그램. 위 표(강사료 신청서 또는 자문료 신청서)의 사람마다 성명·개인식별번호·소속·연락처·주소·일시·장소·내용·산출근거·금액·계좌번호를 양식의 칸에 채우고, 지급구분이 있으면 ☑ 표시를 합니다(양식에 생년월일·성별 칸이 있으면 함께).<br>일시·장소는 월별 수업 일수(같은 학교·시간끼리 날짜를 묶음) 또는 한글 신청서에 적힌 그대로 들어갑니다.<br><b>한 사람당 파일</b>: 강사마다 .hwpx 파일 1개(zip으로 묶음) · <b>통합 파일</b>: 파일 1개에 강사마다 쪽을 나눠 이어 붙임.<br>.hwp 양식은 한글에서 「다른 이름으로 저장 → 한글 문서(*.hwpx)」로 바꿔 넣어 주세요. 만든 파일은 한글에서 열어 내용을 꼭 확인하세요.</span></span>
+    </div>
+  </div>
+
+  <div id="regRow" style="display:none;margin-bottom:10px">
+    <span class="hint tip" tabindex="0">강사마다 2줄: <b>실지급액</b> / <b>공제액</b><i class="ti">i</i><span class="tipbody">「강사 정보」(체크 해제·차감 반영)의 청구액으로 강사마다 2줄을 만듭니다. <b>1번째 줄 = 실지급액</b>(청구액 − 공제액), <b>2번째 줄 = 공제액</b>(기타소득세 + 산재보험 + 고용보험, 자문료는 기타소득세만). 공제액이 0원이면 2번째 줄은 넣지 않습니다.<br>
+      기타소득세 = (청구액 − 필요경비 60%) × 20%, 지방소득세는 그 10% (각 10원 미만 절사, 기타소득금액 5만 원 이하면 0원) · 산재 = (청구액 − 필요경비율 <span id="regRate"></span>%) × 0.33%, 10원 미만 절사 (필요경비율은 「보험료 집계」 탭 값)</span></span>
+    <div class="row" style="margin:8px 0 0">
+      <label><b>연도</b> <input type="text" id="regYear" class="small" style="width:60px"></label>
+      <label><b>월</b> <input type="text" id="regMonth" class="small"></label>
+      <label><input type="checkbox" id="regMask"> 개인식별번호 마스킹</label>
+      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">연도·월은 기본 저장 파일명(인력등록파일_○○○○년○월)에만 쓰입니다.</span></span>
+    </div>
+    <div class="row" style="margin:6px 0 0">
+      <b>반영 대상</b>
+      <label><input type="checkbox" id="regUseInfo" checked> 강사료(업로드 파일)</label>
+      <label><input type="checkbox" id="regUseLec" checked> 강사료(수기 입력)</label>
+      <label><input type="checkbox" id="regUseFee" checked> 자문료(수기 입력)</label>
+      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">강사료 = 기타소득세 + 산재보험 + 고용보험 공제 · 자문료 = 기타소득세만 공제</span></span>
+    </div>
+    <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-top:8px">
+      <div id="regLecBox">
+        <h3 class="eh">강사료 수기 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기타소득세 + 산재 + 고용)</span></span></h3>
+        <table class="data m-edit" id="regLecTbl" style="width:auto;min-width:0"></table>
+        <div class="eadd"><button type="button" data-reg="lec" data-act="add">행 추가</button>
+          <button type="button" data-reg="lec" data-act="wipe" style="background:#dc2626">강사료 입력 삭제</button></div>
+      </div>
+      <div id="regFeeBox">
+        <h3 class="eh">자문료 수기 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기타소득세만)</span></span></h3>
+        <table class="data m-edit" id="regFeeTbl" style="width:auto;min-width:0"></table>
+        <div class="eadd"><button type="button" data-reg="fee" data-act="add">행 추가</button>
+          <button type="button" data-reg="fee" data-act="wipe" style="background:#dc2626">자문료 입력 삭제</button></div>
+      </div>
+    </div>
+    <span class="hint tip" tabindex="0" style="display:block;margin-top:6px">이름·개인식별번호·청구액 입력 · 엑셀 3열 붙여넣기 가능 · 자동 저장<i class="ti">i</i><span class="tipbody">이름 · 개인식별번호 · 청구액(1명의 그달 금액)을 입력하세요. 엑셀에서 3열(이름, 개인식별번호, 청구액)을 복사해 이름 칸에 붙여넣으면 여러 줄이 한꺼번에 들어갑니다. 입력한 내용은 이 브라우저에 자동 저장됩니다.<br>
+      고용보험 = 보수액(청구액 − 필요경비율) 80만 원 미만 0원, 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8% (10원 미만 절사) — 「보험료 집계」과 같은 기준</span></span>
+  </div>
+
+  <div id="insRow">
+    <span class="hint tip" tabindex="0">지역별 파일의 보험료를 한 장으로 취합 · 같은 이름은 합산<i class="ti">i</i><span class="tipbody">지역(사업)별 파일의 「보험료 산출 양식」 시트에서 강사별 총 지급액을 가져와 한 장으로 취합합니다.
+      여러 파일에 같은 이름이 있으면 <b>처음 나온 그룹에 합산</b>합니다. 그룹 순서는 ▲▼로, 그룹명(J열)은 직접 고칠 수 있습니다(파일이 하나일 때도 가능).</span></span>
+    <div class="row" style="margin:8px 0 0">
+      <label><b>필요경비율</b> <input type="text" id="rate" class="small" value="19.3"> %</label>
+      <button type="button" class="ghost" id="rateReset">기본값 복원</button>
+      <span class="hint tip" tabindex="0">매년 바뀌면 여기만 수정<i class="ti">i</i><span class="tipbody">매년 바뀌면 여기만 고치세요. 엑셀의 E9 칸과 머리글(필요경비○○), 미리보기 계산에 모두 반영됩니다. 입력값은 이 브라우저에 기억됩니다.</span></span>
+    </div>
+    <div id="flist"></div>
+  </div>
+
+  <div class="row" id="searchRow">
+    <label>성명 조회 <input type="text" id="q" class="search" autocomplete="off"></label>
+    <button type="button" id="qGo">조회</button>
+    <button type="button" class="ghost" id="qClear">초기화</button>
+    <span class="hint tip" tabindex="0">쉼표로 여러 명 검색 · ☑ 체크 해제한 행은 인쇄·저장에서 빠짐<i class="ti">i</i><span class="tipbody">이름을 입력하고 [검색] 버튼(또는 Enter)을 누르면 적용됩니다. 쉼표(,)로 여러 명도 가능합니다. (예: 홍길동, 김철수) · [초기화]를 누르면 전체가 다시 나옵니다.<br>☑ 미리보기 왼쪽 체크박스로 인쇄·저장할 사람을 고를 수 있습니다. 체크를 해제한 행은 인쇄·합계·엑셀 저장에서 빠집니다. (머리글 칸 체크박스 = 전체 선택/해제) · 강사정보에서 바꾸면 월별 수업일수의 같은 강사(주강사) 행도 함께 바뀝니다. · 월별 수업일수에서 해제한 수업의 총액은 강사정보 청구액·취득신고와 보험료 총 지급액에서 차감됩니다(주강사·보조강사 모두). 0원이 되면 자동 제외되고, 직접 다시 체크하면 0원으로 남습니다.</span></span>
+  </div>
+
+  <div class="row" id="priv">
+    <b>개인정보 보호</b>
+    <label><input type="checkbox" id="mask" checked> 개인식별번호 마스킹</label>
+    <label><input type="checkbox" id="maskAcc" checked> 계좌번호 마스킹</label>
+    <label><input type="checkbox" id="maskTel" checked> 연락처 마스킹</label>
+    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">화면·인쇄·PDF·엑셀 저장에 모두 적용</span></span>
+  </div>
+
+  <div class="row" id="noteRow" style="display:none">
+    <label>안내 문구 <input type="text" id="note" class="note"></label>
+  </div>
+
+  <details class="opt" id="optBox">
+    <summary>인쇄 설정</summary>
+    <div class="inner">
+      <div class="row">
+        <span class="sub">날인란</span>
+        <label><input type="checkbox" id="stampOn"> 날인란 표시</label>
+        <label>이름 <input type="text" id="stamps" value="확인(도장)" style="width:120px"></label>
+        <label>너비 <input type="text" id="stampW" value="22" class="small"> mm</label>
+        <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기본은 도장칸 없음 · 체크하면 표 오른쪽에 도장칸이 생깁니다)</span></span>
+      </div>
+      <div class="row">
+        <span class="sub">높이(mm)</span>
+        <label>제목줄 <input type="text" id="titleH" value="12" class="small"></label>
+        <label>머리글줄 <input type="text" id="headH" value="8" class="small"></label>
+        <label>데이터 행 <input type="text" id="rowH" value="10" class="small"></label>
+        <label>합계 행 <input type="text" id="sumH" value="8" class="small"></label>
+        <label><input type="checkbox" id="fitH" checked> 한 페이지 높이에 맞추기 (데이터 행 높이 자동)</label>
+      </div>
+      <div class="row">
+        <span class="sub">용지·글자</span>
+        <label>용지 여백 <input type="text" id="margin" value="5" class="small"> mm</label>
+        <label>글자 크기 <input type="text" id="fs" value="11" class="small"> px</label>
+      </div>
+      <div class="row" id="widths"></div>
+    </div>
+  </details>
+  </div>
+
+  <div class="row" id="allRow" style="background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 12px">
+    <b>통합 저장</b>
+    <label><input type="checkbox" id="allInfo" checked> 강사 인적사항</label>
+    <label><input type="checkbox" id="allDays" checked> 월별 출강 내역</label>
+    <label><input type="checkbox" id="allIns" checked> 보험료 산출</label>
+    <label><input type="checkbox" id="allAcq" checked> 취득신고</label>
+    <button type="button" onclick="exportAll()" style="background:#16a34a">통합 엑셀 저장</button>
+    <button type="button" onclick="exportPdf()" style="background:#dc2626">통합 PDF 저장</button>
+    <span class="hint tip" tabindex="0">선택한 항목을 시트별로 한 파일에 저장 · 체크 해제한 행은 빠짐<i class="ti">i</i><span class="tipbody">강사정보·월별 수업일수는 위에서 불러온 파일에서, 보험료 산출은 「보험료 집계」에 넣은 파일(없으면 불러온 파일의 보험료 산출 양식 시트)에서 가져옵니다. 이름 검색은 적용되지 않고 전체가 저장됩니다. 단, 미리보기에서 체크를 해제한 행은 빠집니다. PDF는 인쇄 창이 열리면 [대상]을 「PDF로 저장」으로 고르세요(모든 페이지 A4 가로, 파일명은 위 「저장 파일명」).</span></span>
+  </div>
+
+  <div class="row" id="saveInfoRow" style="display:none;background:#F3F9F5;border:1px solid #CFE3D7;border-radius:10px;padding:8px 12px;font-size:13px">
+    <span id="saveInfo" style="flex:1;min-width:300px"></span>
+    <button type="button" class="ghost" id="reDl" style="padding:4px 12px;font-size:12px">다운로드 폴더로 재저장</button>
+  </div>
+  <div class="row"><span class="hint" id="msg">강사료 엑셀 파일을 업로드하세요.</span></div>
+</div>
+
+<div id="paper"></div>
+
+<footer class="copy"><img src="data:image/png;base64,@@asset:assets/logo_hoseo_square.png@@" alt="" style="height:16px;vertical-align:-3px;margin-right:5px">© 호서대학교 앵커늘봄총괄센터 · 만든이 이지훈 · <span id="verFoot"></span></footer>
+</main>
+</div>
+<dialog id="bkDlg">
+  <form method="dialog">
+    <h3>데이터 백업·복원</h3>
+    <p class="bknote">개인식별번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.</p>
+    <h4>지금 백업 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">이 PC 브라우저에 저장된 자료를 파일 하나(.zip)로 저장합니다: 등록한 지급신청서·강사 이력, 수기 입력, 인력 등록 직접 입력, 기안(불러온 파일·검토 내용), 월별 지급 이력(명세·파일), 등록한 양식, 화면 설정. 데이터베이스 연결 정보·암호 문구는 넣지 않습니다.</span></span></h4>
+    <div class="bkrow"><button type="button" id="bkNow" autofocus>백업 파일 다운로드</button><span id="bkLast" class="hint"></span></div>
+    <h4>자동 백업</h4>
+    <label class="opt"><input type="radio" name="bkMode" value="off"><span>끄기</span></label>
+    <label class="opt"><input type="radio" name="bkMode" value="dir"><span>지정 폴더 자동 저장<small>자료가 바뀌고 2분 뒤 고른 폴더에 그날 파일로 저장 · 14일 지난 백업은 지움</small></span></label>
+    <div class="bkrow" style="margin:0 0 6px 28px"><button type="button" class="ghost" id="bkPickDir">폴더 선택</button><span id="bkDirName" class="hint"></span></div>
+    <label class="opt"><input type="radio" name="bkMode" value="daily"><span>하루 1회 자동 다운로드<small>그날 처음 자료가 바뀌거나 프로그램을 열 때 [다운로드] 폴더로 저장</small></span></label>
+    <h4>복원 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody"><b>합치기</b>: 지금 자료는 그대로 두고 백업에만 있는 신청서·강사·달·기록·설정을 더합니다.<br><b>덮어쓰기</b>: 지금 이 PC의 자료를 모두 지우고 백업 파일 내용으로 바꿉니다.<br>복원이 끝나면 화면을 다시 엽니다.</span></span></h4>
+    <div class="bkrow"><label><input type="radio" name="bkHow" value="merge" checked> 합치기</label><label><input type="radio" name="bkHow" value="over"> 덮어쓰기</label><button type="button" class="ghost" id="bkRestoreBtn">백업 파일 선택</button><input type="file" id="bkFile" accept=".zip" hidden></div>
+    <div id="bkMsg"></div>
+    <div class="bkrow" style="justify-content:flex-end"><button type="submit" class="ghost">닫기</button></div>
+  </form>
+</dialog>
+<dialog id="dbDlg">
+  <form method="dialog" id="dbForm">
+    <h3>데이터베이스 연결 (Supabase)</h3>
+    <p class="dbnote">등록한 지급신청서와 강사 이력을 저장합니다. 개인식별번호·계좌번호는 암호 문구로 암호화한 뒤 저장됩니다.</p>
+    <label>Project URL <input type="text" id="dbUrl" autocomplete="off" spellcheck="false"></label>
+    <label>API Key (anon / publishable) <input type="text" id="dbKey" autocomplete="off" spellcheck="false"></label>
+    <label>이메일 <input type="email" id="dbEmail" autocomplete="username"></label>
+    <label>비밀번호 <input type="password" id="dbPw" autocomplete="current-password"></label>
+    <label>암호 문구 (직원 공용 · 분실 시 개인식별번호·계좌번호 복구 불가) <input type="password" id="dbPass" autocomplete="off"></label>
+    <div id="dbMsg"></div>
+    <div class="dbact">
+      <button type="button" id="dbConnect">연결</button>
+      <button type="button" id="dbSyncNow" class="ghost">지금 동기화</button>
+      <button type="button" id="dbOff" class="ghost">연결 해제</button>
+      <button type="button" id="dbSqlCopy" class="ghost">초기 설정 SQL 복사</button>
+      <button type="submit" class="ghost">닫기</button>
+    </div>
+  </form>
+</dialog>
+

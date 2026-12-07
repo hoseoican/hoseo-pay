@@ -1,0 +1,51 @@
+# 호서대학교 강사료·자문료 통합 처리 시스템
+
+브라우저에서 여는 HTML 한 파일(`index.html`)짜리 프로그램입니다. GitHub Pages로 배포합니다. 자료는 각 PC 브라우저(IndexedDB·localStorage)에만 저장됩니다.
+
+## 고치는 방법
+1. `src/` 안의 파일을 고칩니다. **`index.html`은 직접 고치지 않습니다**(빌드 결과물).
+2. 버전 올리기: `src/js/00_core.js`의 `APP_VERSION`(날짜, 같은 날 여러 번이면 -2, -3 …)
+3. `python3 build.py` → `index.html`이 새로 만들어집니다(파이썬 표준 라이브러리만 사용).
+4. `python3 tests/run_all.py`로 회귀 시험(준비는 `tests/README.md`).
+5. `src/`와 `index.html`을 함께 커밋합니다. `python3 build.py --check`로 둘이 맞는지 확인할 수 있습니다.
+
+## 구조
+```
+build.py                 src/ → index.html (include·asset 펼치기)
+src/index.html           틀: <head>, 외부 라이브러리(XLSX·ExcelJS·JSZip CDN), include 목록
+src/css/app.css          화면 디자인(인쇄·저장 문서는 흑백·맑은 고딕)
+src/html/body.html       화면 틀(왼쪽 메뉴·각 탭의 입력칸·대화창)
+src/js/                  스크립트 — 번호 순서대로 하나로 합쳐져 같은 전역 범위에서 실행
+  00_core.js               버전, 공통 함수, 시작 준비
+  01_sheet_mode.js         시트 판별, 탭(모드) 전환, 화면 머리
+  02_load_preview.js       엑셀 불러오기, 미리보기 체크박스, 성명 조회
+  03_render.js             화면 출력(render)
+  04_save.js               파일명·저장, 강사정보 시트, 통합 엑셀
+  05_print_sheets.js       통합 PDF·인쇄, 월별 수업일수 등 시트 채우기
+  06_insurance.js          보험료 산출·취합
+  07_pay.js                대량청구 일괄등록(연구행정 시스템 양식)
+  08_reg.js                인력 등록 파일
+  09_app.js                지급신청서(증빙)
+  10_manual.js             수기 입력: 동명이인, 입력 자료 → 엑셀(메모리), 화면, 일괄 변경
+  11_lesson_import.js      엑셀에서 수업 가져오기
+  12_timeline.js           수기 입력 월 타임라인, 기안 운영 기간
+  13_roster.js             강사 명부·전체 명부·빈칸 자동 채우기
+  14_manual_backup.js      수기 입력 백업·복원, 기존 엑셀에서 가져오기
+  15_acq.js                피보험자격 취득신고
+  16_hwp_read.js           한글 지급신청서(.hwpx·.hwp) 읽기
+  17_biz_hwp_tab.js        사업 구분 전환, 지급신청서 등록 탭, 강사 이력
+  18_hwp_out.js            개인별 지급신청서(한글) 출력
+  19_tooltip_db.js         ⓘ 툴팁, Supabase 연동
+  20_history_stat.js       월별 지급 이력, 처리 현황, 공제 통계
+  21_ledger.js             사용 현황표 불러오기·내보내기
+  22_drafts.js             기안(엑셀 작업 공간), 기안 선택 상자·정리, 보험료 합산, 내역 검토 월별 띠
+  23_worksets.js           수기 입력 기안, 내역 검토·자료 등록·지급 청구 단계 막대
+  24_backup_start.js       데이터 백업·복원, 시작할 때 실행
+src/assets/              내장 양식(대량청구·인력등록·지급신청서 .xlsx, 한글 .hwpx)·로고(.png) — 예시 개인정보를 지운 원본
+tests/                   playwright 회귀 시험
+```
+`@@asset:assets/파일@@` 자리에 그 파일의 base64가 들어가므로, 양식을 바꾸려면 `src/assets/`의 파일만 바꾸면 됩니다.
+
+## 지킬 것
+- 저장되는 엑셀·한글 문서의 시트 이름·제목·열 이름은 공식 양식이라 바꾸지 않습니다.
+- 실제 개인정보가 든 파일·결과물은 저장소(공개)에 올리지 않습니다.

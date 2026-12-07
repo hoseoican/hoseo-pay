@@ -1,0 +1,20 @@
+"""회귀 시험 공통: 로컬 서버 + CDN 라이브러리(XLSX·ExcelJS·JSZip)를 tests/node_modules 의 파일로 대신 넣는다.
+라이브러리 위치를 바꾸려면 환경 변수 HOSEO_LIBS=…/node_modules"""
+import os, sys, subprocess, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
+FIX = os.path.join(HERE, 'fixtures')
+L = os.environ.get('HOSEO_LIBS') or os.path.join(HERE, 'node_modules')
+LIBS = {'xlsx': os.path.join(L, 'xlsx/dist/xlsx.full.min.js'), 'exceljs': os.path.join(L, 'exceljs/dist/exceljs.min.js'), 'jszip': os.path.join(L, 'jszip/dist/jszip.min.js')}
+def target():   # 시험할 폴더(index.html 이 있는 곳): 인수가 없으면 저장소 루트
+    return sys.argv[1] if len(sys.argv) > 1 else ROOT
+def start(d, port):
+    p = subprocess.Popen([sys.executable, '-m', 'http.server', str(port), '-d', d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1); return p
+def route(ctx):
+    def h(r):
+        u = r.request.url
+        for k, f in LIBS.items():
+            if '/' + k + '@' in u: return r.fulfill(path=f, content_type='application/javascript')
+        r.abort()
+    ctx.route('https://cdn.jsdelivr.net/**', h)

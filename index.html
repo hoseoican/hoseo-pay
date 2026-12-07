@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
+<!-- 이 파일은 build.py 가 src/ 의 조각을 합쳐 만듭니다. 직접 고치지 말고 src/ 를 고친 뒤 python3 build.py 를 실행하세요. (README.md 참고) -->
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -996,7 +997,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.07';
+const APP_VERSION = '2026.12.07-2';
 document.addEventListener('DOMContentLoaded', () => {
   const t = '버전 ' + APP_VERSION;
   ['verSide', 'verFoot'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = t; });
@@ -5188,7 +5189,7 @@ function hwBasisLines(s) {
   while ((m = re.exec(t))) out.push({ role: m[1] ? (/보조/.test(m[1]) ? '보조강사' : '주강사') : '', unit: hwNum(m[2]), per: parseFloat(m[3]), perUnit: m[4] || '차시', days: m[5] ? +m[5] : 1, hasDays: !!m[5], total: m[6] ? hwNum(m[6]) : 0 });
   return out;
 }
-// 이름·소속의 띄어쓰기: 「이 종 인」 → 이종인, 「프 리 랜 서」 → 프리랜서
+// 이름·소속의 띄어쓰기: 「홍 길 동」 → 홍길동, 「프 리 랜 서」 → 프리랜서
 const hwName = v => { const t = hwOne(v); return /^[가-힣\s]+$/.test(t) ? t.replace(/\s+/g, '') : t; };
 const hwSpaced = v => { const t = hwOne(v); return /^(\S\s)+\S$/.test(t) ? t.replace(/\s+/g, '') : t; };
 const HW_WD = '일월화수목금토';
