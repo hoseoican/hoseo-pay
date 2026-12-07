@@ -7,7 +7,8 @@
    금액은 모두 청구액(세전), 달은 귀속 연월 기준
    ===================================================================== */
 const BG_LABEL = { lec: '외부인건비(지자체)', fee: '외부인건비(국고)' };
-var bgOpen = true; // 지출 예정 내역 펼침
+var bgOpen = true; // 월별 지출 예정 펼침
+const bgOpenM = new Set(); // 내역을 펼친 달
 const bgPart = () => (isFee() ? 'fee' : 'lec');
 function bgGet(H, part, base) {
   return (((H.budget || {})[biz] || {})[part] || {})[base] || null;
@@ -34,13 +35,13 @@ function bgCalc(H, part, B, base) {
     to = bgTo(B, base),
     inR = k => k >= from && k <= to;
   let done = 0;
-  const plan = new Map(); // 이름 → { name, src:Set, by:{ym:amt} }
+  const plan = new Map(); // 기안 이름 + 출처 → { name, src, by:{ym:amt} }
   const add = (name, src, ym, amt) => {
     if (!amt) return;
-    const o = plan.get(name) || { name, src: new Set(), by: {} };
-    o.src.add(src);
+    const key = name + '\u0001' + src,
+      o = plan.get(key) || { name, src, by: {} };
     o.by[ym] = (o.by[ym] || 0) + amt;
-    plan.set(name, o);
+    plan.set(key, o);
   };
   const gOf = k => H.groups[histKey(biz, part, k)];
   // 처리 현황 기록
@@ -105,36 +106,48 @@ function bgHtml(H, base) {
     </div>`;
   const bar = `<div class="bg-bar" role="img" aria-label="지출 ${pct(C.done)}, 예정 ${pct(plan)}"><span class="d" style="width:${w(C.done)}"></span><span class="p" style="width:${w(plan)}"></span></div>
     <div class="bg-lg"><span><i class="d"></i>지출 완료 ${pct(C.done)}</span><span><i class="p"></i>지출 예정 ${pct(plan)}</span><span><i class="o"></i>${left < 0 ? '부족 ' + fmtN(-left) + '원' : '잔액 ' + pct(left)}</span></div>`;
-  // 지출 예정 내역: 기안 × 달
-  const cols = [...new Set([...C.rows.flatMap(o => Object.keys(o.by)), ...C.extras.map(x => x.ym)])].sort();
-  const n = cols.length;
-  const cell = v => `<td class="num">${v ? fmtN(v) : '<span class="no">–</span>'}</td>`;
-  const head = `<tr><th>기안</th>${cols.map(k => `<th class="num">${k.slice(0, 4) !== String(base) ? `${+k.slice(0, 4)}. ` : ''}${+k.slice(5)}월</th>`).join('')}<th class="num">합계</th></tr>`;
-  const autoRows = C.rows
-    .map(
-      o =>
-        `<tr><td><b>${esc(o.name)}</b> ${[...o.src].map(s => `<span class="st-tag">${esc(s)}</span>`).join(' ')}</td>${cols.map(k => cell(o.by[k])).join('')}<td class="num"><b>${fmtN(sumOf(Object.values(o.by), v => v))}</b></td></tr>`
-    )
-    .join('');
-  const exRows = C.extras
-    .map(
-      x =>
-        `<tr class="bg-ex"><td>${esc(x.name)} <button type="button" class="st-lnk st-danger" data-bgdel="${eAttr(x.id)}" title="이 추가 예정 지우기">지우기</button></td>${cols.map(k => cell(k === x.ym ? +x.amt : 0)).join('')}<td class="num"><b>${fmtN(+x.amt)}</b></td></tr>`
-    )
+  // 월별 지출 예정: 달마다 한 줄(지출 예정 · 그 달 뒤 남는 예산), 누르면 기안별 내역
+  const months = [...new Set([...C.rows.flatMap(o => Object.keys(o.by)), ...C.extras.map(x => x.ym)])].sort();
+  const items = k => [
+    ...C.rows.filter(o => o.by[k]).map(o => ({ name: o.name, src: o.src, amt: o.by[k] })),
+    ...C.extras.filter(x => x.ym === k).map(x => ({ name: x.name, src: '추가 예정', amt: +x.amt || 0, id: x.id }))
+  ];
+  const mLab = k => `${k.slice(0, 4) !== String(base) ? `${+k.slice(0, 4)}. ` : ''}${+k.slice(5)}월`;
+  const money = v => (v < 0 ? '−' : '') + fmtN(Math.abs(v));
+  const start = B.amt - C.done;
+  let run = start;
+  const body = months
+    .map(k => {
+      const it = items(k),
+        tot = sumOf(it, x => x.amt),
+        open = bgOpenM.has(k);
+      run -= tot;
+      const nG = new Set(it.filter(x => !x.id).map(x => x.name)).size,
+        nX = it.filter(x => x.id).length;
+      const cnt = [nG ? `기안 ${nG}건` : '', nX ? `추가 예정 ${nX}건` : ''].filter(Boolean).join(' · ');
+      const sub = open
+        ? it
+            .map(
+              x =>
+                `<tr class="bg-sub"><td>${esc(x.name)}</td><td class="num">${fmtN(x.amt)}</td><td></td><td><span class="st-tag${x.id ? ' bg-xt' : ''}">${esc(x.src)}</span>${x.id ? ` <button type="button" class="st-lnk st-danger" data-bgdel="${eAttr(x.id)}" title="이 추가 예정 지우기">지우기</button>` : ''}</td></tr>`
+            )
+            .join('')
+        : '';
+      return `<tr class="bg-m${open ? ' on' : ''}${run < 0 ? ' neg' : ''}" data-bgm="${k}" role="button" tabindex="0" aria-expanded="${open}" title="누르면 ${open ? '내역 접기' : '기안별 내역'}"><td><span class="bg-car">${open ? '▾' : '▸'}</span><b>${mLab(k)}</b></td><td class="num"><b>${fmtN(tot)}</b></td><td class="num bg-run">${money(run)}</td><td class="bg-cnt">${cnt}</td></tr>${sub}`;
+    })
     .join('');
   const ymOpts = bgYms(C.from, C.to)
     .map(k => `<option value="${k}"${k === todayYm() ? ' selected' : ''}>${+k.slice(0, 4)}년 ${+k.slice(5)}월</option>`)
     .join('');
-  const addRow = `<tr class="bg-add"><td colspan="${n + 2}"><input id="bgExN" placeholder="이름 (예: 겨울방학 집합센터)" aria-label="추가 예정 이름"><select id="bgExM" aria-label="귀속 연월">${ymOpts}</select><input id="bgExA" class="bg-amt" inputmode="numeric" placeholder="금액" aria-label="금액"><button type="button" data-bgadd="1">추가</button></td></tr>`;
-  const tbl = `<div class="st-scroll"><table class="st bg-t"><thead>${head}</thead><tbody>
-      ${autoRows || `<tr><td colspan="${n + 2}" class="bg-emp">자동으로 계산된 지출 예정이 없습니다.</td></tr>`}
-      <tr class="bg-sec"><td colspan="${n + 2}">추가 예정 <span class="st-src">아직 기안·수업이 없는 계획 (직접 입력)</span></td></tr>
-      ${exRows}${addRow}
-      <tr class="sum"><td>합계</td>${cols.map(k => `<td class="num">${fmtN(sumOf(C.rows, o => o.by[k] || 0) + sumOf(C.extras, x => (x.ym === k ? +x.amt : 0)))}</td>`).join('')}<td class="num">${fmtN(plan)}</td></tr>
-    </tbody></table></div>`;
+  const tbl = `<p class="bg-start">예산 ${fmtN(B.amt)} − 지출 완료 ${fmtN(C.done)} = <b>${money(start)}원</b>에서 시작</p>
+    <div class="st-scroll"><table class="st bg-t"><thead><tr><th>귀속 월</th><th class="num">지출 예정</th><th class="num">그 달 뒤 남는 예산</th><th>내역</th></tr></thead><tbody>
+      ${body || '<tr><td colspan="4" class="bg-emp">지출 예정이 없습니다.</td></tr>'}
+      <tr class="sum${left < 0 ? ' neg' : ''}"><td>합계</td><td class="num">${fmtN(plan)}</td><td class="num bg-run">${money(left)}</td><td></td></tr>
+    </tbody></table></div>
+    <div class="bg-add"><b>추가 예정 넣기</b><span class="st-src">아직 기안·수업이 없는 계획</span><input id="bgExN" placeholder="이름 (예: 겨울방학 집합센터)" aria-label="추가 예정 이름"><select id="bgExM" aria-label="귀속 연월">${ymOpts}</select><input id="bgExA" class="bg-amt" inputmode="numeric" placeholder="금액" aria-label="금액"><button type="button" data-bgadd="1">추가</button></div>`;
   return `<div class="bg"><div class="bg-h"><b>예산 현황</b>${tip}<span class="st-src">${esc(label)} · ${esc(bizName())}</span><span class="bg-sp"></span><button type="button" class="ghost" data-bgset="1">예산 설정</button></div>
     ${kpi}${bar}
-    <details class="bg-det"${bgOpen ? ' open' : ''}><summary>지출 예정 내역 <span class="st-src">${C.rows.length + C.extras.length}건 · ${fmtN(plan)}원</span></summary>${tbl}</details></div>`;
+    <details class="bg-det"${bgOpen ? ' open' : ''}><summary>월별 지출 예정 <span class="st-src">${months.length}개월 · ${fmtN(plan)}원</span></summary>${tbl}</details></div>`;
 }
 // 예산 설정 창
 async function bgSetOpen() {
@@ -234,13 +247,28 @@ async function bgExtraDel(id) {
 }
 $('paper').addEventListener('click', e => {
   if (mode !== 'stat') return;
-  const t = e.target.closest('[data-bgset],[data-bgadd],[data-bgdel]');
+  const t = e.target.closest('[data-bgset],[data-bgadd],[data-bgdel],[data-bgm]');
   if (!t) return;
+  if (t.dataset.bgm) return bgToggleM(t.dataset.bgm);
   if (t.dataset.bgset) bgSetOpen();
   else if (t.dataset.bgadd) bgExtraAdd(t);
   else if (t.dataset.bgdel) bgExtraDel(t.dataset.bgdel);
 });
+function bgToggleM(k) {
+  if (bgOpenM.has(k)) bgOpenM.delete(k);
+  else bgOpenM.add(k);
+  render();
+  setTimeout(() => {
+    const r = document.querySelector(`[data-bgm="${k}"]`);
+    if (r) r.focus();
+  });
+}
 $('paper').addEventListener('keydown', e => {
+  const m = mode === 'stat' && (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-bgm]');
+  if (m) {
+    e.preventDefault();
+    return bgToggleM(m.dataset.bgm);
+  }
   if (mode === 'stat' && e.key === 'Enter' && e.target.closest('.bg-add input')) {
     e.preventDefault();
     const b = document.querySelector('[data-bgadd]');

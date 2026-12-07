@@ -21,11 +21,15 @@ try:
     pg.fill('#bgA', '5000000'); pg.click('#tmOk'); pg.wait_for_timeout(600)
     k = pg.inner_text('.bg-k').replace('\n', ' ')
     print('kpi:', k[:60])
-    print('done ok:', '1,000,000' in k, '| lessons in plan:', les > 0, pg.evaluate("document.querySelector('.bg-t').innerText.includes('수업 입력')"), '| unpaid row:', '시험B' in pg.inner_text('.bg-t'))
+    print('months:', pg.evaluate("[...document.querySelectorAll('[data-bgm]')].map(r=>r.dataset.bgm).join(',')"), '| collapsed:', '시험B' not in pg.inner_text('.bg-t'))
+    pg.click('[data-bgm="2026-10"]'); pg.wait_for_timeout(400); pg.focus('[data-bgm="2026-11"]'); pg.keyboard.press('Enter'); pg.wait_for_timeout(400)
+    run10 = pg.inner_text('[data-bgm="2026-10"] .bg-run')
+    print('done ok:', '1,000,000' in k, '| lessons in plan:', les > 0, '수업 입력' in pg.inner_text('.bg-t'), '| unpaid row:', '시험B' in pg.inner_text('.bg-t'), '| run 10월:', run10 == f'{5000000-1000000-600000:,}')
     pg.fill('#bgExN', '겨울방학 집합센터'); pg.select_option('#bgExM', '2027-01'); pg.fill('#bgExA', '800,000'); pg.click('[data-bgadd]'); pg.wait_for_timeout(600)
     plan = 600000 + les + 800000; left = 5000000 - 1000000 - plan
     k = pg.inner_text('.bg-k')
-    print('plan ok:', f'{plan:,}' in k, '| left ok:', f'{abs(left):,}' in k, '| extra row:', '겨울방학 집합센터' in pg.inner_text('.bg-t'))
+    pg.click('[data-bgm="2027-01"]'); pg.wait_for_timeout(400)
+    print('plan ok:', f'{plan:,}' in k, '| left ok:', f'{abs(left):,}' in k, '| extra row:', '겨울방학 집합센터' in pg.inner_text('.bg-t'), '| sum run:', pg.inner_text('.bg-t tr.sum .bg-run') == f'{left:,}', '| head:', pg.inner_text('[data-bgm="2027-01"] td:first-child').strip())
     pg.locator('.bg-k').screenshot(path=os.path.join(OUT, 'budget_kpi.png')); pg.locator('.bg').screenshot(path=os.path.join(OUT, 'budget.png'))
     # 예산 바꾸기(확인 창) → 부족 표시
     pg.click('[data-bgset]'); pg.wait_for_timeout(200); pg.fill('#bgA', '2000000'); pg.click('#tmOk'); pg.wait_for_timeout(600)

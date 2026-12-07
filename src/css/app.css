@@ -429,13 +429,23 @@
   .stat table.bg-t { margin-top: 6px; }
   .stat table.bg-t td, .stat table.bg-t th { white-space: nowrap; }
   .stat table.bg-t .st-tag { font-weight: 500; }
-  .stat table.bg-t .bg-sec td { background: #FCFAFA; font-weight: 700; font-size: 12.5px; color: var(--hs-d); }
+  .stat .bg-start { margin: 6px 0 0; font-size: 12.5px; color: var(--mute); } .stat .bg-start b { color: var(--ink); }
+  .stat table.bg-t tr.bg-m { cursor: pointer; } .stat table.bg-t tr.bg-m:hover td, .stat table.bg-t tr.bg-m:focus td { background: var(--hs-50); }
+  .stat table.bg-t tr.bg-m:focus { outline: none; } .stat table.bg-t tr.bg-m:focus-visible td:first-child { box-shadow: inset 3px 0 0 var(--hs); }
+  .stat table.bg-t tr.bg-m.on td { background: #FCFAFA; }
+  .stat table.bg-t .bg-car { display: inline-block; width: 14px; color: var(--hs); font-size: 11px; }
+  .stat table.bg-t .bg-run { color: #067647; font-weight: 600; }
+  .stat table.bg-t tr.neg .bg-run { color: #B42318; }
+  .stat table.bg-t .bg-cnt { color: var(--mute); font-size: 12.5px; }
+  .stat table.bg-t tr.bg-sub td { background: #FFFDFD; font-size: 12.5px; padding-top: 5px; padding-bottom: 5px; }
+  .stat table.bg-t tr.bg-sub td:first-child { padding-left: 34px; }
+  .stat table.bg-t .st-tag.bg-xt { background: #FFFAEB; color: #93370D; }
   .stat table.bg-t .bg-emp { color: var(--mute); font-size: 12.5px; }
-  .stat table.bg-t .bg-add td { padding: 6px 8px; }
-  .stat table.bg-t .bg-add input, .stat table.bg-t .bg-add select { padding: 5px 8px; font-size: 12.5px; margin-right: 6px; border: 1px solid var(--line); border-radius: 6px; }
-  .stat table.bg-t .bg-add #bgExN { width: 220px; } .stat table.bg-t .bg-add #bgExA { width: 120px; text-align: right; }
-  .stat table.bg-t .bg-add button { padding: 5px 12px; font-size: 12.5px; }
-  .stat table.bg-t .no { color: #c9c2c2; }
+  .stat .bg-add { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 8px; font-size: 12.5px; }
+  .stat .bg-add b { color: var(--hs-d); } .stat .bg-add .st-src { margin-right: 4px; }
+  .stat .bg-add input, .stat .bg-add select { padding: 5px 8px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; }
+  .stat .bg-add #bgExN { width: 220px; } .stat .bg-add #bgExA { width: 120px; text-align: right; }
+  .stat .bg-add button { padding: 5px 12px; font-size: 12.5px; }
   dialog.bgdlg .bg-f { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 13px; }
   dialog.bgdlg .bg-f input { flex: 1; padding: 7px 10px; }
   dialog.bgdlg #bgA { text-align: right; font-variant-numeric: tabular-nums; }
