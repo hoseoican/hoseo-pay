@@ -1,33 +1,80 @@
 /* --- 수기 입력 월 타임라인: 학년도(3월~2월) 12달. 달을 누르면 아래 수업 표가 그 달로, 사이에 「그 달 작업 상자」 --- */
-var tlSel = '', tlYearOff = 0;
-function tlName() { return (typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력'; }
-function tlSpec(k) { try { const g = HIST && HIST.groups[histKey(biz, 'lec', k)]; return g && g.specs ? g.specs[tlName()] || null : null; } catch (e) { return null; } }
+var tlSel = '',
+  tlYearOff = 0;
+function tlName() {
+  return (typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력';
+}
+function tlSpec(k) {
+  try {
+    const g = HIST && HIST.groups[histKey(biz, 'lec', k)];
+    return g && g.specs ? g.specs[tlName()] || null : null;
+  } catch (e) {
+    return null;
+  }
+}
 /* --- 기안 운영 기간: 기안마다 시작 월~끝 월. 월 타임라인(수기 입력)·월별 띠(내역 검토)에서 기간 밖의 빈 달은 안 보임(수업·기록이 있는 달과 지금 입력·검토 중인 달은 보임)
    저장: IndexedDB payHist.period[biz][기안 이름] = { from: 'YYYY-MM', to: 'YYYY-MM' } (한쪽만 있어도 됨) */
-function gianPeriod(name) { try { return (((HIST && HIST.period) || {})[biz] || {})[name] || null; } catch (e) { return null; } }
+function gianPeriod(name) {
+  try {
+    return (((HIST && HIST.period) || {})[biz] || {})[name] || null;
+  } catch (e) {
+    return null;
+  }
+}
 const perIn = (p, k) => !p || ((!p.from || k >= p.from) && (!p.to || k <= p.to));
 const perYmTxt = k => `${+k.slice(0, 4)}. ${+k.slice(5)}.`;
 function perTxt(p) {
   if (!p || (!p.from && !p.to)) return '';
-  if (p.from && p.to) return p.from.slice(0, 4) === p.to.slice(0, 4) ? `${perYmTxt(p.from)} ~ ${+p.to.slice(5)}.` : `${perYmTxt(p.from)} ~ ${perYmTxt(p.to)}`;
+  if (p.from && p.to)
+    return p.from.slice(0, 4) === p.to.slice(0, 4) ? `${perYmTxt(p.from)} ~ ${+p.to.slice(5)}.` : `${perYmTxt(p.from)} ~ ${perYmTxt(p.to)}`;
   return p.from ? `${perYmTxt(p.from)}부터` : `${perYmTxt(p.to)}까지`;
 }
-const perEnded = p => !!(p && p.to && p.to < (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })());
+const perEnded = p =>
+  !!(
+    p &&
+    p.to &&
+    p.to <
+      (() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      })()
+  );
 function perHead(name, attr) {
-  const p = gianPeriod(name), t = perTxt(p);
+  const p = gianPeriod(name),
+    t = perTxt(p);
   return `${t ? `<span class="tl-per">운영 ${t}</span>` : ''}${perEnded(p) ? '<span class="tl-end">종료</span>' : ''}<button type="button" class="ghost tl-perb" ${attr}="1" title="이 기안의 운영 기간 — 기간 밖의 빈 달은 숨김">운영 기간</button>`;
 }
 // 이 기안에 수업·기록이 있는 달 (기간 맞추기 제안용)
 function gianYms(name) {
   const S = new Set();
-  try { if (HIST) Object.values(HIST.groups).forEach(g => { if (g.biz === biz && g.part === 'lec' && g.specs && g.specs[name]) S.add(g.ym); }); } catch (e) {}
-  if (typeof wsReady !== 'undefined' && wsReady) wsBizList().filter(w => w.name === name).forEach(w => { const W = w.id === wsets.cur ? work : w.work; Object.entries((W && W.lessons) || {}).forEach(([k, L]) => { if ((L || []).some(x => hasName(x.name))) S.add(k); }); });
+  try {
+    if (HIST)
+      Object.values(HIST.groups).forEach(g => {
+        if (g.biz === biz && g.part === 'lec' && g.specs && g.specs[name]) S.add(g.ym);
+      });
+  } catch (e) {}
+  if (typeof wsReady !== 'undefined' && wsReady)
+    wsBizList()
+      .filter(w => w.name === name)
+      .forEach(w => {
+        const W = w.id === wsets.cur ? work : w.work;
+        Object.entries((W && W.lessons) || {}).forEach(([k, L]) => {
+          if ((L || []).some(x => hasName(x.name))) S.add(k);
+        });
+      });
   return [...S].sort();
 }
 async function gianPeriodOpen(name) {
   if (!name) return;
-  const H = await histLoad(), p = gianPeriod(name) || {}, ys = gianYms(name);
-  let d = $('tmDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'tmDlg'; document.body.appendChild(d); }
+  const H = await histLoad(),
+    p = gianPeriod(name) || {},
+    ys = gianYms(name);
+  let d = $('tmDlg');
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'tmDlg';
+    document.body.appendChild(d);
+  }
   d.className = 'per';
   const sug = ys.length ? { from: ys[0], to: ys[ys.length - 1] } : null;
   d.innerHTML = `<h3>${esc(name)} · 운영 기간</h3>
@@ -35,82 +82,183 @@ async function gianPeriodOpen(name) {
     <div class="pr-row"><input type="month" id="prF" value="${eAttr(p.from || '')}" aria-label="시작 월"><span>~</span><input type="month" id="prT" value="${eAttr(p.to || '')}" aria-label="끝 월"></div>
     <div class="pr-row">${sug ? `<button type="button" class="ghost" id="prSug">기록 있는 달로 맞추기 (${perTxt(sug)})</button>` : '<span class="st-src">수업·기록이 있는 달이 아직 없습니다</span>'}${p.from || p.to ? '<button type="button" class="ghost ma-danger" id="prDel">기간 없음</button>' : ''}</div>
     <div class="tm-act"><span id="prErr" style="color:#B42318;margin-right:auto"></span><button type="button" class="ghost" id="tmNo">취소</button><button type="button" id="tmOk">저장</button></div>`;
-  const F = d.querySelector('#prF'), T = d.querySelector('#prT'), err = d.querySelector('#prErr');
-  [F, T].forEach(x => x.addEventListener('input', () => { err.textContent = ''; }));
+  const F = d.querySelector('#prF'),
+    T = d.querySelector('#prT'),
+    err = d.querySelector('#prErr');
+  [F, T].forEach(x =>
+    x.addEventListener('input', () => {
+      err.textContent = '';
+    })
+  );
   d.querySelector('#tmNo').onclick = () => d.close();
-  if (sug) d.querySelector('#prSug').onclick = () => { F.value = sug.from; T.value = sug.to; err.textContent = ''; };
+  if (sug)
+    d.querySelector('#prSug').onclick = () => {
+      F.value = sug.from;
+      T.value = sug.to;
+      err.textContent = '';
+    };
   const put = async (v, btn, msg) => {
-    btn.textContent = '저장 중…'; btn.disabled = true;
-    H.period = H.period || {}; const PB = H.period[biz] = H.period[biz] || {};
-    if (v) PB[name] = v; else delete PB[name];
-    await histSave(); d.close(); render();
-    $('msg').style.color = ''; $('msg').textContent = msg;
+    busyBtn(btn);
+    H.period = H.period || {};
+    const PB = (H.period[biz] = H.period[biz] || {});
+    if (v) PB[name] = v;
+    else delete PB[name];
+    await histSave();
+    d.close();
+    render();
+    showMsg(msg);
   };
   const del = d.querySelector('#prDel');
-  if (del) del.onclick = () => { if (confirm(`「${name}」의 운영 기간을 지울까요?\n12달이 모두 다시 보입니다.`)) put(null, del, `「${name}」 운영 기간을 지웠습니다 · 12달 모두 보임`); };
+  if (del)
+    del.onclick = () => {
+      if (confirm(`「${name}」의 운영 기간을 지울까요?\n12달이 모두 다시 보입니다.`))
+        put(null, del, `「${name}」 운영 기간을 지웠습니다 · 12달 모두 보임`);
+    };
   d.querySelector('#tmOk').onclick = () => {
-    const f = F.value, t = T.value;
-    if (!f && !t) { err.textContent = '시작 월이나 끝 월을 넣으세요'; return; }
-    if (f && t && f > t) { err.textContent = '시작 월이 끝 월보다 늦습니다'; return; }
-    const v = { from: f || '', to: t || '' }, out = ys.filter(k => !perIn(v, k));
-    if (!confirm(`「${name}」 운영 기간을 ${perTxt(v)}(으)로 저장할까요?\n기간 밖의 빈 달은 타임라인에서 보이지 않습니다.` + (out.length ? `\n\n※ 기간 밖에 수업·기록이 있는 달(${srMonths(out)})은 그대로 보입니다.` : ''))) return;
+    const f = F.value,
+      t = T.value;
+    if (!f && !t) {
+      err.textContent = '시작 월이나 끝 월을 넣으세요';
+      return;
+    }
+    if (f && t && f > t) {
+      err.textContent = '시작 월이 끝 월보다 늦습니다';
+      return;
+    }
+    const v = { from: f || '', to: t || '' },
+      out = ys.filter(k => !perIn(v, k));
+    if (
+      !confirm(
+        `「${name}」 운영 기간을 ${perTxt(v)}(으)로 저장할까요?\n기간 밖의 빈 달은 타임라인에서 보이지 않습니다.` +
+          (out.length ? `\n\n※ 기간 밖에 수업·기록이 있는 달(${srMonths(out)})은 그대로 보입니다.` : '')
+      )
+    )
+      return;
     put(v, d.querySelector('#tmOk'), `「${name}」 운영 기간 ${perTxt(v)} 저장${perEnded(v) ? ' · 종료된 기안' : ''}`);
   };
   d.showModal();
 }
-const todayYm = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
-const syMonths = base => { const a = []; for (let i = 0; i < 12; i++) { const mm = (i + 2) % 12 + 1; a.push(`${mm >= 3 ? base : base + 1}-${pad2(mm)}`); } return a; };
-const syOf = ym => { const y = +ym.slice(0, 4), m = +ym.slice(5); return m >= 3 ? y : y - 1; };
+const todayYm = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+};
+const syMonths = base => {
+  const a = [];
+  for (let i = 0; i < 12; i++) {
+    const mm = ((i + 2) % 12) + 1;
+    a.push(`${mm >= 3 ? base : base + 1}-${pad2(mm)}`);
+  }
+  return a;
+};
+const syOf = ym => {
+  const y = +ym.slice(0, 4),
+    m = +ym.slice(5);
+  return m >= 3 ? y : y - 1;
+};
 const lesOf = k => (work.lessons[k] || []).filter(L => hasName(L.name));
-const lesTot = les => les.reduce((a, L) => { const c = lesCalc(L); return a + c.tot + c.sTot; }, 0);
+const lesTot = les =>
+  les.reduce((a, L) => {
+    const c = lesCalc(L);
+    return a + c.tot + c.sTot;
+  }, 0);
 // 그 달 작업 상자의 지출 처리 줄: 지출일자 + [지출 처리] / [지출 취소]. 처리 현황에 반영 전이면 [반영하고 지출 처리]
 var tlPayDate = {};
 function tlPayRow(k, les, sp, tot) {
   const di = `<label>지출일자 <input type="date" id="tlPayD" value="${eAttr(tlPayDate[k] || bkDay())}"></label>`;
   if (sp) {
-    const rs = sp.rows || [], un = rs.filter(r => !rowPaid(sp, r)), ok = rs.filter(r => rowPaid(sp, r));
+    const rs = sp.rows || [],
+      un = rs.filter(r => !rowPaid(sp, r)),
+      ok = rs.filter(r => rowPaid(sp, r));
     if (!rs.length) return '';
-    const pd = specPayTxt(sp).replace(/<[^>]+>/g, '').replace(/^\s*지출\s*/, '').trim();
-    const okTxt = ok.length ? `<span class="mp-ok">${un.length ? `지출 ${ok.length}명` : `지출 완료 ${ok.length}명${pd ? ' · ' + esc(pd) : ''}`}</span>` : '';
-    return `<div class="ma-pay">${un.length ? `<span class="mp-un">미지출 ${un.length}명 · ${fmtN(sumOf(un, r => r.amt))}원</span>` : ''}${okTxt}<span style="flex:1"></span>` +
-      (un.length ? `${di}<button type="button" data-tlpay="1">지출 처리</button>` : '') + (ok.length ? `<button type="button" class="ghost ma-danger" data-tlunpay="1">지출 취소</button>` : '') + `</div>`;
+    const pd = specPayTxt(sp)
+      .replace(/<[^>]+>/g, '')
+      .replace(/^\s*지출\s*/, '')
+      .trim();
+    const okTxt = ok.length
+      ? `<span class="mp-ok">${un.length ? `지출 ${ok.length}명` : `지출 완료 ${ok.length}명${pd ? ' · ' + esc(pd) : ''}`}</span>`
+      : '';
+    return (
+      `<div class="ma-pay">${un.length ? `<span class="mp-un">미지출 ${un.length}명 · ${fmtN(sumOf(un, r => r.amt))}원</span>` : ''}${okTxt}<span style="flex:1"></span>` +
+      (un.length ? `${di}<button type="button" data-tlpay="1">지출 처리</button>` : '') +
+      (ok.length ? `<button type="button" class="ghost ma-danger" data-tlunpay="1">지출 취소</button>` : '') +
+      `</div>`
+    );
   }
   if (!les.length) return '';
   return `<div class="ma-pay"><span class="mp-un">처리 현황 반영 전 · ${fmtN(tot)}원</span><span style="flex:1"></span>${di}<button type="button" data-tlpay="sync">반영하고 지출 처리</button></div>`;
 }
 async function tlPay(btn, undo) {
-  const ym = work.ym, gian = tlName(), d = ($('tlPayD') && $('tlPayD').value) || tlPayDate[ym] || '';
-  const say = t => { $('msg').style.color = ''; $('msg').textContent = t; };
-  if (!undo && !/^\d{4}-\d{2}-\d{2}$/.test(d)) { alert('지출일자를 고르세요.'); return; }
-  let H = await histLoad(), g = H.groups[histKey(biz, 'lec', ym)], sp = g && g.specs ? g.specs[gian] : null;
+  const ym = work.ym,
+    gian = tlName(),
+    d = ($('tlPayD') && $('tlPayD').value) || tlPayDate[ym] || '';
+  const say = t => {
+    showMsg(t);
+  };
+  if (!undo && !/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    alert('지출일자를 고르세요.');
+    return;
+  }
+  let H = await histLoad(),
+    g = H.groups[histKey(biz, 'lec', ym)],
+    sp = g && g.specs ? g.specs[gian] : null;
   if (undo) {
-    if (!sp) return; const n = (sp.rows || []).filter(r => rowPaid(sp, r)).length;
+    if (!sp) return;
+    const n = (sp.rows || []).filter(r => rowPaid(sp, r)).length;
     if (!confirm(`${ymText(ym)} 「${gian}」: 지출로 표시한 ${n}명을 모두 미지출로 되돌릴까요?`)) return;
-    btn.textContent = '저장 중…'; btn.disabled = true;
-    sp.rows.forEach(r => { r.paid = false; r.payDate = ''; }); specPaySync(sp); await histSave(); render();
-    say(`${ymText(ym)} 「${gian}」 지출 ${n}명을 미지출로 되돌렸습니다.`); return;
+    busyBtn(btn);
+    sp.rows.forEach(r => {
+      r.paid = false;
+      r.payDate = '';
+    });
+    specPaySync(sp);
+    await histSave();
+    render();
+    say(`${ymText(ym)} 「${gian}」 지출 ${n}명을 미지출로 되돌렸습니다.`);
+    return;
   }
   if (!sp) {
     if (!confirm(`${ymText(ym)} 「${gian}」 수업을 처리 현황에 반영하고, 모두 ${dText(d)} 지출로 표시할까요?`)) return;
-    tlPayDate[ym] = d; btn.textContent = '저장 중…'; btn.disabled = true;
+    tlPayDate[ym] = d;
+    busyBtn(btn);
     await syncMonthToHist(null);
-    H = await histLoad(); g = H.groups[histKey(biz, 'lec', ym)]; sp = g && g.specs ? g.specs[gian] : null;
-    if (!sp) { render(); say('처리 현황에 반영하지 못했습니다(강사 명부·수업을 확인하세요).'); return; }
+    H = await histLoad();
+    g = H.groups[histKey(biz, 'lec', ym)];
+    sp = g && g.specs ? g.specs[gian] : null;
+    if (!sp) {
+      render();
+      say('처리 현황에 반영하지 못했습니다(강사 명부·수업을 확인하세요).');
+      return;
+    }
   } else {
     const n = (sp.rows || []).filter(r => !rowPaid(sp, r)).length;
     if (!confirm(`${ymText(ym)} 「${gian}」: 미지출 ${n}명을 ${dText(d)} 지출로 표시할까요?`)) return;
-    btn.textContent = '저장 중…'; btn.disabled = true;
+    busyBtn(btn);
   }
-  specPaySync(sp); let n = 0;
-  sp.rows.forEach(r => { if (!r.paid) { r.paid = true; r.payDate = d; n++; } });
-  specPaySync(sp); await histSave(); render();
+  specPaySync(sp);
+  let n = 0;
+  sp.rows.forEach(r => {
+    if (!r.paid) {
+      r.paid = true;
+      r.payDate = d;
+      n++;
+    }
+  });
+  specPaySync(sp);
+  await histSave();
+  render();
   say(`${ymText(ym)} 「${gian}」 ${n}명을 ${dText(d)} 지출로 표시했습니다 · 처리 현황에도 반영됨`);
 }
 function drawTimeline() {
-  const box = $('tlBox'); if (!box) return;
-  const base = syOf(work.ym) + tlYearOff, months = syMonths(base), cur = work.ym, today = todayYm();
+  const box = $('tlBox');
+  if (!box) return;
+  const base = syOf(work.ym) + tlYearOff,
+    months = syMonths(base),
+    cur = work.ym,
+    today = todayYm();
   const cell = k => {
-    const les = lesOf(k), sp = tlSpec(k), M = +k.slice(5);
+    const les = lesOf(k),
+      sp = tlSpec(k),
+      M = +k.slice(5);
     const kind = k === today ? 'now' : k < today ? 'past' : 'next';
     const lab = k === cur ? '입력 중' : kind === 'now' ? '이번 달' : kind === 'past' ? '지난' : '예정';
     const big = les.length ? `수업 ${les.length}건` : sp ? fmtN(sumOf(sp.rows || [], r => r.amt)) : '–';
@@ -118,16 +266,24 @@ function drawTimeline() {
     return `<button type="button" class="tl-c tl-${kind}${k === cur ? ' tl-cur' : ''}${les.length || sp ? '' : ' empty'}" data-tl="${k}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
   };
   // 그 달 작업 상자
-  const les = lesOf(cur), sp = tlSpec(cur), tot = lesTot(les), M = +cur.slice(5);
+  const les = lesOf(cur),
+    sp = tlSpec(cur),
+    tot = lesTot(les),
+    M = +cur.slice(5);
   const people = new Set(les.flatMap(L => [L.name, lesCalc(L).hasSub ? L.sName : ''].filter(hasName).map(exactName))).size;
   let st = '<span class="ma-pill">처리 현황: 기록 없음</span>';
   if (sp) {
-    const spAmt = sumOf(sp.rows || [], r => r.amt), same = les.length && spAmt === tot;
+    const spAmt = sumOf(sp.rows || [], r => r.amt),
+      same = les.length && spAmt === tot;
     const srcT = sp.src === 'ledger' ? '사용 현황표 기록' : sp.from === 'manual' ? '반영한 기록' : '파일 저장 기록';
-    st = same ? `<span class="ma-pill ok">처리 현황: ${srcT}와 같음</span> ${specPayTxt(sp)}`
+    st = same
+      ? `<span class="ma-pill ok">처리 현황: ${srcT}와 같음</span> ${specPayTxt(sp)}`
       : `<span class="ma-pill warn">처리 현황: ${srcT} ${specSumTxt(sp)}${les.length ? ' (다름)' : ''}</span> ${specPayTxt(sp)}`;
   }
-  const srcs = [...new Set([...syMonths(base - 1), ...months])].filter(k => k !== cur && (lesOf(k).length || tlSpecLines(tlSpec(k)).length)).sort().reverse();
+  const srcs = [...new Set([...syMonths(base - 1), ...months])]
+    .filter(k => k !== cur && (lesOf(k).length || tlSpecLines(tlSpec(k)).length))
+    .sort()
+    .reverse();
   const act = `<div class="ma"><div class="ma-h"><b>${+cur.slice(0, 4)}년 ${M}월</b><span>수업 <b>${les.length}건</b></span><span>강사 <b>${people}명</b></span><span>총액 <b>${fmtN(tot)}원</b></span>${st}</div>
     ${tlPayRow(cur, les, sp, tot)}
     <div class="ma-b"><button type="button" class="ghost" data-tlsync="1">처리 현황에 반영</button>
@@ -136,28 +292,73 @@ function drawTimeline() {
       <button type="button" class="ghost" data-tlimp="1" title="강사료 엑셀의 「월별 수업 일수」를 달별로 나눠 넣습니다">엑셀에서 수업 가져오기</button>
       <span style="flex:1"></span>
       <button type="button" class="ghost ma-danger" data-tlclear="1">일자 초기화</button><button type="button" class="ghost ma-danger" data-tlwipe="1">이 달 수업 삭제</button></div></div>`;
-  const per = gianPeriod(tlName()), vis = months.filter(k => k === cur || perIn(per, k) || lesOf(k).length || tlSpec(k));
+  const per = gianPeriod(tlName()),
+    vis = months.filter(k => k === cur || perIn(per, k) || lesOf(k).length || tlSpec(k));
   box.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(tlName())}</b><span class="st-src">${base}학년도 (${base}. 3. ~ ${base + 1}. 2.)</span>${perHead(tlName(), 'data-tlper')}
       <span class="tl-nav"><button type="button" class="st-lnk" data-tly="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-tly="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
     <div class="tl-g">${vis.length ? vis.map(cell).join('') : `<div class="tl-none">${base}학년도는 운영 기간(${perTxt(per)}) 밖입니다</div>`}</div></div>${act}`;
 }
-$('paper').addEventListener('change', e => { if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value; });
+$('paper').addEventListener('change', e => {
+  if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value;
+});
 $('paper').addEventListener('click', e => {
   if (mode !== 'edit') return;
-  const b = e.target.closest('[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'); if (!b) return;
-  if (b.dataset.tlper) { gianPeriodOpen(tlName()); return; }
-  if (b.dataset.tlimp) { lesImpPick(); return; }
-  if (b.dataset.tlpay) { tlPay(b, false); return; }
-  if (b.dataset.tlunpay) { tlPay(b, true); return; }
-  if (b.dataset.tlsync) { syncMonthToHist(b); return; }
-  if (b.dataset.tly) { tlYearOff += +b.dataset.tly; drawTimeline(); return; }
-  if (b.dataset.tlfrom) { const d = b.closest('details'); if (d) d.open = false; copyMonthTo(b.dataset.tlfrom); return; }
-  if (b.dataset.tlrec) { copySpecTo(work.ym); return; }
-  if (b.dataset.tlclear) { $('eClear').click(); return; }
-  if (b.dataset.tlwipe) { $('eWipeLes').click(); return; }
-  if (b.dataset.tl) {   // 그 달 수업 표로
-    const k = b.dataset.tl; if (k === work.ym) return;
-    work.ym = k; tlYearOff = 0; selLes.clear(); saveWork(); if (srcInternal) maybeApplyInternal(); render();
+  const b = e.target.closest(
+    '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'
+  );
+  if (!b) return;
+  if (b.dataset.tlper) {
+    gianPeriodOpen(tlName());
+    return;
+  }
+  if (b.dataset.tlimp) {
+    lesImpPick();
+    return;
+  }
+  if (b.dataset.tlpay) {
+    tlPay(b, false);
+    return;
+  }
+  if (b.dataset.tlunpay) {
+    tlPay(b, true);
+    return;
+  }
+  if (b.dataset.tlsync) {
+    syncMonthToHist(b);
+    return;
+  }
+  if (b.dataset.tly) {
+    tlYearOff += +b.dataset.tly;
+    drawTimeline();
+    return;
+  }
+  if (b.dataset.tlfrom) {
+    const d = b.closest('details');
+    if (d) d.open = false;
+    copyMonthTo(b.dataset.tlfrom);
+    return;
+  }
+  if (b.dataset.tlrec) {
+    copySpecTo(work.ym);
+    return;
+  }
+  if (b.dataset.tlclear) {
+    $('eClear').click();
+    return;
+  }
+  if (b.dataset.tlwipe) {
+    $('eWipeLes').click();
+    return;
+  }
+  if (b.dataset.tl) {
+    // 그 달 수업 표로
+    const k = b.dataset.tl;
+    if (k === work.ym) return;
+    work.ym = k;
+    tlYearOff = 0;
+    selLes.clear();
+    saveWork();
+    if (srcInternal) maybeApplyInternal();
+    render();
   }
 });
-

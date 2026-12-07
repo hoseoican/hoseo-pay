@@ -1,27 +1,62 @@
 /* ---------- 컴팩트 안내 툴팁 (.hint.tip 의 .tipbody 내용을 띄움) ---------- */
 (() => {
-  const pop = document.createElement('div'); pop.id = 'tipPop'; document.body.appendChild(pop);
+  const pop = document.createElement('div');
+  pop.id = 'tipPop';
+  document.body.appendChild(pop);
   let cur = null;
   const show = el => {
-    const b = el.querySelector('.tipbody'); if (!b) return;
-    cur = el; document.querySelectorAll('.hint.tip.open').forEach(x => x !== el && x.classList.remove('open')); el.classList.add('open');
+    const b = el.querySelector('.tipbody');
+    if (!b) return;
+    cur = el;
+    document.querySelectorAll('.hint.tip.open').forEach(x => x !== el && x.classList.remove('open'));
+    el.classList.add('open');
     pop.innerHTML = b.innerHTML;
-    pop.classList.remove('up'); pop.style.left = '0px'; pop.style.top = '0px';
-    const r = (el.querySelector('.ti') || el).getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    pop.classList.remove('up');
+    pop.style.left = '0px';
+    pop.style.top = '0px';
+    const r = (el.querySelector('.ti') || el).getBoundingClientRect(),
+      pw = pop.offsetWidth,
+      ph = pop.offsetHeight;
     const x = Math.max(12, Math.min(r.left + r.width / 2 - 20, innerWidth - pw - 12));
     let y = r.bottom + 9;
-    if (y + ph > innerHeight - 8 && r.top - ph - 9 > 8) { y = r.top - ph - 9; pop.classList.add('up'); }
-    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+    if (y + ph > innerHeight - 8 && r.top - ph - 9 > 8) {
+      y = r.top - ph - 9;
+      pop.classList.add('up');
+    }
+    pop.style.left = x + 'px';
+    pop.style.top = y + 'px';
     pop.style.setProperty('--ax', Math.max(10, Math.min(pw - 20, r.left + r.width / 2 - x - 5)) + 'px');
     pop.classList.add('show');
   };
-  const hide = () => { pop.classList.remove('show'); if (cur) cur.classList.remove('open'); cur = null; };
-  document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('.hint.tip'); if (t && t !== cur) show(t); else if (!t && cur && !cur.matches(':focus')) hide(); });
-  document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('.hint.tip'); if (t) show(t); });
-  document.addEventListener('focusout', e => { if (e.target === cur) hide(); });
-  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('.hint.tip'); if (t) { if (cur === t && pop.classList.contains('show')) hide(); else show(t); } else hide(); });
-  addEventListener('scroll', hide, true); addEventListener('resize', hide);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  const hide = () => {
+    pop.classList.remove('show');
+    if (cur) cur.classList.remove('open');
+    cur = null;
+  };
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest && e.target.closest('.hint.tip');
+    if (t && t !== cur) show(t);
+    else if (!t && cur && !cur.matches(':focus')) hide();
+  });
+  document.addEventListener('focusin', e => {
+    const t = e.target.closest && e.target.closest('.hint.tip');
+    if (t) show(t);
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target === cur) hide();
+  });
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.hint.tip');
+    if (t) {
+      if (cur === t && pop.classList.contains('show')) hide();
+      else show(t);
+    } else hide();
+  });
+  addEventListener('scroll', hide, true);
+  addEventListener('resize', hide);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') hide();
+  });
 })();
 /* ---------- 데이터베이스(Supabase) 연동: 등록 신청서·강사 이력을 여러 PC가 함께 사용 ----------
    - 표: pay_apps(신청서 1건 = 1행), pay_cvs(강사 이력), pay_meta(암호 문구 확인용). 초기 설정 SQL은 DB_SQL
@@ -56,40 +91,70 @@ create or replace view public.pay_monthly with (security_invoker = true) as
   select biz, kind, ym, name, birth, sum(amt) as amt, count(*) as cnt from public.pay_apps group by biz, kind, ym, name, birth;
 grant select on public.pay_monthly to authenticated;
 `;
-const dbTE = new TextEncoder(), dbTD = new TextDecoder();
+const dbTE = new TextEncoder(),
+  dbTD = new TextDecoder();
 const dbHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const dbSha = async t => dbHex(await crypto.subtle.digest('SHA-256', dbTE.encode(t)));
 // 키 순서와 상관없이 같은 내용이면 같은 글자열 (DB의 jsonb는 키 순서를 바꿈)
-const dbStable = v => v === null || v === undefined || typeof v !== 'object' ? JSON.stringify(v ?? null)
-  : Array.isArray(v) ? '[' + v.map(dbStable).join(',') + ']'
-  : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + dbStable(v[k])).join(',') + '}';
+const dbStable = v =>
+  v === null || v === undefined || typeof v !== 'object'
+    ? JSON.stringify(v ?? null)
+    : Array.isArray(v)
+      ? '[' + v.map(dbStable).join(',') + ']'
+      : '{' +
+        Object.keys(v)
+          .filter(k => v[k] !== undefined)
+          .sort()
+          .map(k => JSON.stringify(k) + ':' + dbStable(v[k]))
+          .join(',') +
+        '}';
 async function dbKeys(pass, url) {
   const base = await crypto.subtle.importKey('raw', dbTE.encode(pass), 'PBKDF2', false, ['deriveBits']);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: dbTE.encode('hoseo-pay|' + url), iterations: 210000, hash: 'SHA-256' }, base, 512));
+  const bits = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: dbTE.encode('hoseo-pay|' + url), iterations: 210000, hash: 'SHA-256' }, base, 512)
+  );
   DB.key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
   DB.mac = await crypto.subtle.importKey('raw', bits.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 async function dbEnc(obj) {
-  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, DB.key, dbTE.encode(JSON.stringify(obj))));
-  const u = new Uint8Array(12 + ct.length); u.set(iv); u.set(ct, 12);
+  const iv = crypto.getRandomValues(new Uint8Array(12)),
+    ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, DB.key, dbTE.encode(JSON.stringify(obj))));
+  const u = new Uint8Array(12 + ct.length);
+  u.set(iv);
+  u.set(ct, 12);
   return btoa(String.fromCharCode(...u));
 }
-async function dbDec(t) { const u = b64u8(t); return JSON.parse(dbTD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, DB.key, u.slice(12)))); }
+async function dbDec(t) {
+  const u = b64u8(t);
+  return JSON.parse(dbTD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, DB.key, u.slice(12))));
+}
 function dbSetSes(j) {
-  DB.ses = j ? { access_token: j.access_token, refresh_token: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, email: (j.user && j.user.email) || (DB.ses && DB.ses.email) || '' } : null;
+  DB.ses = j
+    ? {
+        access_token: j.access_token,
+        refresh_token: j.refresh_token,
+        exp: Date.now() + (j.expires_in || 3600) * 1000,
+        email: (j.user && j.user.email) || (DB.ses && DB.ses.email) || ''
+      }
+    : null;
   lsSet('dbSes', JSON.stringify(DB.ses));
 }
 // Supabase가 돌려준 오류를 알아보기 쉬운 문구로 (원래 문구는 괄호 안에 남겨 문의할 때 쓰게 함)
 function dbErr(status, j, path) {
   const raw = (j && (j.msg || j.message || j.error_description || j.error)) || `HTTP ${status}`;
-  const code = String((j && (j.error_code || j.code)) || ''), t = raw + ' ' + code;
+  const code = String((j && (j.error_code || j.code)) || ''),
+    t = raw + ' ' + code;
   let k = '';
   if (/invalid_credentials|Invalid login credentials/i.test(t)) k = '이메일 또는 비밀번호가 맞지 않습니다';
-  else if (/email_not_confirmed|Email not confirmed/i.test(t)) k = '이메일 인증이 끝나지 않은 계정입니다 — Supabase Authentication → Users에서 계정을 만들 때 「Auto Confirm User」를 체크하세요';
+  else if (/email_not_confirmed|Email not confirmed/i.test(t))
+    k = '이메일 인증이 끝나지 않은 계정입니다 — Supabase Authentication → Users에서 계정을 만들 때 「Auto Confirm User」를 체크하세요';
   else if (/secret API key|service_role/i.test(t)) k = 'secret 키는 브라우저에서 쓸 수 없습니다 — API Key에 publishable(또는 anon) 키를 넣으세요';
-  else if (/Invalid API key|No API key|apikey/i.test(t)) k = 'API Key가 맞지 않습니다 — Project Settings → API Keys의 publishable(또는 anon) 키를 넣으세요';
-  else if (/refresh_token|Refresh Token/i.test(t) || (status === 400 && /grant_type=refresh_token/.test(path || ''))) k = '로그인이 만료되었습니다 — 비밀번호를 다시 입력하고 [연결]을 누르세요';
-  else if (/PGRST205|42P01|Could not find the table|does not exist/i.test(t)) k = '표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요';
+  else if (/Invalid API key|No API key|apikey/i.test(t))
+    k = 'API Key가 맞지 않습니다 — Project Settings → API Keys의 publishable(또는 anon) 키를 넣으세요';
+  else if (/refresh_token|Refresh Token/i.test(t) || (status === 400 && /grant_type=refresh_token/.test(path || '')))
+    k = '로그인이 만료되었습니다 — 비밀번호를 다시 입력하고 [연결]을 누르세요';
+  else if (/PGRST205|42P01|Could not find the table|does not exist/i.test(t))
+    k = '표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요';
   else if (/42501|permission denied|row-level security/i.test(t)) k = '권한이 없습니다 — 초기 설정 SQL을 다시 실행하세요';
   else if (/PGRST301|PGRST302|JWT|token is expired/i.test(t)) k = '로그인이 만료되었습니다 — 비밀번호를 다시 입력하고 [연결]을 누르세요';
   else if (/over_request_rate_limit|rate limit/i.test(t) || status === 429) k = '요청이 너무 많습니다 — 잠시 뒤 다시 시도하세요';
@@ -97,22 +162,47 @@ function dbErr(status, j, path) {
   else if (status === 413) k = '한 번에 올릴 자료가 너무 큽니다';
   else if (status >= 500) k = 'Supabase 서버 오류입니다 — 잠시 뒤 다시 시도하세요(프로젝트가 일시 중지되었으면 Supabase 관리 화면에서 다시 켜세요)';
   const e = new Error(k ? `${k} (${raw}${code && !raw.includes(code) ? ', ' + code : ''})` : raw);
-  e.status = status; e.raw = raw; e.code = code;
+  e.status = status;
+  e.raw = raw;
+  e.code = code;
   return e;
 }
-async function dbRefresh() { dbSetSes(await dbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: DB.ses.refresh_token }) }, false)); }
+async function dbRefresh() {
+  dbSetSes(
+    await dbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: DB.ses.refresh_token }) }, false)
+  );
+}
 async function dbFetch(path, opt = {}, auth = true, retried = false) {
   if (auth) {
     if (!DB.ses) throw new Error('로그인이 필요합니다 — [연결]을 눌러 다시 로그인하세요');
     if (DB.ses.exp - Date.now() < 60000) await dbRefresh();
   }
   let r;
-  try { r = await fetch(DB.cfg.url + path, { ...opt, headers: { apikey: DB.cfg.key, 'Content-Type': 'application/json', ...(auth ? { Authorization: 'Bearer ' + DB.ses.access_token } : {}), ...(opt.headers || {}) } }); }
-  catch (e) { throw new Error('서버에 연결하지 못했습니다 — 인터넷 연결과 Project URL(https://(프로젝트 ID).supabase.co)을 확인하세요'); }
-  const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
-  if (r.status === 401 && auth && !retried) {   // PC 시계가 어긋나 토큰이 일찍 끝난 경우: 새 토큰으로 한 번만 다시
+  try {
+    r = await fetch(DB.cfg.url + path, {
+      ...opt,
+      headers: {
+        apikey: DB.cfg.key,
+        'Content-Type': 'application/json',
+        ...(auth ? { Authorization: 'Bearer ' + DB.ses.access_token } : {}),
+        ...(opt.headers || {})
+      }
+    });
+  } catch (e) {
+    throw new Error('서버에 연결하지 못했습니다 — 인터넷 연결과 Project URL(https://(프로젝트 ID).supabase.co)을 확인하세요');
+  }
+  const t = await r.text();
+  let j = null;
+  try {
+    j = t ? JSON.parse(t) : null;
+  } catch (e) {}
+  if (r.status === 401 && auth && !retried) {
+    // PC 시계가 어긋나 토큰이 일찍 끝난 경우: 새 토큰으로 한 번만 다시
     const e = dbErr(r.status, j, path);
-    if (/JWT|expired|PGRST30/i.test(e.raw + ' ' + e.code)) { await dbRefresh(); return dbFetch(path, opt, auth, true); }
+    if (/JWT|expired|PGRST30/i.test(e.raw + ' ' + e.code)) {
+      await dbRefresh();
+      return dbFetch(path, opt, auth, true);
+    }
     throw e;
   }
   if (!r.ok) throw dbErr(r.status, j, path);
@@ -120,10 +210,12 @@ async function dbFetch(path, opt = {}, auth = true, retried = false) {
 }
 // Project URL: 관리 화면 주소(supabase.com/dashboard/project/…)나 뒤에 붙은 /rest/v1 등도 받아 줌
 function dbNormUrl(u) {
-  u = String(u || '').trim().replace(/\s+/g, '');
+  u = String(u || '')
+    .trim()
+    .replace(/\s+/g, '');
   const m = u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]{10,})/i);
   if (m) return `https://${m[1].toLowerCase()}.supabase.co`;
-  if (/^[a-z0-9]{20}$/i.test(u)) return `https://${u.toLowerCase()}.supabase.co`;   // 프로젝트 ID만 넣은 경우
+  if (/^[a-z0-9]{20}$/i.test(u)) return `https://${u.toLowerCase()}.supabase.co`; // 프로젝트 ID만 넣은 경우
   if (!/^https?:\/\//i.test(u) && /\.supabase\.co/i.test(u)) u = 'https://' + u;
   return u.replace(/\/(rest|auth)\/v1.*$/i, '').replace(/\/+$/, '');
 }
@@ -131,111 +223,299 @@ function dbNormUrl(u) {
 function dbKeyRole(k) {
   if (/^sb_secret_/.test(k)) return 'secret';
   if (/^sb_publishable_/.test(k)) return 'publishable';
-  try { const p = JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p.role || ''; } catch (e) { return ''; }
+  try {
+    const p = JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return p.role || '';
+  } catch (e) {
+    return '';
+  }
 }
 async function dbAll(table) {
   const out = [];
-  for (let off = 0; ; off += 1000) { const rows = await dbFetch(`/rest/v1/${table}?select=*&order=id&limit=1000&offset=${off}`); out.push(...rows); if (rows.length < 1000) break; }
+  for (let off = 0; ; off += 1000) {
+    const rows = await dbFetch(`/rest/v1/${table}?select=*&order=id&limit=1000&offset=${off}`);
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
   return out;
 }
-async function dbUpsert(table, rows) { for (let i = 0; i < rows.length; i += 200) await dbFetch(`/rest/v1/${table}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.slice(i, i + 200)) }); }
-async function dbDelete(table, ids) { for (let i = 0; i < ids.length; i += 100) await dbFetch(`/rest/v1/${table}?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' }); }
+async function dbUpsert(table, rows) {
+  for (let i = 0; i < rows.length; i += 200)
+    await dbFetch(`/rest/v1/${table}`, {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rows.slice(i, i + 200))
+    });
+}
+async function dbDelete(table, ids) {
+  for (let i = 0; i < ids.length; i += 100) await dbFetch(`/rest/v1/${table}?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' });
+}
 const dbOn = () => !!(DB.cfg && DB.ses && DB.key);
-function dbStatus(t, bad) { $('dbState').textContent = t; $('dbBtn').className = 'dbbtn' + (bad ? ' bad' : dbOn() ? ' on' : ''); $('dbMsg').textContent = t; $('dbMsg').style.color = bad ? '#dc2626' : ''; }
-function dbQueue() { if (!dbOn()) return; clearTimeout(DB.timer); DB.timer = setTimeout(dbSync, 1500); }
+function dbStatus(t, bad) {
+  $('dbState').textContent = t;
+  $('dbBtn').className = 'dbbtn' + (bad ? ' bad' : dbOn() ? ' on' : '');
+  $('dbMsg').textContent = t;
+  $('dbMsg').style.color = bad ? '#dc2626' : '';
+}
+function dbQueue() {
+  if (!dbOn()) return;
+  clearTimeout(DB.timer);
+  DB.timer = setTimeout(dbSync, 1500);
+}
 // 한 종류(신청서 / 이력)를 맞춤: local = Map(행 id → 내용), 돌려주는 값 = 이 PC에 반영할 것과 DB에 반영할 것
 async function dbPlan(remote, local, synced, toObj) {
-  const up = [], del = [], take = [], drop = [], next = {}, seen = new Set();
+  const up = [],
+    del = [],
+    take = [],
+    drop = [],
+    next = {},
+    seen = new Set();
   for (const r of remote) {
     seen.add(r.id);
-    const l = local.get(r.id), ro = await toObj(r), rh = await dbSha(dbStable(ro));
-    if (!l) { if (synced[r.id]) del.push(r.id); else { take.push(ro); next[r.id] = rh; } continue; }   // 이 PC에서 지웠음 / 다른 PC에서 새로 넣음
+    const l = local.get(r.id),
+      ro = await toObj(r),
+      rh = await dbSha(dbStable(ro));
+    if (!l) {
+      if (synced[r.id]) del.push(r.id);
+      else {
+        take.push(ro);
+        next[r.id] = rh;
+      }
+      continue;
+    } // 이 PC에서 지웠음 / 다른 PC에서 새로 넣음
     const lh = await dbSha(dbStable(l));
     if (lh === rh) next[r.id] = lh;
-    else if (synced[r.id] === lh) { take.push(ro); next[r.id] = rh; }   // 이 PC는 그대로, 다른 PC에서 바뀜
-    else { up.push([r.id, l]); next[r.id] = lh; }                       // 이 PC에서 바뀜
+    else if (synced[r.id] === lh) {
+      take.push(ro);
+      next[r.id] = rh;
+    } // 이 PC는 그대로, 다른 PC에서 바뀜
+    else {
+      up.push([r.id, l]);
+      next[r.id] = lh;
+    } // 이 PC에서 바뀜
   }
-  for (const [id, l] of local) if (!seen.has(id)) { if (synced[id]) drop.push([id, l]); else { up.push([id, l]); next[id] = await dbSha(dbStable(l)); } }   // 다른 PC에서 지움 / 이 PC에서 새로 넣음
+  for (const [id, l] of local)
+    if (!seen.has(id)) {
+      if (synced[id]) drop.push([id, l]);
+      else {
+        up.push([id, l]);
+        next[id] = await dbSha(dbStable(l));
+      }
+    } // 다른 PC에서 지움 / 이 PC에서 새로 넣음
   return { up, del, take, drop, next };
 }
 async function dbSync() {
   if (!dbOn()) return;
-  if (DB.busy) { DB.again = true; return; }
-  DB.busy = true; dbStatus('DB 동기화 중…');
+  if (DB.busy) {
+    DB.again = true;
+    return;
+  }
+  DB.busy = true;
+  dbStatus('DB 동기화 중…');
   try {
     let S = (await idb.get('dbSynced').catch(() => null)) || {};
-    if (S.url !== DB.cfg.url) S = { url: DB.cfg.url, apps: {}, cvs: {} };   // 다른 프로젝트로 바꾸면 처음부터
-    const now = new Date().toISOString(), by = DB.ses.email;
+    if (S.url !== DB.cfg.url) S = { url: DB.cfg.url, apps: {}, cvs: {} }; // 다른 프로젝트로 바꾸면 처음부터
+    const now = new Date().toISOString(),
+      by = DB.ses.email;
     // 신청서
-    const LA = new Map(); for (const a of aisw.apps) LA.set(await dbSha('app|' + a.id), a);
+    const LA = new Map();
+    for (const a of aisw.apps) LA.set(await dbSha('app|' + a.id), a);
     const PA = await dbPlan(await dbAll('pay_apps'), LA, S.apps, async r => ({ ...r.data, ...(r.secret ? await dbDec(r.secret) : {}) }));
     // 강사 이력 (행 id = 주민등록번호를 암호 문구로 바꾼 값)
     const cvId = async j => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('cv|' + j)));
-    const LC = new Map(); for (const [j, c] of Object.entries(aisw.cv || {})) LC.set(await cvId(j), { ...c, jumin: j });
+    const LC = new Map();
+    for (const [j, c] of Object.entries(aisw.cv || {})) LC.set(await cvId(j), { ...c, jumin: j });
     const PC = await dbPlan(await dbAll('pay_cvs'), LC, S.cvs, async r => ({ ...r.data, ...(r.secret ? await dbDec(r.secret) : {}) }));
     // DB가 비어 있는데 이 PC 자료를 지워야 한다면(다른 PC에서 전체 삭제) 먼저 확인 — 아니라고 하면 다시 올림
     const nDrop = PA.drop.length + PC.drop.length;
-    if (nDrop && !Object.keys(PA.next).length && !confirm(`데이터베이스에 저장된 신청서가 없습니다.\n다른 PC에서 모두 삭제한 것이라면 [확인]을 누르세요 — 이 PC의 ${nDrop}건도 삭제됩니다.\n[취소]를 누르면 이 PC의 자료를 데이터베이스에 다시 올립니다.`)) {
-      for (const P of [PA, PC]) { for (const [id, l] of P.drop) { P.up.push([id, l]); P.next[id] = await dbSha(dbStable(l)); } P.drop = []; }
+    if (
+      nDrop &&
+      !Object.keys(PA.next).length &&
+      !confirm(
+        `데이터베이스에 저장된 신청서가 없습니다.\n다른 PC에서 모두 삭제한 것이라면 [확인]을 누르세요 — 이 PC의 ${nDrop}건도 삭제됩니다.\n[취소]를 누르면 이 PC의 자료를 데이터베이스에 다시 올립니다.`
+      )
+    ) {
+      for (const P of [PA, PC]) {
+        for (const [id, l] of P.drop) {
+          P.up.push([id, l]);
+          P.next[id] = await dbSha(dbStable(l));
+        }
+        P.drop = [];
+      }
     }
-    const rowsA = []; for (const [id, a] of PA.up) { const { jumin, acct, ...data } = a; rowsA.push({ id, biz: appBiz(a), ym: a.ym || '', kind: a.fee ? 'fee' : 'lec', name: a.name ?? null, birth: String(jumin || '').slice(0, 6), role: a.role ?? null, program: a.program ?? null, place: a.place ?? null, amt: Math.round(+a.amt || 0), data, secret: await dbEnc({ jumin, acct }), updated_at: now, updated_by: by }); }
-    const rowsC = []; for (const [id, c] of PC.up) { const { jumin, ...data } = c; rowsC.push({ id, name: c.name ?? null, data, secret: await dbEnc({ jumin }), updated_at: now, updated_by: by }); }
-    await dbUpsert('pay_apps', rowsA); await dbDelete('pay_apps', PA.del);
-    await dbUpsert('pay_cvs', rowsC); await dbDelete('pay_cvs', PC.del);
+    const rowsA = [];
+    for (const [id, a] of PA.up) {
+      const { jumin, acct, ...data } = a;
+      rowsA.push({
+        id,
+        biz: appBiz(a),
+        ym: a.ym || '',
+        kind: a.fee ? 'fee' : 'lec',
+        name: a.name ?? null,
+        birth: String(jumin || '').slice(0, 6),
+        role: a.role ?? null,
+        program: a.program ?? null,
+        place: a.place ?? null,
+        amt: Math.round(+a.amt || 0),
+        data,
+        secret: await dbEnc({ jumin, acct }),
+        updated_at: now,
+        updated_by: by
+      });
+    }
+    const rowsC = [];
+    for (const [id, c] of PC.up) {
+      const { jumin, ...data } = c;
+      rowsC.push({ id, name: c.name ?? null, data, secret: await dbEnc({ jumin }), updated_at: now, updated_by: by });
+    }
+    await dbUpsert('pay_apps', rowsA);
+    await dbDelete('pay_apps', PA.del);
+    await dbUpsert('pay_cvs', rowsC);
+    await dbDelete('pay_cvs', PC.del);
     // 이 PC에 반영 (기다리는 동안 화면에서 바뀐 것이 있을 수 있으므로 지금의 목록에 적용)
     const got = PA.take.length + PC.take.length + PA.drop.length + PC.drop.length;
     if (got) {
       const dropIds = new Set(PA.drop.map(([, a]) => a.id));
       aisw.apps = aisw.apps.filter(a => !dropIds.has(a.id));
-      PA.take.forEach(a => { const k = aisw.apps.findIndex(x => x.id === a.id); if (k >= 0) aisw.apps[k] = a; else aisw.apps.push(a); });
+      PA.take.forEach(a => {
+        const k = aisw.apps.findIndex(x => x.id === a.id);
+        if (k >= 0) aisw.apps[k] = a;
+        else aisw.apps.push(a);
+      });
       aisw.cv = aisw.cv || {};
-      PC.drop.forEach(([, c]) => { delete aisw.cv[c.jumin]; });
-      PC.take.forEach(({ jumin, ...c }) => { if (jumin) aisw.cv[jumin] = c; });
-      fixYm(); await idb.set('aiswData', aisw); refreshAisw(); updateDropText(); render();
+      PC.drop.forEach(([, c]) => {
+        delete aisw.cv[c.jumin];
+      });
+      PC.take.forEach(({ jumin, ...c }) => {
+        if (jumin) aisw.cv[jumin] = c;
+      });
+      fixYm();
+      await idb.set('aiswData', aisw);
+      refreshAisw();
+      updateDropText();
+      render();
     }
     await idb.set('dbSynced', { url: DB.cfg.url, apps: PA.next, cvs: PC.next });
-    const t = new Date(), sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length;
+    const t = new Date(),
+      sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length;
     dbStatus(`DB 연결됨 · ${pad2(t.getHours())}:${pad2(t.getMinutes())} 동기화` + (sent || got ? ` (올림 ${sent} · 받음 ${got})` : ''));
-  } catch (e) { console.error(e); dbStatus('DB 오류: ' + (e.message || e), true); }
+  } catch (e) {
+    console.error(e);
+    dbStatus('DB 오류: ' + (e.message || e), true);
+  }
   DB.busy = false;
-  if (DB.again) { DB.again = false; dbQueue(); }
+  if (DB.again) {
+    DB.again = false;
+    dbQueue();
+  }
 }
 async function dbConnect() {
-  const url = dbNormUrl($('dbUrl').value), key = $('dbKey').value.replace(/\s+/g, ''), email = $('dbEmail').value.trim(), pw = $('dbPw').value, pass = $('dbPass').value;
-  if (!/^https:\/\/[^/]+$/.test(url) || !key) { dbStatus('Project URL(https://(프로젝트 ID).supabase.co)과 API Key를 입력하세요', true); return; }
-  $('dbUrl').value = url; $('dbKey').value = key;
+  const url = dbNormUrl($('dbUrl').value),
+    key = $('dbKey').value.replace(/\s+/g, ''),
+    email = $('dbEmail').value.trim(),
+    pw = $('dbPw').value,
+    pass = $('dbPass').value;
+  if (!/^https:\/\/[^/]+$/.test(url) || !key) {
+    dbStatus('Project URL(https://(프로젝트 ID).supabase.co)과 API Key를 입력하세요', true);
+    return;
+  }
+  $('dbUrl').value = url;
+  $('dbKey').value = key;
   const role = dbKeyRole(key);
-  if (role === 'secret' || role === 'service_role') { dbStatus('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요', true); return; }
-  if (!email || !pw) { dbStatus('이메일과 비밀번호를 입력하세요', true); return; }
-  if (pass.length < 8) { dbStatus('암호 문구는 8자 이상으로 정하세요', true); return; }
-  if (!window.crypto || !crypto.subtle) { dbStatus('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)', true); return; }
-  dbStatus('연결 중…'); DB.key = DB.mac = null;
+  if (role === 'secret' || role === 'service_role') {
+    dbStatus('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요', true);
+    return;
+  }
+  if (!email || !pw) {
+    dbStatus('이메일과 비밀번호를 입력하세요', true);
+    return;
+  }
+  if (pass.length < 8) {
+    dbStatus('암호 문구는 8자 이상으로 정하세요', true);
+    return;
+  }
+  if (!window.crypto || !crypto.subtle) {
+    dbStatus('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)', true);
+    return;
+  }
+  dbStatus('연결 중…');
+  DB.key = DB.mac = null;
   try {
     DB.cfg = { url, key };
     dbSetSes(await dbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: pw }) }, false));
     await dbKeys(pass, url);
     // 암호 문구 확인: 처음 연결한 사람이 정한 문구와 같아야 함
     let meta;
-    try { meta = await dbFetch('/rest/v1/pay_meta?select=v&k=eq.check'); }
-    catch (e) { throw /표를 찾지|권한이/.test(e.message) || e.status !== 404 ? e : new Error('표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요 (' + e.message + ')'); }
-    if (meta.length) { try { await dbDec(meta[0].v); } catch (e) { DB.key = DB.mac = null; throw new Error('암호 문구가 다릅니다 (처음 연결할 때 정한 문구를 입력하세요)'); } }
-    else await dbFetch('/rest/v1/pay_meta', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ k: 'check', v: await dbEnc({ ok: 1 }) }) });
-    lsSet('dbCfg', JSON.stringify(DB.cfg)); lsSet('dbPass', pass); $('dbPw').value = '';
-    dbStatus('DB 연결됨'); await dbSync();
-  } catch (e) { DB.key = DB.mac = null; dbSetSes(null); dbStatus('연결 실패: ' + (e.message || e), true); }
+    try {
+      meta = await dbFetch('/rest/v1/pay_meta?select=v&k=eq.check');
+    } catch (e) {
+      throw /표를 찾지|권한이/.test(e.message) || e.status !== 404
+        ? e
+        : new Error('표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요 (' + e.message + ')');
+    }
+    if (meta.length) {
+      try {
+        await dbDec(meta[0].v);
+      } catch (e) {
+        DB.key = DB.mac = null;
+        throw new Error('암호 문구가 다릅니다 (처음 연결할 때 정한 문구를 입력하세요)');
+      }
+    } else
+      await dbFetch('/rest/v1/pay_meta', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ k: 'check', v: await dbEnc({ ok: 1 }) })
+      });
+    lsSet('dbCfg', JSON.stringify(DB.cfg));
+    lsSet('dbPass', pass);
+    $('dbPw').value = '';
+    dbStatus('DB 연결됨');
+    await dbSync();
+  } catch (e) {
+    DB.key = DB.mac = null;
+    dbSetSes(null);
+    dbStatus('연결 실패: ' + (e.message || e), true);
+  }
 }
-async function dbStart() {   // 시작할 때: 지난번 연결을 이어서
-  try { DB.cfg = JSON.parse(lsGet('dbCfg', 'null')); DB.ses = JSON.parse(lsGet('dbSes', 'null')); } catch (e) {}
+async function dbStart() {
+  // 시작할 때: 지난번 연결을 이어서
+  try {
+    DB.cfg = JSON.parse(lsGet('dbCfg', 'null'));
+    DB.ses = JSON.parse(lsGet('dbSes', 'null'));
+  } catch (e) {}
   const pass = lsGet('dbPass', '');
-  if (DB.cfg) { $('dbUrl').value = DB.cfg.url; $('dbKey').value = DB.cfg.key; }
+  if (DB.cfg) {
+    $('dbUrl').value = DB.cfg.url;
+    $('dbKey').value = DB.cfg.key;
+  }
   if (DB.ses) $('dbEmail').value = DB.ses.email || '';
   if (!DB.cfg || !DB.ses || !pass || !window.crypto || !crypto.subtle) return;
-  try { await dbKeys(pass, DB.cfg.url); $('dbPass').value = pass; dbStatus('DB 연결됨'); await dbSync(); }
-  catch (e) { if (/로그인이 만료/.test(e.message)) dbSetSes(null); dbStatus('DB 오류: ' + (e.message || e), true); }
+  try {
+    await dbKeys(pass, DB.cfg.url);
+    $('dbPass').value = pass;
+    dbStatus('DB 연결됨');
+    await dbSync();
+  } catch (e) {
+    if (/로그인이 만료/.test(e.message)) dbSetSes(null);
+    dbStatus('DB 오류: ' + (e.message || e), true);
+  }
 }
 $('dbBtn').addEventListener('click', () => $('dbDlg').showModal());
 $('dbConnect').addEventListener('click', dbConnect);
-$('dbSyncNow').addEventListener('click', () => dbOn() ? dbSync() : dbStatus('먼저 연결하세요', true));
-$('dbOff').addEventListener('click', () => { DB.key = DB.mac = null; dbSetSes(null); lsSet('dbPass', ''); $('dbPass').value = ''; dbStatus('DB 미연결 (이 PC의 자료는 그대로 남습니다)'); $('dbState').textContent = 'DB 미연결'; });
-$('dbSqlCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(DB_SQL); dbStatus('초기 설정 SQL을 복사했습니다 — Supabase의 SQL Editor에 붙여 넣고 실행하세요'); } catch (e) { prompt('아래 내용을 복사하세요', DB_SQL); } });
-
+$('dbSyncNow').addEventListener('click', () => (dbOn() ? dbSync() : dbStatus('먼저 연결하세요', true)));
+$('dbOff').addEventListener('click', () => {
+  DB.key = DB.mac = null;
+  dbSetSes(null);
+  lsSet('dbPass', '');
+  $('dbPass').value = '';
+  dbStatus('DB 미연결 (이 PC의 자료는 그대로 남습니다)');
+  $('dbState').textContent = 'DB 미연결';
+});
+$('dbSqlCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(DB_SQL);
+    dbStatus('초기 설정 SQL을 복사했습니다 — Supabase의 SQL Editor에 붙여 넣고 실행하세요');
+  } catch (e) {
+    prompt('아래 내용을 복사하세요', DB_SQL);
+  }
+});

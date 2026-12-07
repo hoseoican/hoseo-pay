@@ -7,6 +7,7 @@
 2. 버전 올리기: `src/js/00_core.js`의 `APP_VERSION`(날짜, 같은 날 여러 번이면 -2, -3 …)
 3. `python3 build.py` → `index.html`이 새로 만들어집니다(파이썬 표준 라이브러리만 사용).
 4. `python3 tests/run_all.py`로 회귀 시험(준비는 `tests/README.md`).
+   - 코드 모양 맞추기(선택): `npx prettier@3 --write "src/js/*.js"` (설정 `.prettierrc.json`)
 5. `src/`와 `index.html`을 함께 커밋합니다. `python3 build.py --check`로 둘이 맞는지 확인할 수 있습니다.
 
 ## 구조
@@ -16,12 +17,12 @@ src/index.html           틀: <head>, 외부 라이브러리(XLSX·ExcelJS·JSZi
 src/css/app.css          화면 디자인(인쇄·저장 문서는 흑백·맑은 고딕)
 src/html/body.html       화면 틀(왼쪽 메뉴·각 탭의 입력칸·대화창)
 src/js/                  스크립트 — 번호 순서대로 하나로 합쳐져 같은 전역 범위에서 실행
-  00_core.js               버전, 공통 함수, 시작 준비
+  00_core.js               버전, 공통 함수(showMsg 상태 줄 알림 · busyBtn 「저장 중…」 버튼), 시작 준비
   01_sheet_mode.js         시트 판별, 탭(모드) 전환, 화면 머리
   02_load_preview.js       엑셀 불러오기, 미리보기 체크박스, 성명 조회
-  03_render.js             화면 출력(render)
-  04_save.js               파일명·저장, 강사정보 시트, 통합 엑셀
-  05_print_sheets.js       통합 PDF·인쇄, 월별 수업일수 등 시트 채우기
+  03_excel_export.js       엑셀 저장: 강사 인적사항·월별 출강 내역 시트 채우기, 통합 엑셀
+  04_download.js           파일 내려받기·저장 위치·저장 확인, 강사정보 시트, 보험료 그룹
+  05_pdf_render.js         통합 PDF·인쇄, 화면 그리기 render(탭별로 나눔) · renderSheet(인적사항·출강 내역 표)
   06_insurance.js          보험료 산출·취합
   07_pay.js                대량청구 일괄등록(연구행정 시스템 양식)
   08_reg.js                인력 등록 파일
@@ -49,3 +50,8 @@ tests/                   playwright 회귀 시험
 ## 지킬 것
 - 저장되는 엑셀·한글 문서의 시트 이름·제목·열 이름은 공식 양식이라 바꾸지 않습니다.
 - 실제 개인정보가 든 파일·결과물은 저장소(공개)에 올리지 않습니다.
+
+## 코드 쓰는 규칙
+- 상태 줄 알림은 `showMsg(글, 색)`, 오래 걸리는 버튼은 `busyBtn(버튼, '저장 중…')`, 위험한 작업은 `confirm(…)`으로 한 번 더 묻기.
+- 화면 글자는 업무 용어, 설명은 ⓘ 툴팁(`.hint.tip`). 화면에서는 「개인식별번호」(저장 문서 열 이름은 공식 양식 그대로).
+- 저장 자료(IndexedDB) 형식은 더하기만 하고, 예전 형식도 읽히게 둡니다.

@@ -8,11 +8,21 @@ function loadFile(f) {
   const r = new FileReader();
   r.onload = ev => {
     let w2;
-    try { w2 = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' }); }
-    catch (err) { $('msg').textContent = '파일을 읽지 못했습니다. 다른 파일로 시도해 보세요.'; return; }
+    try {
+      w2 = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+    } catch (err) {
+      $('msg').textContent = '파일을 읽지 못했습니다. 다른 파일로 시도해 보세요.';
+      return;
+    }
     // 산학 대량청구 양식 파일이면 강사료 파일 대신 양식으로 등록
-    if (isPayTemplate(w2)) { setPayTemplate(ev.target.result, f.name, w2, true); return; }
-    if (isBackupWb(w2)) { applyRestored(backupWbToWork(w2)); return; }
+    if (isPayTemplate(w2)) {
+      setPayTemplate(ev.target.result, f.name, w2, true);
+      return;
+    }
+    if (isBackupWb(w2)) {
+      applyRestored(backupWbToWork(w2));
+      return;
+    }
     // 불러온 강사료 파일 = 기안 하나 (앞의 기안 검토 내용은 그대로 보관)
     draftAdd(w2, f.name, ev.target.result);
   };
@@ -24,35 +34,59 @@ function loadFiles(list) {
   const files = Array.from(list || []);
   if (!files.length) return;
   // 한글 인건비 지급 신청서(.hwpx) → AISW 자료로
-  if (files.some(f => /\.hwpx?$/i.test(f.name))) { addHwpFiles(files); return; }
-  if (/\.json$/i.test(files[0].name)) { restoreWork(files[0]); return; }
-  if (mode === 'edit') { importExcelFile(files[0]); return; }
-  if (files.length === 1 && mode === 'ins' && /백업/.test(files[0].name)) { importExcelFile(files[0]); return; }
+  if (files.some(f => /\.hwpx?$/i.test(f.name))) {
+    addHwpFiles(files);
+    return;
+  }
+  if (/\.json$/i.test(files[0].name)) {
+    restoreWork(files[0]);
+    return;
+  }
+  if (mode === 'edit') {
+    importExcelFile(files[0]);
+    return;
+  }
+  if (files.length === 1 && mode === 'ins' && /백업/.test(files[0].name)) {
+    importExcelFile(files[0]);
+    return;
+  }
   if (files.length > 1 && mode !== 'ins') setMode('ins');
   if (mode === 'ins') addInsFiles(files);
   else loadFile(files[0]);
 }
 
-$('file').addEventListener('change', e => { loadFiles(e.target.files); e.target.value = ''; });
+$('file').addEventListener('change', e => {
+  loadFiles(e.target.files);
+  e.target.value = '';
+});
 $('drop').addEventListener('click', () => $('file').click());
 
 let dragDepth = 0;
 const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
 window.addEventListener('dragenter', e => {
   if (!hasFiles(e)) return;
-  e.preventDefault(); dragDepth++;
-  $('overlay').classList.add('on'); $('drop').classList.add('over');
+  e.preventDefault();
+  dragDepth++;
+  $('overlay').classList.add('on');
+  $('drop').classList.add('over');
 });
-window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('dragover', e => {
+  if (hasFiles(e)) e.preventDefault();
+});
 window.addEventListener('dragleave', e => {
   if (!hasFiles(e)) return;
   dragDepth = Math.max(0, dragDepth - 1);
-  if (!dragDepth) { $('overlay').classList.remove('on'); $('drop').classList.remove('over'); }
+  if (!dragDepth) {
+    $('overlay').classList.remove('on');
+    $('drop').classList.remove('over');
+  }
 });
 window.addEventListener('drop', e => {
   if (!hasFiles(e)) return;
-  e.preventDefault(); dragDepth = 0;
-  $('overlay').classList.remove('on'); $('drop').classList.remove('over');
+  e.preventDefault();
+  dragDepth = 0;
+  $('overlay').classList.remove('on');
+  $('drop').classList.remove('over');
   loadFiles(e.dataTransfer.files);
 });
 
@@ -62,19 +96,28 @@ $('sheet').addEventListener('change', () => {
   loadNote();
   render();
 });
-$('note').addEventListener('input', () => { if (wb && mode === 'days') noteMemo[$('sheet').value] = $('note').value; });
-$('title').addEventListener('input', () => { if (mode === 'info' || mode === 'days') { titleUser = $('title').value; curTitle(); } });
-['title', 'note', 'stampOn', 'stamps', 'stampW', 'titleH', 'headH', 'rowH', 'sumH', 'fitH', 'margin', 'fs', 'mask', 'maskAcc', 'maskTel'].forEach(id => {
-  $(id).addEventListener('input', render);
-  $(id).addEventListener('change', render);
+$('note').addEventListener('input', () => {
+  if (wb && mode === 'days') noteMemo[$('sheet').value] = $('note').value;
 });
+$('title').addEventListener('input', () => {
+  if (mode === 'info' || mode === 'days') {
+    titleUser = $('title').value;
+    curTitle();
+  }
+});
+['title', 'note', 'stampOn', 'stamps', 'stampW', 'titleH', 'headH', 'rowH', 'sumH', 'fitH', 'margin', 'fs', 'mask', 'maskAcc', 'maskTel'].forEach(
+  id => {
+    $(id).addEventListener('input', render);
+    $(id).addEventListener('change', render);
+  }
+);
 
 /* ---------- 미리보기 체크박스 ---------- */
 // 강사정보에서 체크를 바꾸면 월별 수업일수 시트에서 같은 사람(주강사)의 행도 같이 바꿈
 let linkMsg = '';
 function linkDays(names, on) {
   if (!wb || !names.length) return 0;
-  const exact = v => String(v ?? '').trim();   // 띄어쓰기까지 정확히 같은 이름만 연동 (앞뒤 공백만 제거)
+  const exact = v => String(v ?? '').trim(); // 띄어쓰기까지 정확히 같은 이름만 연동 (앞뒤 공백만 제거)
   const want = new Set(names.map(exact).filter(Boolean));
   let cnt = 0;
   wb.SheetNames.forEach(sn => {
@@ -85,11 +128,23 @@ function linkDays(names, on) {
     if (iM < 0) return;
     for (let i = hi + 1; i < rows.length; i++) {
       const first = String(rows[i][0]).trim();
-      if (!/^\d+$/.test(first)) { if (first === '합계') break; continue; }
+      if (!/^\d+$/.test(first)) {
+        if (first === '합계') break;
+        continue;
+      }
       if (!want.has(exact(rows[i][iM]))) continue;
       const key = 'days|' + sn + '|' + i;
-      if (on) { if (linkedOff.has(key)) { linkedOff.delete(key); excluded.delete(key); cnt++; } }
-      else if (!excluded.has(key)) { excluded.add(key); linkedOff.add(key); cnt++; }
+      if (on) {
+        if (linkedOff.has(key)) {
+          linkedOff.delete(key);
+          excluded.delete(key);
+          cnt++;
+        }
+      } else if (!excluded.has(key)) {
+        excluded.add(key);
+        linkedOff.add(key);
+        cnt++;
+      }
     }
   });
   return cnt;
@@ -99,8 +154,14 @@ $('paper').addEventListener('change', e => {
   const setOn = (k, on, zero) => {
     const key = selKey() + k;
     linkedOff.delete(key);
-    if (on) { excluded.delete(key); if (zero) forcedOn.add(key); }   // 0원 행을 직접 체크하면 0원으로 남김
-    else { excluded.add(key); forcedOn.delete(key); }
+    if (on) {
+      excluded.delete(key);
+      if (zero) forcedOn.add(key);
+    } // 0원 행을 직접 체크하면 0원으로 남김
+    else {
+      excluded.add(key);
+      forcedOn.delete(key);
+    }
   };
   let els = [];
   if (t.classList.contains('rowchk')) els = [t];
@@ -108,7 +169,10 @@ $('paper').addEventListener('change', e => {
   else return;
   els.forEach(el => setOn(el.dataset.k, t.checked, el.dataset.z === '1'));
   if (mode === 'info') {
-    const n = linkDays(els.map(el => el.dataset.n || ''), t.checked);
+    const n = linkDays(
+      els.map(el => el.dataset.n || ''),
+      t.checked
+    );
     linkMsg = n ? ` · 월별 출강 내역에서 같은 강사(주강사) ${n}행도 함께 ${t.checked ? '다시 선택' : '해제'}했습니다` : '';
   }
   render();
@@ -117,8 +181,20 @@ $('paper').addEventListener('change', e => {
 
 /* ---------- 이름 검색 (버튼을 눌러야 적용) ---------- */
 let appliedQ = '';
-function applySearch() { appliedQ = $('q').value; render(); }
+function applySearch() {
+  appliedQ = $('q').value;
+  render();
+}
 $('qGo').addEventListener('click', applySearch);
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applySearch(); } });
-$('qClear').addEventListener('click', () => { $('q').value = ''; appliedQ = ''; render(); $('q').focus(); });
-
+$('q').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    applySearch();
+  }
+});
+$('qClear').addEventListener('click', () => {
+  $('q').value = '';
+  appliedQ = '';
+  render();
+  $('q').focus();
+});
