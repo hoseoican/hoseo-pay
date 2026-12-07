@@ -639,6 +639,23 @@ async function bkRestore(f, keyText) {
               cur.period[b] = { ...m, ...(cur.period[b] || {}) };
             });
           }
+          if (v.budget) {
+            // 예산: 지금 PC에 없는 사업·구분·학년도만 더하고, 있으면 백업에만 있는 추가 예정을 더함
+            cur.budget = cur.budget || {};
+            Object.entries(v.budget).forEach(([b, P]) => {
+              const cb = (cur.budget[b] = cur.budget[b] || {});
+              Object.entries(P || {}).forEach(([pt, Y]) => {
+                const cp = (cb[pt] = cb[pt] || {});
+                Object.entries(Y || {}).forEach(([y, x]) => {
+                  if (!cp[y]) cp[y] = x;
+                  else {
+                    const ids = new Set((cp[y].extra || []).map(e => e.id));
+                    cp[y].extra = [...(cp[y].extra || []), ...((x && x.extra) || []).filter(e => !ids.has(e.id))];
+                  }
+                });
+              });
+            });
+          }
           if (v.rowMove) {
             cur.rowMove = cur.rowMove || {};
             Object.entries(v.rowMove).forEach(([b, m]) => {

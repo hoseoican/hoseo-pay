@@ -615,7 +615,7 @@ function drawStat(H) {
     body = `${sum}<h4>진행</h4>${prog}${dedSec}${det ? `<h4>기안별 명세</h4>${det}` : ''}
       ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? '<button type="button" class="st-lnk" data-specx="1">이 달 명세 엑셀 저장</button>' : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
   }
-  paper.innerHTML = `<div class="stat">${top}${body}</div>`;
+  paper.innerHTML = `<div class="stat">${top}${bgHtml(H, base)}${body}</div>`;
 }
 // 처리 현황: 고른 줄을 다른 기안(같은 달)으로 옮김. 사용 현황표 줄이면 옮긴 것을 기억해 다음에 다시 불러와도 그 기안으로
 async function statMoveGo(btn) {
