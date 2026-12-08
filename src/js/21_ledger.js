@@ -247,7 +247,7 @@ function ledgerTable(sp, KN, ga, gk) {
   const cols = 9 + (ins ? 2 : 0);
   const mv = statMove && gk !== undefined && statMove.gk === gk ? statMove : null;
   const line = (y, i) =>
-    `<tr${mv && mv.sel.has(r.indexOf(y)) ? ' class="st-mvon"' : ''}><td>${mv ? `<input type="checkbox" data-mvr="${r.indexOf(y)}"${mv.sel.has(r.indexOf(y)) ? ' checked' : ''}> ` : ''}${i + 1}</td><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
+    `<tr${mv && mv.sel.has(r.indexOf(y)) ? ' class="st-mvon"' : ''}><td>${mv ? `<input type="checkbox" data-mvr="${r.indexOf(y)}"${mv.sel.has(r.indexOf(y)) ? ' checked' : ''}> ` : ''}${i + 1}</td><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
   const sumRow = (A, label) =>
     `<tr class="sum"><td colspan="5">${label}</td><td class="num">${fmtN(s(A, y => y.amt))}</td><td class="num">${fmtN(s(A, y => y.it))}</td><td class="num">${fmtN(s(A, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(s(A, y => y.ins1))}</td><td class="num">${fmtN(s(A, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(s(A, y => y.net))}</td><td class="c">${A.filter(y => rowPaid(sp, y)).length}/${A.length}</td></tr>`;
   return (
@@ -942,7 +942,9 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
       alert('엑셀 라이브러리를 불러오지 못했습니다.');
       return;
     }
-    const all = specList(og).flatMap(([gk, sp]) => (sp.rows || []).map(y => ({ ...y, gk, xPd: rowPd(sp, y), xPaid: rowPaid(sp, y) })));
+    const all = specList(og).flatMap(([gk, sp]) =>
+      (specView(og, gk, sp).rows || []).map(y => ({ ...y, gk, xPd: rowPd(sp, y), xPaid: rowPaid(sp, y) }))
+    ); // 화면 명세와 같은 값(기안별)
     const ins = all.some(y => y.ins1 || y.ins2);
     const head = [
       '순번',

@@ -536,6 +536,7 @@
   #insX .ix-ov { color: #89171A; font-weight: 600; } #insX .ix-src { color: var(--mute); font-size: 12px; }
   #insX .ix-none { font-size: 12.5px; color: var(--mute); }
   .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; }
+  .stat .st-mix { display: block; margin-top: 1px; font-size: 11px; font-weight: 600; color: #B54708; cursor: help; white-space: nowrap; }
   .insx-brk.insx-warn { color: #B54708; white-space: normal; word-break: keep-all; }
   .rv-rec { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 10px; font-size: 13px; color: #7A2E0E; }
   .rv-rec b { color: #B54708; } .rv-rec span { flex: 1; min-width: 280px; } .rv-rec em { font-style: normal; font-weight: 700; color: #B42318; }
@@ -1078,7 +1079,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.08-3';
+const APP_VERSION = '2026.12.08-4';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -3375,25 +3376,18 @@ function insCalc(d) {
     i = rdown10(h);
   return { e, f, g, h, i };
 }
-// 한 사람의 보험료. 여러 기안을 합산한 사람(parts 2개 이상)은 기안별로 끝난 금액을 더함 → 기안별 명세와 집계가 항상 같음(10원 버림 차이 없음).
-// 월 보수액(e·f)은 합산 금액, 합산 금액으로 판단한 고용보험료가 기안별 합과 다르면 gAll로 알려 줌(금액은 기안별 합 그대로)
+// 한 사람의 보험료(보험료 집계). 여러 기안을 합산한 사람(parts 2개 이상)은 합친 금액으로 계산한 뒤 원단위 절삭(합산이 기준).
+// parts에는 기안별 금액·보험료(그 기안만으로 계산 = 처리 현황 명세와 같은 값)를 담아 이름 아래 보여 줌
 function insOf(p) {
   const c = insCalc(p.amt);
   if (!(p.parts && p.parts.length > 1)) return c;
-  const P = p.parts.map(x => ({ ...x, c: insCalc(x.amt) })),
-    add = k => P.reduce((a, x) => a + x.c[k], 0);
-  return { e: c.e, f: c.f, g: add('g'), h: add('h'), i: add('i'), gAll: c.g, parts: P };
+  return { ...c, parts: p.parts.map(x => ({ ...x, c: insCalc(x.amt) })) };
 }
-// 합산한 사람 아래 줄: 기안별 금액·보험료, 고용보험 기준이 달라지면 알림
+// 합산한 사람 아래 줄: 기안별 금액·보험료 → 합산 후 절삭
 function insBrkHtml(c) {
   if (!c.parts) return '';
   const one = x => `${x.self ? '이 기안' : esc(x.g)} ${fmtN(x.amt)} (산재 ${fmtN(x.c.i)}${x.c.g ? ` · 고용 ${fmtN(x.c.g)}` : ''})`;
-  return (
-    `<div class="insx-brk">${c.parts.map(one).join(' + ')}</div>` +
-    (c.gAll !== c.g
-      ? `<div class="insx-brk insx-warn">합산하면 고용보험 ${fmtN(c.gAll)}원 대상 — 기안별로는 ${fmtN(c.g)}원 (기안이 끝나 금액은 그대로 둠)</div>`
-      : '')
-  );
+  return `<div class="insx-brk">${c.parts.map(one).join(' + ')} → 합산 후 절삭 산재 ${fmtN(c.i)}${c.g ? ` · 고용 ${fmtN(c.g)}` : ''}</div>`;
 }
 // 처리 현황 기록의 보험료(p.rec)와 이 기안 몫 계산이 다르면 알림
 function insRecHtml(p, c) {
@@ -3463,16 +3457,14 @@ function renderIns(gOverride, srcLabel) {
     <colgroup><col style="width:9%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:11%"><col style="width:12%"></colgroup>
     <thead><tr><th>연번</th><th>성명</th><th>총 지급액</th><th>필요경비(${rateLabel()}%)</th><th>월 보수액</th><th>고용보험료(0.8%)</th><th>산재보험료(0.33%)</th><th>원단위 절삭</th><th style="background:#fff;border:0"></th></tr></thead>
     <tbody>${html}</tbody></table>`;
-  const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1),
-    gWarn = merged.filter(p => insOf(p).gAll !== insOf(p).g);
+  const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1);
   msg.textContent =
     `${insFiles.length ? insFiles.length + '개 파일 집계' : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
     (merged.length
-      ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 기안별 금액의 합): ` +
+      ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 합산 후 원단위 절삭): ` +
         merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ')
-      : '') +
-    (gWarn.length ? ` · 합산하면 고용보험 기준이 달라지는 강사 ${gWarn.length}명: ${gWarn.map(p => p.name).join(', ')}` : '');
-  msg.style.color = gWarn.length ? '#B54708' : '';
+      : '');
+  msg.style.color = '';
 }
 
 async function exportIns() {
@@ -3567,7 +3559,7 @@ function fillInsSheet(wbx, groups) {
       set('C', p.name).font = { ...font, color: { argb: 'FF434343' } };
       if (p.from.length > 1)
         ws.getCell(`C${r}`).note = {
-          // 양식처럼 중복 강사 메모 + 기안별 금액(보험료는 기안별 금액의 합)
+          // 양식처럼 중복 강사 메모 + 기안별 금액(보험료는 합산 후 원단위 절삭)
           texts: [
             { font: { bold: true, size: 9 }, text: '확인:\n' },
             { font: { size: 9 }, text: `${p.from.join(', ')} 강사 중복` },
@@ -3575,7 +3567,7 @@ function fillInsSheet(wbx, groups) {
               ? [
                   {
                     font: { size: 9 },
-                    text: `\n기안별: ${c.parts.map(x => `${x.self ? '이 기안' : x.g} ${fmtN(x.amt)}(산재 ${fmtN(x.c.i)}${x.c.g ? ` · 고용 ${fmtN(x.c.g)}` : ''})`).join(' + ')}\n보험료는 기안별 금액의 합${c.gAll !== c.g ? `\n합산하면 고용보험 ${fmtN(c.gAll)}원 대상` : ''}`
+                    text: `\n기안별: ${c.parts.map(x => `${x.self ? '이 기안' : x.g} ${fmtN(x.amt)}(산재 ${fmtN(x.c.i)}${x.c.g ? ` · 고용 ${fmtN(x.c.g)}` : ''})`).join(' + ')}\n보험료는 합산 후 원단위 절삭`
                   }
                 ]
               : [])
@@ -3584,12 +3576,9 @@ function fillInsSheet(wbx, groups) {
       set('D', p.amt, ACC);
       set('E', { formula: `D${r}*$E$9`, result: c.e }, ACC_E);
       set('F', { formula: `D${r}-E${r}`, result: c.f }, ACC);
-      // 합산한 사람: 고용·산재 절삭은 기안별 금액마다 따로 한 뒤 더함(양식 수식과 같은 식, 필요경비율은 $E$9)
-      const fOf = a => `${a}*(1-$E$9)`,
-        gOf = f => `ROUNDDOWN(IF(${f}<800000,0,IF(${f}<=1330000,10640,${f}*0.8%)),-1)`;
-      set('G', { formula: c.parts ? c.parts.map(x => gOf(fOf(x.amt))).join('+') : gOf(`F${r}`), result: c.g }, ACC);
+      set('G', { formula: `ROUNDDOWN(IF(F${r}<800000,0,IF(F${r}<=1330000,10640,F${r}*0.8%)),-1)`, result: c.g }, ACC);
       set('H', { formula: `F${r}*0.33%`, result: c.h }, ACC);
-      set('I', { formula: c.parts ? c.parts.map(x => `ROUNDDOWN(${fOf(x.amt)}*0.33%,-1)`).join('+') : `ROUNDDOWN(H${r},-1)`, result: c.i }, ACC_I);
+      set('I', { formula: `ROUNDDOWN(H${r},-1)`, result: c.i }, ACC_I);
       if (pi === g.people.length - 1) {
         // 그룹 마지막 행: 색 + J열 그룹명
         const fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GROUP_FILL[gi % GROUP_FILL.length] } };
@@ -10820,6 +10809,49 @@ function histAdd(blob, name, defName, ext) {
 }
 const specList = g => Object.entries(g.specs || {}).sort((a, b) => a[0].localeCompare(b[0], 'ko'));
 const specRows = g => specList(g).flatMap(([, sp]) => sp.rows || []);
+/* --- 명세 보기(기록은 그대로): 같은 달 여러 기안 명세에 나온 강사(합산 대상)는 그 기안 청구액으로 계산한 보험료(원단위 절삭)·실지급액으로 보여 주고,
+   합산 금액은 줄의 mix에 담아 따로 표시. 지출 완료 줄은 실제 지급한 금액이라 기록 그대로(mix만). 강사료이고 보험료가 있는 명세만 --- */
+function specMix(g) {
+  const m = new Map(); // 이름 → [{ gk, amt }]
+  specList(g).forEach(([gk, sp]) =>
+    (sp.rows || []).forEach(r => {
+      const k = exactName(r.name);
+      if (!k) return;
+      const a = m.get(k) || [],
+        e = a.find(x => x.gk === gk);
+      if (e) e.amt += +r.amt || 0;
+      else a.push({ gk, amt: +r.amt || 0 });
+      m.set(k, a);
+    })
+  );
+  return m;
+}
+function specView(g, gk, sp) {
+  if (!g || !sp || g.part !== 'lec' || !(sp.rows || []).some(r => +r.ins1 || +r.ins2)) return sp;
+  const M = specMix(g);
+  return {
+    ...sp,
+    rows: sp.rows.map(r => {
+      const a = M.get(exactName(r.name));
+      if (!a || a.length < 2) return r;
+      const tot = sumOf(a, x => x.amt),
+        C = insCalc(tot),
+        mix = { ym: g.ym, tot, i: C.i, g: C.g, parts: a, rec: { i: +r.ins1 || 0, g: +r.ins2 || 0 }, paid: rowPaid(sp, r) };
+      if (mix.paid) return { ...r, mix };
+      const own = insCalc(+r.amt || 0);
+      return { ...r, ins1: own.i, ins2: own.g, net: (+r.amt || 0) - (+r.it || 0) - (+r.lt || 0) - own.i - own.g, mix };
+    })
+  };
+}
+const specRowsView = g => specList(g).flatMap(([gk, sp]) => specView(g, gk, sp).rows || []);
+// 명세 산재 칸 아래 「합산 ○○」(마우스를 올리면 기안별 금액·합산 보험료·기록 값)
+function mixHtml(y) {
+  const x = y.mix;
+  if (!x) return '';
+  const recTxt = x.rec.i !== y.ins1 || x.rec.g !== y.ins2 ? ` (기록 산재 ${fmtN(x.rec.i)} · 고용 ${fmtN(x.rec.g)})` : '';
+  const t = `${ymText(x.ym)} 같은 강사: ${x.parts.map(p => `${gianLabel(p.gk)} ${fmtN(p.amt)}`).join(' + ')} = ${fmtN(x.tot)} → 합산 후 원단위 절삭 산재 ${fmtN(x.i)} · 고용 ${fmtN(x.g)}${recTxt}${x.paid ? ' · 지출 완료한 줄은 기록 그대로' : ''}`;
+  return `<span class="st-mix" title="${eAttr(t)}">합산 ${fmtN(x.i)}</span>`;
+}
 // 지출 상태는 사람(줄)마다: r.paid / r.payDate. 예전에 기안 단위로 넣은 값(sp.paid / sp.payDate)은 줄에 값이 없을 때만 씀
 const rowPaid = (sp, r) => (r.paid !== undefined && r.paid !== null ? !!r.paid : sp.src !== 'ledger' && !!sp.paid);
 const rowPd = (sp, r) => (r.payDate !== undefined && r.payDate !== null ? r.payDate || '' : sp.src !== 'ledger' ? sp.payDate || '' : '');
@@ -11051,7 +11083,7 @@ function drawStat(H) {
     g = H.groups[histKey(biz, part, ym)];
   const apps = appsK.filter(a => a.ym === ym),
     chk = apps.filter(a => a.notes && a.notes.length).length;
-  const R = g ? specRows(g) : [];
+  const R = g ? specRowsView(g) : [];
   const steps = statSteps(),
     files = g ? g.files : [];
   const gians = [...new Set([...(g ? Object.keys(g.specs || {}) : []), ...files.map(f => f.gian || '')])].sort((a, b) => a.localeCompare(b, 'ko'));
@@ -11063,7 +11095,7 @@ function drawStat(H) {
     tms = syMonths(base),
     today = todayYm();
   const gOf = k => H.groups[histKey(biz, part, k)];
-  const yRows = tms.flatMap(k => (gOf(k) ? specRows(gOf(k)) : []));
+  const yRows = tms.flatMap(k => (gOf(k) ? specRowsView(gOf(k)) : []));
   const unM = tms.filter(k => {
     const x = gOf(k);
     return x && specList(x).some(([, sp]) => specUnpaid(sp));
@@ -11071,7 +11103,7 @@ function drawStat(H) {
   const scell = k => {
     const x = gOf(k),
       sl = x ? specList(x) : [],
-      r = x ? specRows(x) : [],
+      r = x ? specRowsView(x) : [],
       M = +k.slice(5),
       un = sl.filter(([, sp]) => specUnpaid(sp)).length;
     const kind = k === today ? 'now' : k < today ? 'past' : 'next';
@@ -11103,13 +11135,13 @@ function drawStat(H) {
     const hist = groups.slice().sort((a, b) => (a.ym < b.ym ? 1 : -1));
     const rowsY = hist
       .map(x => {
-        const r = specRows(x),
+        const r = specRowsView(x),
           sl = specList(x),
           un = sl.filter(([, sp]) => specUnpaid(sp)).length;
         return `<tr class="st-link" data-open="${x.ym}"><td><b>${ymText(x.ym)}</b></td><td class="num">${sl.length || '-'}</td><td class="num">${r.length ? new Set(r.map(y => y.name)).size : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.amt)) : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.net)) : '-'}</td><td>${un ? `<span class="st-unpaid">미지출 ${un}</span>` : sl.length ? '<span class="ok">완료</span>' : ''}</td></tr>`;
       })
       .join('');
-    const all = hist.flatMap(specRows);
+    const all = hist.flatMap(specRowsView);
     body = hist.length
       ? `<table class="st"><thead><tr><th>귀속 연월</th><th class="num">기안</th><th class="num">인원</th><th class="num">청구액</th><th class="num">실지급액</th><th>지출</th></tr></thead><tbody>${rowsY}
       <tr class="sum"><td>합계</td><td></td><td class="num">${new Set(all.map(y => y.name)).size}</td><td class="num">${fmtN(sumOf(all, y => y.amt))}</td><td class="num">${fmtN(sumOf(all, y => y.net))}</td><td></td></tr></tbody></table>
@@ -11169,7 +11201,7 @@ function drawStat(H) {
             .map(gk =>
               specBlock(
                 gk,
-                g.specs[gk],
+                specView(g, gk, g.specs[gk]),
                 files.filter(f => (f.gian || '') === gk),
                 KN
               )
@@ -11179,7 +11211,7 @@ function drawStat(H) {
     const insC = !isFee();
     const dedItems =
       statDedView === 'year'
-        ? tms.map(k => ({ label: `${+k.slice(0, 4)}년 ${+k.slice(5)}월`, rows: gOf(k) ? specRows(gOf(k)) : [] })).filter(x => x.rows.length)
+        ? tms.map(k => ({ label: `${+k.slice(0, 4)}년 ${+k.slice(5)}월`, rows: gOf(k) ? specRowsView(gOf(k)) : [] })).filter(x => x.rows.length)
         : g
           ? specList(g)
               .map(([gk, sp]) => ({
@@ -11283,7 +11315,7 @@ function specBlock(gk, sp, fl, KN) {
         r
           .map(
             (y, i) =>
-              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
+              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
           )
           .join('') +
         `<tr class="sum"><td colspan="${isFee() ? 3 : 2}">합계 ${r.length}명</td><td class="num">${fmtN(sumOf(r, y => y.amt))}</td><td class="num">${fmtN(sumOf(r, y => y.it))}</td><td class="num">${fmtN(sumOf(r, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(sumOf(r, y => y.ins1))}</td><td class="num">${fmtN(sumOf(r, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(sumOf(r, y => y.net))}</td><td colspan="2"></td><td class="c">${nOk}/${r.length}</td></tr></tbody></table></div>`;
@@ -11963,7 +11995,7 @@ function ledgerTable(sp, KN, ga, gk) {
   const cols = 9 + (ins ? 2 : 0);
   const mv = statMove && gk !== undefined && statMove.gk === gk ? statMove : null;
   const line = (y, i) =>
-    `<tr${mv && mv.sel.has(r.indexOf(y)) ? ' class="st-mvon"' : ''}><td>${mv ? `<input type="checkbox" data-mvr="${r.indexOf(y)}"${mv.sel.has(r.indexOf(y)) ? ' checked' : ''}> ` : ''}${i + 1}</td><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
+    `<tr${mv && mv.sel.has(r.indexOf(y)) ? ' class="st-mvon"' : ''}><td>${mv ? `<input type="checkbox" data-mvr="${r.indexOf(y)}"${mv.sel.has(r.indexOf(y)) ? ' checked' : ''}> ` : ''}${i + 1}</td><td>${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
   const sumRow = (A, label) =>
     `<tr class="sum"><td colspan="5">${label}</td><td class="num">${fmtN(s(A, y => y.amt))}</td><td class="num">${fmtN(s(A, y => y.it))}</td><td class="num">${fmtN(s(A, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(s(A, y => y.ins1))}</td><td class="num">${fmtN(s(A, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(s(A, y => y.net))}</td><td class="c">${A.filter(y => rowPaid(sp, y)).length}/${A.length}</td></tr>`;
   return (
@@ -12658,7 +12690,9 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
       alert('엑셀 라이브러리를 불러오지 못했습니다.');
       return;
     }
-    const all = specList(og).flatMap(([gk, sp]) => (sp.rows || []).map(y => ({ ...y, gk, xPd: rowPd(sp, y), xPaid: rowPaid(sp, y) })));
+    const all = specList(og).flatMap(([gk, sp]) =>
+      (specView(og, gk, sp).rows || []).map(y => ({ ...y, gk, xPd: rowPd(sp, y), xPaid: rowPaid(sp, y) }))
+    ); // 화면 명세와 같은 값(기안별)
     const ins = all.some(y => y.ins1 || y.ins2);
     const head = [
       '순번',
@@ -13467,7 +13501,7 @@ async function gianTidyOpen(preset) {
     );
   };
 }
-/* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료는 기안별 금액의 합(insOf), 합산하면 고용보험 기준이 달라지는 사람은 알림 ---
+/* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료 집계는 합산 후 원단위 절삭(insOf), 처리 현황 명세는 기안별(specView) ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
 var insXSel = lsJson('insXSel');
 var insXCache = {},
@@ -13608,7 +13642,7 @@ function insXDraw() {
     return { o, ov };
   });
   el.innerHTML =
-    `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보여 줍니다. 보험료는 기안별로 끝난 금액의 합입니다</span></div>` +
+    `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭)</span></div>` +
     (rows.length
       ? `<div class="ix-l">${rows.map(({ o, ov }) => `<label class="${ov ? '' : 'dis'}"><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) && ov ? ' checked' : ''}${ov ? '' : ' disabled'}>${esc(o.name)} ${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : '<span>· 겹치는 강사 없음</span>'}<span class="ix-src">· ${esc(o.src)}</span></label>`).join('')}</div>`
       : `<div class="ix-none">같은 달에 다른 기안 자료가 없습니다.</div>`);
@@ -13625,7 +13659,7 @@ $('insX').addEventListener('change', e => {
   render();
   showMsg(
     cur.size
-      ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보여 줍니다. 보험료는 기안별 금액의 합입니다.`
+      ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭).`
       : '다른 기안 합산을 껐습니다.'
   );
 });

@@ -747,7 +747,7 @@ async function gianTidyOpen(preset) {
     );
   };
 }
-/* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료는 기안별 금액의 합(insOf), 합산하면 고용보험 기준이 달라지는 사람은 알림 ---
+/* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료 집계는 합산 후 원단위 절삭(insOf), 처리 현황 명세는 기안별(specView) ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
 var insXSel = lsJson('insXSel');
 var insXCache = {},
@@ -888,7 +888,7 @@ function insXDraw() {
     return { o, ov };
   });
   el.innerHTML =
-    `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보여 줍니다. 보험료는 기안별로 끝난 금액의 합입니다</span></div>` +
+    `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭)</span></div>` +
     (rows.length
       ? `<div class="ix-l">${rows.map(({ o, ov }) => `<label class="${ov ? '' : 'dis'}"><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) && ov ? ' checked' : ''}${ov ? '' : ' disabled'}>${esc(o.name)} ${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : '<span>· 겹치는 강사 없음</span>'}<span class="ix-src">· ${esc(o.src)}</span></label>`).join('')}</div>`
       : `<div class="ix-none">같은 달에 다른 기안 자료가 없습니다.</div>`);
@@ -905,7 +905,7 @@ $('insX').addEventListener('change', e => {
   render();
   showMsg(
     cur.size
-      ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보여 줍니다. 보험료는 기안별 금액의 합입니다.`
+      ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭).`
       : '다른 기안 합산을 껐습니다.'
   );
 });
