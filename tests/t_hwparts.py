@@ -50,13 +50,20 @@ try:
       z, X, head = check(zz.read(n), n)
       s0 = X[0]; alltxt = ''.join(ptext(pp) for x in X for pp in ET.fromstring(x).iter(HP + 'p'))
       basis = re.findall(r'(?:주강사|보조강사) [\d,]+원 \* \d시간 \* \d일 = [\d,]+원', alltxt)
-      print('  산출근거:', basis, '| 동의서 이름:', '홍 길 동  (인)' in alltxt or '김 철 수  (인)' in alltxt)
+      print('  산출근거:', basis, '| 동의서 이름:', bool(re.search(r'"을"  (홍 길 동|김 철 수) {6,14}\(인\)', alltxt)))
       assert basis and all('2시간' in x for x in re.findall(r'\* \d시간', alltxt)), basis
       new_pr = re.findall(r'<hh:paraPr id="(\d+)"[^>]*>\s*<hh:align horizontal="RIGHT"', head)
       assert re.search(r'<hh:paraProperties itemCnt="(\d+)"', head)
       if n.startswith('홍길동'):
         assert len(re.findall(r'<hp:pic ', ''.join(X))) == 2, '신청서·동의서 서명 2곳'
-        assert '홍 길 동  (인)' in alltxt
+        gaps = [len(g) for g in re.findall(r'홍 길 동( +)\(인\)', alltxt)]; print('  이름과 (인) 사이 칸:', gaps)
+        assert len(set(gaps)) == 2 and all(6 <= g <= 14 for g in gaps)   # 신청서·동의서(표 안 문단은 바깥 문단 글자에도 들어가 두 번 셈)
+        # 가로는 종이 기준, 세로는 문단 기준 · 종이 오른쪽 여백선(210-25mm) 근처, 이름 쪽으로 넘지 않음
+        for x in X:
+          for m in re.finditer(r'<hp:curSz width="(\d+)"[\s\S]*?vertRelTo="(\w+)" horzRelTo="(\w+)"[^>]*horzOffset="(\d+)"', x):
+            w, vr, hr, off = int(m.group(1)), m.group(2), m.group(3), int(m.group(4)); right = (off + w) / 283.46
+            print(f'  서명: 세로 {vr} · 가로 {hr} · 왼쪽 {off/283.46:.1f}mm ~ 오른쪽 {right:.1f}mm · 너비 {w/283.46:.1f}mm')
+            assert vr == 'PARA' and hr == 'PAPER' and 182 < right < 189 and 15 * 283.46 < w <= 20 * 283.47, (vr, hr, right, w)
         order = re.findall(r'<hp:(offset|orgSz|curSz|flip|rotationInfo|renderingInfo|imgRect|imgClip|inMargin|imgDim|effects|sz|pos|outMargin)\b', X[0][X[0].index('<hp:pic '):X[0].index('</hp:pic>')])
         print('  그림 요소 순서:', order)
         assert order == ['offset', 'orgSz', 'curSz', 'flip', 'rotationInfo', 'renderingInfo', 'imgRect', 'imgClip', 'inMargin', 'imgDim', 'effects', 'sz', 'pos', 'outMargin'], order

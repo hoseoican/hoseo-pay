@@ -3,6 +3,7 @@
    - 서류: 인건비 지급 신청서 / 이력서 / 통장 사본 / 개인정보 동의서. 쪽 맨 위 문단(제목·표 첫 글자)으로 어느 서류인지 알아봄
      빼는 서류의 문단은 지우고(구역 설정이 든 문단은 글자만 지움), 그 서류의 쪽 나눔은 다음 서류로 넘김, 내용이 없는 구역은 빼고 만듦
    - 서명: 끝이 「(인)」·「(서명)」인 문단마다 강사 카드 서명 그림을 글 앞으로 띄워 「(인)」 위에 놓음
+     가로는 종이 기준(본문 여백·표 위치·칸 너비로 계산), 세로는 서명 줄을 따라감(문단 기준). 이름과 「(인)」 사이를 6~14칸 띄워 서명이 이름과 겹치지 않게
      오른쪽 정렬이 아닌 줄(동의서 「"을"      (인)」)은 오른쪽 정렬로 바꾸고 앞 띄어쓰기를 지워 「(인)」 자리가 정해지게 함(+ 빈칸에 이름)
    ===================================================================== */
 const HW_PARTS = [
@@ -261,15 +262,25 @@ function hwPutSig(p, v, info) {
     n.nodeValue = n.nodeValue.replace(/(\(\s*(?:인|서명)\s*\))\s+$/, '$1');
   });
   ts.slice(tI + 1).forEach(t => txt(t).forEach(n => (n.nodeValue = n.nodeValue.replace(/^\s+$/, ''))));
-  [...p.childNodes].filter(n => n.localName === 'linesegarray').forEach(n => p.removeChild(n)); // 줄 배치는 한글이 다시 계산
-  if (!v.sig) return false;
-  // 크기: 너비 20mm(높이 9mm를 넘으면 높이에 맞춤) · 위치: 「(인)」 가운데 위, 오른쪽은 줄 끝에서 3mm까지
+  // 가로: 종이 기준(종이 왼쪽 끝부터) · 세로: 서명 줄을 따라감(문단 기준)
+  // 크기: 너비 20mm·높이 9mm 안에서, 이름과 1mm 이상 떨어지게(빈칸 + 「(인)」 + 줄 끝 바깥 3mm(표 안 1mm) 안) · 가능하면 「(인)」 가운데 위
+  // 이름과 「(인)」 사이 빈칸: 서명 너비가 16mm쯤 나오게 글자 크기에 맞춰 6~14칸(띄어쓰기는 좁게 0.3자로 어림 → 실제로는 더 넓어 겹치지 않음)
   const HU = 7200 / 25.4,
     run = ts[tI].parentNode,
-    fh = info.charH[run.getAttribute('charPrIDRef')] || 1000,
-    pw = v.sig.w || 300,
+    fh = info.charH[run.getAttribute('charPrIDRef')] || 1000;
+  const pg = hwPageBox(p.ownerDocument),
+    org = hwLineOrigin(p, pg),
+    ext = (org.cell ? 1 : 3) * HU;
+  const gapN = Math.max(6, Math.min(14, Math.ceil((16 * HU - fh * 1.5 + 1 * HU - ext) / (fh * 0.3))));
+  const named = hwSigGap(ts, tI, txt, gapN);
+  [...p.childNodes].filter(n => n.localName === 'linesegarray').forEach(n => p.removeChild(n)); // 줄 배치는 한글이 다시 계산
+  if (!v.sig) return false;
+  const pw = v.sig.w || 300,
     ph = v.sig.h || 100;
-  let W = 20 * HU,
+  const Rp = org.x + x0 + (ls ? wid : org.w);
+  const leftLim = named ? Rp - fh * 1.5 - gapN * fh * 0.3 + 1 * HU : Rp - 30 * HU,
+    rightLim = Rp + ext;
+  let W = Math.min(20 * HU, rightLim - leftLim),
     H = (W * ph) / pw;
   if (H > 9 * HU) {
     H = 9 * HU;
@@ -277,9 +288,7 @@ function hwPutSig(p, v, info) {
   }
   W = Math.round(W);
   H = Math.round(H);
-  const R = x0 + wid,
-    inW = fh * 1.7;
-  const X = Math.round(Math.min(R - inW / 2 - W / 2, R + 3 * HU - W)),
+  const X = Math.round(Math.max(leftLim, Math.min(Rp - fh * 0.8 - W / 2, rightLim - W))),
     Y = Math.round(fh * 0.55 - H / 2);
   const oW = pw * 75,
     oH = ph * 75,
@@ -294,7 +303,7 @@ function hwPutSig(p, v, info) {
     `<hp:imgDim dimwidth="${oW}" dimheight="${oH}"/>` +
     `<hc:img binaryItemIDRef="${v.sig.id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
     `<hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/>` +
-    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>` +
+    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PAPER" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>` +
     `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
   const doc = p.ownerDocument,
     root = doc.documentElement;
@@ -303,6 +312,94 @@ function hwPutSig(p, v, info) {
   const el = hwParse(`<w xmlns:hp="${hpNS}" xmlns:hc="${hcNS}">${pic}</w>`).documentElement.firstElementChild;
   run.insertBefore(doc.importNode(el, true), ts[tI]);
   return true;
+}
+// 이름과 「(인)」 사이 띄어쓰기를 n칸으로. 앞에 이름이 있으면 true
+function hwSigGap(ts, tI, txt, n) {
+  const RE = /\(\s*(?:인|서명)\s*\)(?![\s\S]*\(\s*(?:인|서명)\s*\))/;
+  const tn = txt(ts[tI])
+    .filter(n => RE.test(n.nodeValue))
+    .pop();
+  if (!tn) return false;
+  const i = tn.nodeValue.search(RE);
+  let before = tn.nodeValue.slice(0, i).replace(/\s+$/, '');
+  const rest = tn.nodeValue.slice(i);
+  let has = /\S/.test(before);
+  if (!has) {
+    const prev = ts.slice(0, tI).flatMap(t => txt(t));
+    const own = txt(ts[tI]);
+    const all = [...prev, ...own.slice(0, own.indexOf(tn))];
+    for (let k = all.length - 1; k >= 0; k--) {
+      const v = all[k].nodeValue.replace(/\s+$/, '');
+      all[k].nodeValue = v;
+      if (/\S/.test(v)) {
+        has = true;
+        break;
+      }
+    }
+  }
+  // 「성명:」처럼 칸 이름만 있으면 이름이 없는 것
+  const lead = ts
+    .map(t => t.textContent)
+    .join('')
+    .replace(RE, '')
+    .replace(/\s/g, '');
+  const named = has && !/^(성명|성 명)?[:：]?$|^["“]?을["”]?$/.test(lead);
+  tn.nodeValue = before + (has ? ' '.repeat(n) : '') + rest;
+  return named;
+}
+// 구역의 종이 크기·여백
+function hwPageBox(doc) {
+  const pp = byLocalName(doc, 'pagePr')[0],
+    mg = pp && byLocalName(pp, 'margin')[0];
+  const n = (e, a, d) => (e && e.getAttribute(a) != null ? +e.getAttribute(a) : d);
+  const paperW = n(pp, 'width', 59528),
+    gut = n(mg, 'gutter', 0),
+    left = n(mg, 'left', 7086) + (pp && /LEFT/.test(pp.getAttribute('gutterType') || '') ? gut : 0),
+    right = n(mg, 'right', 7086) + (pp && /RIGHT/.test(pp.getAttribute('gutterType') || '') ? gut : 0);
+  return { paperW, left, textW: paperW - left - right };
+}
+// 문단의 줄이 시작하는 곳(종이 왼쪽 끝부터, HWPUNIT)과 그 칸의 너비: 본문은 왼쪽 여백, 표 칸 안이면 표 위치 + 앞 칸 너비 + 칸 안 여백
+function hwLineOrigin(p, pg) {
+  const kid = (e, nm) => e && [...e.children].find(c => c.localName === nm);
+  const up = (e, nm) => {
+    for (let a = e && e.parentNode; a && a.nodeType === 1; a = a.parentNode) if (a.localName === nm) return a;
+    return null;
+  };
+  const tc = up(p, 'tc');
+  if (!tc) return { x: pg.left, w: pg.textW, cell: false };
+  const tbl = up(tc, 'tbl'),
+    ap = up(tbl, 'p');
+  const base = ap ? hwLineOrigin(ap, pg) : { x: pg.left, w: pg.textW };
+  const pos = kid(tbl, 'pos'),
+    tw = +(kid(tbl, 'sz') || { getAttribute: () => 0 }).getAttribute('width') || 0;
+  const at = (e, a) => (e ? e.getAttribute(a) || '' : '');
+  const off = +at(pos, 'horzOffset') || 0,
+    rel = at(pos, 'horzRelTo'),
+    al = at(pos, 'horzAlign');
+  const place = (o0, W0) => (al === 'RIGHT' ? o0 + W0 - tw - off : al === 'CENTER' ? o0 + (W0 - tw) / 2 + off : o0 + off);
+  let left;
+  if (at(pos, 'treatAsChar') === '1') left = base.x;
+  else if (rel === 'PAPER') left = place(0, pg.paperW);
+  else if (rel === 'PAGE' || rel === 'COLUMN') left = place(pg.left, pg.textW);
+  else left = place(base.x, base.w);
+  // 칸의 가로 위치: 열마다 너비(한 칸짜리 셀에서) → 이 칸 열 번호까지 더함
+  const cells = [...tbl.children].filter(r => r.localName === 'tr').flatMap(r => [...r.children].filter(c => c.localName === 'tc'));
+  const colW = {};
+  cells.forEach(c => {
+    const ad = kid(c, 'cellAddr'),
+      sp = kid(c, 'cellSpan'),
+      sz = kid(c, 'cellSz');
+    if (ad && sz && (!sp || +at(sp, 'colSpan') === 1)) colW[+at(ad, 'colAddr')] = +at(sz, 'width');
+  });
+  const ad = kid(tc, 'cellAddr'),
+    col = ad ? +at(ad, 'colAddr') : 0;
+  let x = 0;
+  for (let c = 0; c < col; c++) x += colW[c] || 0;
+  const cm = kid(tc, 'cellMargin') || kid(tbl, 'inMargin'),
+    cml = +at(cm, 'left') || 0,
+    cmr = +at(cm, 'right') || 0,
+    cw = +at(kid(tc, 'cellSz'), 'width') || tw;
+  return { x: left + x + cml, w: cw - cml - cmr, cell: true };
 }
 function hwSigAll(doc, v) {
   if (!v.sigInfo) return 0;
