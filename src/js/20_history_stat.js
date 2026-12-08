@@ -400,13 +400,7 @@ const mdText = iso => {
 const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
 /* --- 세부 공제 통계: 소득세(기타소득세)·지방소득세·산재·고용 합계. 공제 합계 = 네 항목의 합, 실지급액 = 청구액 − 공제 합계 --- */
 var statKpiOpen = ''; // 요약 줄에서 펼친 칸: '' | amt(청구액) | ded(공제 합계) | net(실지급액)
-var statDedView = (() => {
-  try {
-    return localStorage.getItem('statDedView') || 'month';
-  } catch (e) {
-    return 'month';
-  }
-})();
+var statDedView = lsGet('statDedView', 'month');
 function dedSum(rows) {
   const o = { n: new Set(rows.filter(r => hasName(r.name)).map(r => r.name)).size, amt: 0, it: 0, lt: 0, ins1: 0, ins2: 0, net: 0 };
   rows.forEach(r => {

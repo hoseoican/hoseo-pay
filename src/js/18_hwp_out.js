@@ -688,9 +688,7 @@ function hwTplInfoText() {
   return t ? `${nm} 양식: <b>${esc(t.name)}</b>` : `<span style="color:#dc2626">${nm} 빈 양식(.hwpx)을 먼저 넣어 주세요</span>`;
 }
 $('hwTplBtn').addEventListener('click', () => $('hwTplFile').click());
-try {
-  $('hwOutCv').checked = localStorage.getItem('hwOutCv') !== '0';
-} catch (e) {}
+$('hwOutCv').checked = lsGet('hwOutCv') !== '0';
 $('hwOutCv').addEventListener('change', () => lsSet('hwOutCv', $('hwOutCv').checked ? '1' : '0'));
 $('hwTplFile').addEventListener('change', async e => {
   const f = e.target.files[0];

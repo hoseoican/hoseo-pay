@@ -3,27 +3,6 @@
    ===================================================================== */
 const PAY_FMT_DEFAULT = '<25.P4C.25.N2>_{지출일}_앵커늘봄_외부인건비(지자체)_{월}월_{이름}({학급}_2학기)';
 let payTpl = null; // { name, buf, wb, banks: Map(은행명→코드), rate76 }
-const lsGet = (k, d) => {
-  try {
-    const v = localStorage.getItem(k);
-    return v === null ? d : v;
-  } catch (e) {
-    return d;
-  }
-};
-const lsSet = (k, v) => {
-  try {
-    localStorage.setItem(k, v);
-  } catch (e) {}
-  if (bkLsKey(k)) bkDirty();
-};
-const lsJson = k => {
-  try {
-    return JSON.parse(lsGet(k, '{}')) || {};
-  } catch (e) {
-    return {};
-  }
-};
 let payClassMemo = lsJson('payClassByName'); // 이름 → 학급
 let payBankMemo = lsJson('payBankByName'); // 이름 → 고친 은행명
 

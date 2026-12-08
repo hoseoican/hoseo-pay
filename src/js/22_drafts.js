@@ -548,12 +548,7 @@ async function gianTidyOpen(preset) {
     return;
   }
   const ymsTxt = o => (o.yms.size ? srMonths([...o.yms]) : '–');
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
+  const d = dlgGet('tmDlg');
   d.classList.add('tidy');
   const bizName = biz === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육';
   d.innerHTML = `<h3>기안 정리 <small>${esc(bizName)} · 강사료</small></h3>
@@ -754,13 +749,7 @@ async function gianTidyOpen(preset) {
 }
 /* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료는 기안별 금액의 합(insOf), 합산하면 고용보험 기준이 달라지는 사람은 알림 ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
-var insXSel = (() => {
-  try {
-    return JSON.parse(localStorage.getItem('insXSel') || '{}');
-  } catch (e) {
-    return {};
-  }
-})();
+var insXSel = lsJson('insXSel');
 var insXCache = {},
   insXBusy = '';
 function insXKey() {
@@ -912,9 +901,7 @@ $('insX').addEventListener('change', e => {
   if (x.checked) cur.add(x.dataset.ix);
   else cur.delete(x.dataset.ix);
   insXSel[key] = [...cur];
-  try {
-    localStorage.setItem('insXSel', JSON.stringify(insXSel));
-  } catch (er) {}
+  lsSet('insXSel', JSON.stringify(insXSel));
   render();
   showMsg(
     cur.size
@@ -1059,9 +1046,7 @@ function rvToStat(name, k) {
 function rvToLessons(name, k) {
   rvRec = null;
   editView = 'les';
-  try {
-    localStorage.setItem('editView', editView);
-  } catch (er) {}
+  lsSet('editView', editView);
   rvMode('edit');
   gianOpenEntry(name, 'man');
   work.ym = k;
@@ -1071,9 +1056,8 @@ function rvToLessons(name, k) {
   render();
   showMsg(`「${name}」 ${ymText(k)} 수기 입력 화면을 열었습니다. 수업을 넣은 뒤 「내역 검토」로 돌아오면 그 달 내역이 나옵니다.`);
 }
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('[data-rvact]');
-  if (!b || !rvRecOn()) return;
+onPaper('click', '[data-rvact]', b => {
+  if (!rvRecOn()) return;
   const { name, ym } = rvRec,
     a = b.dataset.rvact;
   if (a === 'stat') rvToStat(name, ym);
@@ -1394,9 +1378,7 @@ function srGo(k, key, gian) {
       .sort();
     const view = k === 'p' ? 'ros' : 'les';
     editView = view;
-    try {
-      localStorage.setItem('editView', editView);
-    } catch (er) {}
+    lsSet('editView', editView);
     if (k === 'p') rosView = 'cur';
     if (mode !== 'edit') {
       const r = document.querySelector('#modes input[value="edit"]');

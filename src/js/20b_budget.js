@@ -256,13 +256,7 @@ async function bgSetOpen() {
     base = bgBase(),
     B = bgGet(H, part, base),
     KN = isFee() ? '자문료' : '강사료';
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'per bgdlg';
+  const d = dlgGet('tmDlg', 'per bgdlg');
   d.innerHTML = `<h3>예산 설정 · ${base}학년도 ${KN}</h3>
     <p class="td-sub">${esc(bizName())} · 사업별로 강사료와 자문료 예산을 따로 둡니다. 금액은 청구액(세전) 기준입니다.</p>
     <label class="bg-f">비목 <input id="bgL" value="${eAttr((B && B.label) || BG_LABEL[part])}"></label>
@@ -359,10 +353,7 @@ function bgToggleM(k) {
     if (r) r.focus();
   });
 }
-$('paper').addEventListener('click', e => {
-  if (mode !== 'stat') return;
-  const t = e.target.closest('[data-bgset],[data-bgadd],[data-bgdel],[data-bgm]');
-  if (!t) return;
+onPaper('click', '[data-bgset],[data-bgadd],[data-bgdel],[data-bgm]', 'stat', t => {
   if (t.dataset.bgm) bgToggleM(t.dataset.bgm);
   else if (t.dataset.bgset) bgSetOpen();
   else if (t.dataset.bgadd) bgExtraAdd(t);

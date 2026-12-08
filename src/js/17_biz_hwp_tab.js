@@ -209,9 +209,7 @@ $('hwWipeAll').addEventListener('click', () => {
   updateDropText();
   render();
 });
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-hw="del"]');
-  if (!b || mode !== 'hwp') return;
+onPaper('click', 'button[data-hw="del"]', 'hwp', b => {
   const a = hwList[+b.dataset.i];
   if (!a || !confirm(`${a.name} 강사의 신청서(${a.program} · ${a.role} · ${fmtN(a.amt)}원)를 삭제할까요?`)) return;
   aisw.apps = aisw.apps.filter(x => x !== a);
@@ -330,9 +328,7 @@ function cvTableHtml() {
     <div class="payscroll"><table class="data m-pay" style="min-width:1100px"><colgroup><col style="width:7%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:19%"><col style="width:31%"><col style="width:8%"><col style="width:4%"><col style="width:4%"></colgroup><thead><tr><th>성명</th><th>개인식별번호</th><th>직위/직책</th><th>전공</th><th>학력</th><th>경력</th><th>받은 파일</th><th></th><th></th></tr></thead>
     <tbody>${cvEditKey === '' ? editor('', {}) : ''}${body || (cvEditKey === '' ? '' : '<tr><td colspan="9" class="c" style="color:#64748b">아직 저장된 이력 정보가 없습니다</td></tr>')}</tbody></table></div>`;
 }
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-cv]');
-  if (!b || mode !== 'hwp') return;
+onPaper('click', 'button[data-cv]', 'hwp', b => {
   const act = b.dataset.cv,
     k = b.dataset.k;
   aisw.cv = aisw.cv || {};

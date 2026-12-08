@@ -1078,7 +1078,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.08-2';
+const APP_VERSION = '2026.12.08-3';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -1107,6 +1107,35 @@ function noZip() {
   alert('압축 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
   return true;
 }
+/* --- 브라우저 설정(localStorage): 모든 읽기·쓰기는 이 함수들로. 막힌 브라우저에서도 멈추지 않고, 백업 대상 키를 바꾸면 자동 백업 예약 --- */
+function lsGet(k, d = null) {
+  try {
+    const v = localStorage.getItem(k);
+    return v === null ? d : v;
+  } catch (e) {
+    return d;
+  }
+}
+function lsSet(k, v) {
+  try {
+    localStorage.setItem(k, v);
+  } catch (e) {}
+  if (typeof bkLsKey === 'function' && bkLsKey(k)) bkDirty();
+}
+function lsDel(k) {
+  try {
+    localStorage.removeItem(k);
+  } catch (e) {}
+  if (typeof bkLsKey === 'function' && bkLsKey(k)) bkDirty();
+}
+function lsJson(k, d = {}) {
+  try {
+    return JSON.parse(lsGet(k, 'null')) || d;
+  } catch (e) {
+    return d;
+  }
+}
+const lsSetJson = (k, v) => lsSet(k, JSON.stringify(v));
 // 예상하지 못한 오류가 나면 조용히 멈추지 않고 상태 줄에 알림
 function showErr(e) {
   try {
@@ -1130,6 +1159,27 @@ let biz = 'nb',
 let aisw = { ym: '', apps: [] };
 const titles = { info: '2026년 10월 강사료 강사정보', days: '' };
 const $ = id => document.getElementById(id);
+// 화면(#paper) 안의 요소 이벤트: 누른 곳에서 sel에 맞는 요소를 찾아 fn(요소, 이벤트)
+// onPaper('click', sel, fn) · 그 화면에서만: onPaper('click', sel, 'stat', fn)
+function onPaper(type, sel, onlyMode, fn) {
+  if (typeof onlyMode === 'function') [fn, onlyMode] = [onlyMode, null];
+  $('paper').addEventListener(type, e => {
+    if (onlyMode && mode !== onlyMode) return;
+    const t = e.target.closest && e.target.closest(sel);
+    if (t) fn(t, e);
+  });
+}
+// 대화창: 같은 id의 <dialog>가 없으면 만들고 돌려줌. cls를 주면 class를 그것으로 바꿈
+function dlgGet(id = 'tmDlg', cls) {
+  let d = $(id);
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = id;
+    document.body.appendChild(d);
+  }
+  if (cls !== undefined) d.className = cls;
+  return d;
+}
 const canPick = typeof window.showSaveFilePicker === 'function';
 $('title').value = titles.info;
 // 제목 기본값 = 불러온 파일 이름(확장자 제외). 강사정보·월별 수업일수 모두. 직접 고친 제목은 다른 파일을 불러오기 전까지 유지
@@ -1192,13 +1242,9 @@ if (!canPick) {
     '이 브라우저는 폴더 고르기를 지원하지 않아 [다운로드] 폴더에 위 파일명으로 저장됩니다. (크롬·엣지에서는 폴더·파일명을 직접 고를 수 있습니다)';
 } else {
   // 기본값 = 꺼짐([다운로드] 폴더로 저장 → 다운로드 기록에 남음). 이 PC에서 직접 켠 적이 있으면 그 값을 기억
-  try {
-    if (localStorage.getItem('pickSave') === '1') $('pick').checked = true;
-  } catch (e) {}
+  if (lsGet('pickSave') === '1') $('pick').checked = true;
   $('pick').addEventListener('change', () => {
-    try {
-      localStorage.setItem('pickSave', $('pick').checked ? '1' : '0');
-    } catch (e) {}
+    lsSet('pickSave', $('pick').checked ? '1' : '0');
   });
 }
 // 엑셀 기능에 필요한 라이브러리(인터넷에서 받아 옴)를 못 불러왔으면 처음부터 알림
@@ -1273,23 +1319,17 @@ function setMode(m) {
   if (isReview(m)) {
     $('navReview').classList.add('on');
     lastReview = m;
-    try {
-      localStorage.setItem('lastReview', m);
-    } catch (e) {}
+    lsSet('lastReview', m);
   }
   if (isReg(m)) {
     $('navReg').classList.add('on');
     lastReg = m;
-    try {
-      localStorage.setItem('lastReg', m);
-    } catch (e) {}
+    lsSet('lastReg', m);
   }
   if (isPay(m)) {
     $('navPay').classList.add('on');
     lastPay = m;
-    try {
-      localStorage.setItem('lastPay', m);
-    } catch (e) {}
+    lsSet('lastPay', m);
   }
   revFlow();
   $('title').value = m === 'info' || m === 'days' ? curTitle() : (titles[m] ?? '');
@@ -1328,9 +1368,7 @@ function setMode(m) {
   if (app) appDefaults();
   $('viewRow').style.display = plain ? 'none' : 'flex';
   modeChrome(m);
-  try {
-    localStorage.setItem('lastMode', m);
-  } catch (e) {} // 다시 접속하면 마지막 화면으로
+  lsSet('lastMode', m); // 다시 접속하면 마지막 화면으로
   updateDropText();
   showSaveInfo(); // 저장 안내 줄은 탭마다 따로
 }
@@ -3240,12 +3278,7 @@ function renderFileList() {
 }
 
 /* 취합 파일 없이 불러온 파일(또는 입력 자료) 하나만 쓸 때도 그룹명(J열)을 고칠 수 있게 — 파일 이름별로 기억 */
-let insGroupMemo = {};
-try {
-  insGroupMemo = JSON.parse(localStorage.getItem('insGroupByFile') || '{}') || {};
-} catch (e) {
-  insGroupMemo = {};
-}
+let insGroupMemo = lsJson('insGroupByFile');
 // 그룹명을 정할 이름: 불러온 파일 이름, 입력 자료면 「2026년 10월 사업명.xlsx」
 const singleSrcName = () => loadedFname || singleText.replace(/^\s*(.*?)\s+—.*$/, '$1');
 const singleKey = () => (srcInternal ? '입력 자료:' : '') + (loadedFname || singleSrcName());
@@ -3320,24 +3353,17 @@ function ratePct() {
 }
 const getRate = () => Math.round(ratePct() * 1000) / 100000; // 19.3 → 0.193
 const rateLabel = () => String(Math.round(ratePct() * 1000) / 1000); // 19.3 → "19.3"
-try {
-  const sv = localStorage.getItem('insRatePct');
-  if (sv) $('rate').value = sv;
-} catch (e) {}
+if (lsGet('insRatePct')) $('rate').value = lsGet('insRatePct');
 $('rate').addEventListener('input', () => {
   const ok = String(ratePct()) === String(parseFloat($('rate').value));
   $('rate').style.borderColor = ok ? '' : '#dc2626';
-  try {
-    localStorage.setItem('insRatePct', $('rate').value);
-  } catch (e) {}
+  lsSet('insRatePct', $('rate').value);
   render();
 });
 $('rateReset').addEventListener('click', () => {
   $('rate').value = RATE_DEFAULT;
   $('rate').style.borderColor = '';
-  try {
-    localStorage.removeItem('insRatePct');
-  } catch (e) {}
+  lsDel('insRatePct');
   render();
 });
 const rdown10 = x => Math.floor(x / 10 + 1e-9) * 10;
@@ -3631,27 +3657,6 @@ function fillInsSheet(wbx, groups) {
    ===================================================================== */
 const PAY_FMT_DEFAULT = '<25.P4C.25.N2>_{지출일}_앵커늘봄_외부인건비(지자체)_{월}월_{이름}({학급}_2학기)';
 let payTpl = null; // { name, buf, wb, banks: Map(은행명→코드), rate76 }
-const lsGet = (k, d) => {
-  try {
-    const v = localStorage.getItem(k);
-    return v === null ? d : v;
-  } catch (e) {
-    return d;
-  }
-};
-const lsSet = (k, v) => {
-  try {
-    localStorage.setItem(k, v);
-  } catch (e) {}
-  if (bkLsKey(k)) bkDirty();
-};
-const lsJson = k => {
-  try {
-    return JSON.parse(lsGet(k, '{}')) || {};
-  } catch (e) {
-    return {};
-  }
-};
 let payClassMemo = lsJson('payClassByName'); // 이름 → 학급
 let payBankMemo = lsJson('payBankByName'); // 이름 → 고친 은행명
 
@@ -5619,10 +5624,8 @@ function updBulk() {
   });
 }
 let bulkLast = { les: -1, ros: -1 };
-$('paper').addEventListener('click', e => {
+onPaper('click', 'input.bsel', 'edit', (c, e) => {
   // Shift 누르고 클릭하면 범위 선택
-  const c = e.target.closest('input.bsel');
-  if (!c || mode !== 'edit') return;
   const t = c.dataset.bs,
     i = +c.dataset.i,
     rows = bulkRows(t),
@@ -5643,9 +5646,7 @@ $('paper').addEventListener('click', e => {
   bulkLast[t] = i;
   updBulk();
 });
-$('paper').addEventListener('change', e => {
-  const a = e.target.closest('input.bsel-all');
-  if (!a) return;
+onPaper('change', 'input.bsel-all', a => {
   const t = a.dataset.bs,
     rows = bulkRows(t),
     S = bulkSel(t);
@@ -5656,9 +5657,7 @@ $('paper').addEventListener('change', e => {
   });
   updBulk();
 });
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-bulk-act]');
-  if (!b) return;
+onPaper('click', 'button[data-bulk-act]', b => {
   const t = b.dataset.bs,
     rows = bulkRows(t),
     S = bulkSel(t),
@@ -5807,9 +5806,7 @@ $('paper').addEventListener('focusin', e => {
     updateEditCalc();
   }
 });
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]');
-  if (!b) return;
+onPaper('click', 'button[data-act]', b => {
   const a = b.dataset.act,
     i = +b.dataset.i;
   if (a === 'addLes') {
@@ -6127,13 +6124,7 @@ function lesImpOpen(fname, buf) {
   const noMonth = rows.filter(x => !x.m).length;
   const st = { defM: fm && +fm[1] >= 1 && +fm[1] <= 12 ? +fm[1] : +work.ym.slice(5), sy: fy ? +fy[1] : syOf(work.ym), how: 'add' };
   if (fy && rows.some(x => (x.m || st.defM) <= 2) && !rows.some(x => (x.m || st.defM) >= 3)) st.sy = +fy[1] - 1; // 1·2월만 있는 「2027년 1월」 파일 → 2026학년도
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'tidy limp';
+  const d = dlgGet('tmDlg', 'tidy limp');
   const nSub = rows.filter(x => x.lab === '보조강사').length;
   st.lab = nSub > rows.length / 2 ? '보조강사' : '주강사';
   st.tab = '';
@@ -6541,13 +6532,7 @@ async function gianPeriodOpen(name) {
   const H = await histLoad(),
     p = gianPeriod(name) || {},
     ys = gianYms(name);
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'per';
+  const d = dlgGet('tmDlg', 'per');
   const sug = ys.length ? { from: ys[0], to: ys[ys.length - 1] } : null;
   d.innerHTML = `<h3>${esc(name)} · 운영 기간</h3>
     <p class="td-sub">기간 밖의 빈 달은 수기 입력 타임라인과 내역 검토 월별 띠에서 보이지 않습니다. 기간 밖이라도 수업·처리 현황 기록이 있는 달은 보입니다.</p>
@@ -6773,12 +6758,9 @@ function drawTimeline() {
 $('paper').addEventListener('change', e => {
   if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value;
 });
-$('paper').addEventListener('click', e => {
-  if (mode !== 'edit') return;
-  const b = e.target.closest(
-    '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'
-  );
-  if (!b) return;
+const TL_ACTS =
+  '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'; // 타임라인·운영 기간 버튼
+onPaper('click', TL_ACTS, 'edit', b => {
   if (b.dataset.tlper) {
     gianPeriodOpen(tlName());
     return;
@@ -7108,13 +7090,7 @@ async function rosAutoFill(btn) {
       });
       plan.push({ r, pick, fill });
     });
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'tidy rfill';
+  const d = dlgGet('tmDlg', 'tidy rfill');
   const cntTxt = ROS_F.filter(([f]) => cnt[f])
     .map(([f, l]) => `${l} ${cnt[f]}`)
     .join(' · ');
@@ -7154,12 +7130,7 @@ async function rosPickOpen() {
     alert('전체 명부·엑셀 기안·지급신청서에 강사가 없습니다.');
     return;
   }
-  let d = $('rpDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'rpDlg';
-    document.body.appendChild(d);
-  }
+  const d = dlgGet('rpDlg');
   const draw = q => {
     const mine = new Map(work.roster.filter(r => hasName(r.name)).map(r => [exactName(r.name), r]));
     const l = all.filter(p => !q || p.name.includes(q));
@@ -7214,10 +7185,7 @@ async function rosPickOpen() {
   d.showModal();
   d.querySelector('.rp-q').focus();
 }
-$('paper').addEventListener('click', e => {
-  if (mode !== 'edit') return;
-  const t = e.target.closest('[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="rosPick"],[data-act="rosFill"]');
-  if (!t) return;
+onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="rosPick"],[data-act="rosFill"]', 'edit', t => {
   if (t.dataset.act === 'rosFill') {
     rosAutoFill(t);
     return;
@@ -7253,9 +7221,7 @@ $('paper').addEventListener('input', e => {
     raRender(e.target);
   } // 한글 조합 중에는 다시 그리지 않음(자모가 따로 들어가는 문제) → 조합이 끝나면 그림
 });
-$('paper').addEventListener('change', e => {
-  const s = e.target.closest && e.target.closest('[data-rpick]');
-  if (!s) return;
+onPaper('change', '[data-rpick]', s => {
   const i = document.querySelector(`#paper input[data-rf="${s.dataset.rpick}"]`);
   if (i) i.value = s.value;
 });
@@ -9214,9 +9180,7 @@ $('hwWipeAll').addEventListener('click', () => {
   updateDropText();
   render();
 });
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-hw="del"]');
-  if (!b || mode !== 'hwp') return;
+onPaper('click', 'button[data-hw="del"]', 'hwp', b => {
   const a = hwList[+b.dataset.i];
   if (!a || !confirm(`${a.name} 강사의 신청서(${a.program} · ${a.role} · ${fmtN(a.amt)}원)를 삭제할까요?`)) return;
   aisw.apps = aisw.apps.filter(x => x !== a);
@@ -9335,9 +9299,7 @@ function cvTableHtml() {
     <div class="payscroll"><table class="data m-pay" style="min-width:1100px"><colgroup><col style="width:7%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:19%"><col style="width:31%"><col style="width:8%"><col style="width:4%"><col style="width:4%"></colgroup><thead><tr><th>성명</th><th>개인식별번호</th><th>직위/직책</th><th>전공</th><th>학력</th><th>경력</th><th>받은 파일</th><th></th><th></th></tr></thead>
     <tbody>${cvEditKey === '' ? editor('', {}) : ''}${body || (cvEditKey === '' ? '' : '<tr><td colspan="9" class="c" style="color:#64748b">아직 저장된 이력 정보가 없습니다</td></tr>')}</tbody></table></div>`;
 }
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-cv]');
-  if (!b || mode !== 'hwp') return;
+onPaper('click', 'button[data-cv]', 'hwp', b => {
   const act = b.dataset.cv,
     k = b.dataset.k;
   aisw.cv = aisw.cv || {};
@@ -10076,9 +10038,7 @@ function hwTplInfoText() {
   return t ? `${nm} 양식: <b>${esc(t.name)}</b>` : `<span style="color:#dc2626">${nm} 빈 양식(.hwpx)을 먼저 넣어 주세요</span>`;
 }
 $('hwTplBtn').addEventListener('click', () => $('hwTplFile').click());
-try {
-  $('hwOutCv').checked = localStorage.getItem('hwOutCv') !== '0';
-} catch (e) {}
+$('hwOutCv').checked = lsGet('hwOutCv') !== '0';
 $('hwOutCv').addEventListener('change', () => lsSet('hwOutCv', $('hwOutCv').checked ? '1' : '0'));
 $('hwTplFile').addEventListener('change', async e => {
   const f = e.target.files[0];
@@ -11031,13 +10991,7 @@ const mdText = iso => {
 const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
 /* --- 세부 공제 통계: 소득세(기타소득세)·지방소득세·산재·고용 합계. 공제 합계 = 네 항목의 합, 실지급액 = 청구액 − 공제 합계 --- */
 var statKpiOpen = ''; // 요약 줄에서 펼친 칸: '' | amt(청구액) | ded(공제 합계) | net(실지급액)
-var statDedView = (() => {
-  try {
-    return localStorage.getItem('statDedView') || 'month';
-  } catch (e) {
-    return 'month';
-  }
-})();
+var statDedView = lsGet('statDedView', 'month');
 function dedSum(rows) {
   const o = { n: new Set(rows.filter(r => hasName(r.name)).map(r => r.name)).size, amt: 0, it: 0, lt: 0, ins1: 0, ins2: 0, net: 0 };
   rows.forEach(r => {
@@ -11626,13 +11580,7 @@ async function bgSetOpen() {
     base = bgBase(),
     B = bgGet(H, part, base),
     KN = isFee() ? '자문료' : '강사료';
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'per bgdlg';
+  const d = dlgGet('tmDlg', 'per bgdlg');
   d.innerHTML = `<h3>예산 설정 · ${base}학년도 ${KN}</h3>
     <p class="td-sub">${esc(bizName())} · 사업별로 강사료와 자문료 예산을 따로 둡니다. 금액은 청구액(세전) 기준입니다.</p>
     <label class="bg-f">비목 <input id="bgL" value="${eAttr((B && B.label) || BG_LABEL[part])}"></label>
@@ -11729,10 +11677,7 @@ function bgToggleM(k) {
     if (r) r.focus();
   });
 }
-$('paper').addEventListener('click', e => {
-  if (mode !== 'stat') return;
-  const t = e.target.closest('[data-bgset],[data-bgadd],[data-bgdel],[data-bgm]');
-  if (!t) return;
+onPaper('click', '[data-bgset],[data-bgadd],[data-bgdel],[data-bgm]', 'stat', t => {
   if (t.dataset.bgm) bgToggleM(t.dataset.bgm);
   else if (t.dataset.bgset) bgSetOpen();
   else if (t.dataset.bgadd) bgExtraAdd(t);
@@ -12480,10 +12425,7 @@ $('paper').addEventListener('change', async e => {
     render();
   }
 });
-$('paper').addEventListener('click', async e => {
-  if (mode !== 'stat') return;
-  const t = e.target.closest('button,[data-open],[data-sm],[data-kpi]');
-  if (!t) return;
+onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   if (t.dataset.kpi !== undefined) {
     statKpiOpen = !t.dataset.kpi || statKpiOpen === t.dataset.kpi ? '' : t.dataset.kpi;
     render();
@@ -12516,9 +12458,7 @@ $('paper').addEventListener('click', async e => {
   }
   if (t.dataset.dedv) {
     statDedView = t.dataset.dedv;
-    try {
-      localStorage.setItem('statDedView', statDedView);
-    } catch (er) {}
+    lsSet('statDedView', statDedView);
     render();
     return;
   }
@@ -13328,12 +13268,7 @@ async function gianTidyOpen(preset) {
     return;
   }
   const ymsTxt = o => (o.yms.size ? srMonths([...o.yms]) : '–');
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
+  const d = dlgGet('tmDlg');
   d.classList.add('tidy');
   const bizName = biz === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육';
   d.innerHTML = `<h3>기안 정리 <small>${esc(bizName)} · 강사료</small></h3>
@@ -13534,13 +13469,7 @@ async function gianTidyOpen(preset) {
 }
 /* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료는 기안별 금액의 합(insOf), 합산하면 고용보험 기준이 달라지는 사람은 알림 ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
-var insXSel = (() => {
-  try {
-    return JSON.parse(localStorage.getItem('insXSel') || '{}');
-  } catch (e) {
-    return {};
-  }
-})();
+var insXSel = lsJson('insXSel');
 var insXCache = {},
   insXBusy = '';
 function insXKey() {
@@ -13692,9 +13621,7 @@ $('insX').addEventListener('change', e => {
   if (x.checked) cur.add(x.dataset.ix);
   else cur.delete(x.dataset.ix);
   insXSel[key] = [...cur];
-  try {
-    localStorage.setItem('insXSel', JSON.stringify(insXSel));
-  } catch (er) {}
+  lsSet('insXSel', JSON.stringify(insXSel));
   render();
   showMsg(
     cur.size
@@ -13839,9 +13766,7 @@ function rvToStat(name, k) {
 function rvToLessons(name, k) {
   rvRec = null;
   editView = 'les';
-  try {
-    localStorage.setItem('editView', editView);
-  } catch (er) {}
+  lsSet('editView', editView);
   rvMode('edit');
   gianOpenEntry(name, 'man');
   work.ym = k;
@@ -13851,9 +13776,8 @@ function rvToLessons(name, k) {
   render();
   showMsg(`「${name}」 ${ymText(k)} 수기 입력 화면을 열었습니다. 수업을 넣은 뒤 「내역 검토」로 돌아오면 그 달 내역이 나옵니다.`);
 }
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('[data-rvact]');
-  if (!b || !rvRecOn()) return;
+onPaper('click', '[data-rvact]', b => {
+  if (!rvRecOn()) return;
   const { name, ym } = rvRec,
     a = b.dataset.rvact;
   if (a === 'stat') rvToStat(name, ym);
@@ -14174,9 +14098,7 @@ function srGo(k, key, gian) {
       .sort();
     const view = k === 'p' ? 'ros' : 'les';
     editView = view;
-    try {
-      localStorage.setItem('editView', editView);
-    } catch (er) {}
+    lsSet('editView', editView);
     if (k === 'p') rosView = 'cur';
     if (mode !== 'edit') {
       const r = document.querySelector('#modes input[value="edit"]');
@@ -14553,12 +14475,7 @@ async function histToManual() {
     alert('수기 입력에 추가할 새 기안이 없습니다. (처리 현황의 기안이 이미 모두 수기 입력 기안에 있습니다)');
     return;
   }
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
+  const d = dlgGet('tmDlg');
   d.innerHTML = `<h3>기안을 수기 입력에 추가</h3>
     <div class="tm-list">${list.map(([k, o]) => `<label><input type="checkbox" value="${eAttr(k)}" checked>${esc(k)}<small>${ymText(o.last)} · 강사 ${o.names.length}명</small></label>`).join('')}</div>
     <div class="tm-act"><label><input type="checkbox" id="tmNames" checked> 마지막 달 강사 이름 넣기</label><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">추가</button></div>`;
@@ -14609,29 +14526,18 @@ var REVIEW_KINDS = {
 function isReview(m) {
   return ['info', 'days', 'ins', 'acq'].includes(m);
 }
-var lastReview = 'info';
-try {
-  const v = localStorage.getItem('lastReview');
-  if (isReview(v)) lastReview = v;
-} catch (e) {}
+var lastReview = isReview(lsGet('lastReview')) ? lsGet('lastReview') : 'info';
 // 자료 등록: 왼쪽 메뉴 하나 + 위쪽 단계 막대(지급신청서 등록 · 수기 입력)
 var REG = [
   ['edit', '입력', '수기 입력'],
   ['ros', '명부', '강사 명부'],
   ['hwp', '등록', '지급신청서 등록']
 ];
-var editView = 'les';
-try {
-  if (localStorage.getItem('editView') === 'ros') editView = 'ros';
-} catch (e) {} // 수기 입력 화면: les = 수업, ros = 강사 명부
+var editView = lsGet('editView') === 'ros' ? 'ros' : 'les'; // 수기 입력 화면: les = 수업, ros = 강사 명부
 function isReg(m) {
   return m === 'hwp' || m === 'edit';
 }
-var lastReg = 'edit';
-try {
-  const v = localStorage.getItem('lastReg');
-  if (isReg(v)) lastReg = v;
-} catch (e) {}
+var lastReg = isReg(lsGet('lastReg')) ? lsGet('lastReg') : 'edit';
 // 지급 청구: 왼쪽 메뉴 하나 + 위쪽 단계 막대(대량청구 일괄등록 · 지급신청서(증빙) · 인력 등록), 강사료·자문료 모두
 var PAY_STEPS = [
   ['pay', '청구', '대량청구 일괄등록'],
@@ -14642,11 +14548,7 @@ var PAY_KINDS = { pay: ['대량청구 일괄등록'], app: ['지급신청서(증
 function isPay(m) {
   return ['pay', 'app', 'reg'].includes(m);
 }
-var lastPay = 'pay';
-try {
-  const v = localStorage.getItem('lastPay');
-  if (isPay(v)) lastPay = v;
-} catch (e) {}
+var lastPay = isPay(lsGet('lastPay')) ? lsGet('lastPay') : 'pay';
 function revFlow() {
   const el = $('revFlow');
   if (!el || typeof REVIEW === 'undefined' || !REVIEW || printing) return; // 강사정보 계산 중(captureInfoRows)에는 건드리지 않음
@@ -14719,9 +14621,7 @@ $('revFlow').addEventListener('click', e => {
   if (v === 'edit' || v === 'ros') {
     // 수기 입력 / 강사 명부 = 같은 화면의 두 보기
     editView = v === 'ros' ? 'ros' : 'les';
-    try {
-      localStorage.setItem('editView', editView);
-    } catch (e) {}
+    lsSet('editView', editView);
     if (mode === 'edit') {
       modeChrome('edit');
       render();
@@ -14751,17 +14651,9 @@ function bkLsKey(k) {
   );
 }
 function bkCfg() {
-  try {
-    return Object.assign({ mode: 'off', last: '' }, JSON.parse(localStorage.getItem('bkCfg') || '{}'));
-  } catch (e) {
-    return { mode: 'off', last: '' };
-  }
+  return { mode: 'off', last: '', ...lsJson('bkCfg') };
 }
-const bkCfgSet = c => {
-  try {
-    localStorage.setItem('bkCfg', JSON.stringify(c));
-  } catch (e) {}
-};
+const bkCfgSet = c => lsSetJson('bkCfg', c);
 function bkDay(d = new Date()) {
   const z = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
@@ -14829,13 +14721,12 @@ async function bkDec(v, zip) {
    암호화 백업 파일(.zip): backup-info.json(개인정보 없는 요약 + 키 확인값) + backup.enc(IV 16 + 암호문 + MAC 32, 속은 예전 형식 백업 zip) */
 const BK_KEY_LS = 'bkKey';
 const bkCryptoOk = () => !!(window.crypto && crypto.subtle);
-const bkKeyText = () => {
-  try {
-    return localStorage.getItem(BK_KEY_LS) || '';
-  } catch (e) {
-    return '';
-  }
-};
+const bkKeyText = () => lsGet(BK_KEY_LS, '');
+const bkKeyNorm = t =>
+  'HPK1-' +
+  String(t)
+    .replace(/\s+/g, '')
+    .replace(/^HPK1-/i, ''); // 붙여 넣은 키 → 저장 형식
 function bkKeyBytes(t) {
   const s = String(t || '')
     .replace(/\s+/g, '')
@@ -14934,9 +14825,7 @@ async function bkDecryptZip(zip, f, keyText, mode) {
   const ab = await bkUnseal(await ef.async('arraybuffer'), K);
   bkAskHide();
   if (keyText && !mine && confirm(`이 백업 키(키 확인값 ${K.kid})를 이 PC에도 저장할까요?\n저장하면 이후 이 PC의 백업도 같은 키로 암호화됩니다.`)) {
-    try {
-      localStorage.setItem(BK_KEY_LS, 'HPK1-' + keyText.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
-    } catch (e) {}
+    lsSet(BK_KEY_LS, bkKeyNorm(keyText));
     await bkKeyRender();
   }
   return { ab, info: I };
@@ -15077,7 +14966,7 @@ $('bkKeyNew').addEventListener('click', async () => {
   try {
     const kt = bkKeyNewText(),
       kid = (await bkKeys(bkKeyBytes(kt))).kid;
-    localStorage.setItem(BK_KEY_LS, kt);
+    localStorage.setItem(BK_KEY_LS, kt); // 저장 실패를 알리려고 lsSet 대신 직접
     await bkKeyRender();
     bkKeyBox(kt, kid, true);
     bkMsg('');
@@ -15100,9 +14989,7 @@ $('bkKeyDel').addEventListener('click', async () => {
     )
   )
     return;
-  try {
-    localStorage.removeItem(BK_KEY_LS);
-  } catch (e) {}
+  lsDel(BK_KEY_LS);
   $('bkKeyShow').hidden = true;
   $('bkKeyShow').innerHTML = '';
   await bkKeyRender();
@@ -15129,7 +15016,7 @@ $('bkAskOk').addEventListener('click', async () => {
     if (bkKeyText()) return;
     try {
       const kid = (await bkKeys(raw)).kid;
-      localStorage.setItem(BK_KEY_LS, 'HPK1-' + t.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
+      localStorage.setItem(BK_KEY_LS, bkKeyNorm(t)); // 저장 실패를 알리려고 lsSet 대신 직접(실패하면 catch로)
       bkAskHide();
       await bkKeyRender();
       bkMsg(`백업 키를 저장했습니다(키 확인값 ${kid}). 이후 이 PC의 백업도 이 키로 암호화됩니다.`);
@@ -15480,10 +15367,7 @@ setTimeout(() => {
 if (lsGet('payKind', 'lec') === 'fee') setAppPart('fee');
 // 처음 접속: 「지급신청서 등록」 / 다시 접속: 마지막에 보던 화면
 (() => {
-  let m = 'edit';
-  try {
-    m = localStorage.getItem('lastMode') || 'edit';
-  } catch (e) {}
+  let m = lsGet('lastMode', 'edit');
   if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = isFee() ? 'hwp' : 'edit';
   setMode(m);
 })();

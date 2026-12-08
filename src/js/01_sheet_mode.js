@@ -46,23 +46,17 @@ function setMode(m) {
   if (isReview(m)) {
     $('navReview').classList.add('on');
     lastReview = m;
-    try {
-      localStorage.setItem('lastReview', m);
-    } catch (e) {}
+    lsSet('lastReview', m);
   }
   if (isReg(m)) {
     $('navReg').classList.add('on');
     lastReg = m;
-    try {
-      localStorage.setItem('lastReg', m);
-    } catch (e) {}
+    lsSet('lastReg', m);
   }
   if (isPay(m)) {
     $('navPay').classList.add('on');
     lastPay = m;
-    try {
-      localStorage.setItem('lastPay', m);
-    } catch (e) {}
+    lsSet('lastPay', m);
   }
   revFlow();
   $('title').value = m === 'info' || m === 'days' ? curTitle() : (titles[m] ?? '');
@@ -101,9 +95,7 @@ function setMode(m) {
   if (app) appDefaults();
   $('viewRow').style.display = plain ? 'none' : 'flex';
   modeChrome(m);
-  try {
-    localStorage.setItem('lastMode', m);
-  } catch (e) {} // 다시 접속하면 마지막 화면으로
+  lsSet('lastMode', m); // 다시 접속하면 마지막 화면으로
   updateDropText();
   showSaveInfo(); // 저장 안내 줄은 탭마다 따로
 }

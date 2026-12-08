@@ -255,12 +255,7 @@ async function histToManual() {
     alert('수기 입력에 추가할 새 기안이 없습니다. (처리 현황의 기안이 이미 모두 수기 입력 기안에 있습니다)');
     return;
   }
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
+  const d = dlgGet('tmDlg');
   d.innerHTML = `<h3>기안을 수기 입력에 추가</h3>
     <div class="tm-list">${list.map(([k, o]) => `<label><input type="checkbox" value="${eAttr(k)}" checked>${esc(k)}<small>${ymText(o.last)} · 강사 ${o.names.length}명</small></label>`).join('')}</div>
     <div class="tm-act"><label><input type="checkbox" id="tmNames" checked> 마지막 달 강사 이름 넣기</label><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">추가</button></div>`;
@@ -311,29 +306,18 @@ var REVIEW_KINDS = {
 function isReview(m) {
   return ['info', 'days', 'ins', 'acq'].includes(m);
 }
-var lastReview = 'info';
-try {
-  const v = localStorage.getItem('lastReview');
-  if (isReview(v)) lastReview = v;
-} catch (e) {}
+var lastReview = isReview(lsGet('lastReview')) ? lsGet('lastReview') : 'info';
 // 자료 등록: 왼쪽 메뉴 하나 + 위쪽 단계 막대(지급신청서 등록 · 수기 입력)
 var REG = [
   ['edit', '입력', '수기 입력'],
   ['ros', '명부', '강사 명부'],
   ['hwp', '등록', '지급신청서 등록']
 ];
-var editView = 'les';
-try {
-  if (localStorage.getItem('editView') === 'ros') editView = 'ros';
-} catch (e) {} // 수기 입력 화면: les = 수업, ros = 강사 명부
+var editView = lsGet('editView') === 'ros' ? 'ros' : 'les'; // 수기 입력 화면: les = 수업, ros = 강사 명부
 function isReg(m) {
   return m === 'hwp' || m === 'edit';
 }
-var lastReg = 'edit';
-try {
-  const v = localStorage.getItem('lastReg');
-  if (isReg(v)) lastReg = v;
-} catch (e) {}
+var lastReg = isReg(lsGet('lastReg')) ? lsGet('lastReg') : 'edit';
 // 지급 청구: 왼쪽 메뉴 하나 + 위쪽 단계 막대(대량청구 일괄등록 · 지급신청서(증빙) · 인력 등록), 강사료·자문료 모두
 var PAY_STEPS = [
   ['pay', '청구', '대량청구 일괄등록'],
@@ -344,11 +328,7 @@ var PAY_KINDS = { pay: ['대량청구 일괄등록'], app: ['지급신청서(증
 function isPay(m) {
   return ['pay', 'app', 'reg'].includes(m);
 }
-var lastPay = 'pay';
-try {
-  const v = localStorage.getItem('lastPay');
-  if (isPay(v)) lastPay = v;
-} catch (e) {}
+var lastPay = isPay(lsGet('lastPay')) ? lsGet('lastPay') : 'pay';
 function revFlow() {
   const el = $('revFlow');
   if (!el || typeof REVIEW === 'undefined' || !REVIEW || printing) return; // 강사정보 계산 중(captureInfoRows)에는 건드리지 않음
@@ -421,9 +401,7 @@ $('revFlow').addEventListener('click', e => {
   if (v === 'edit' || v === 'ros') {
     // 수기 입력 / 강사 명부 = 같은 화면의 두 보기
     editView = v === 'ros' ? 'ros' : 'les';
-    try {
-      localStorage.setItem('editView', editView);
-    } catch (e) {}
+    lsSet('editView', editView);
     if (mode === 'edit') {
       modeChrome('edit');
       render();

@@ -709,10 +709,7 @@ $('paper').addEventListener('change', async e => {
     render();
   }
 });
-$('paper').addEventListener('click', async e => {
-  if (mode !== 'stat') return;
-  const t = e.target.closest('button,[data-open],[data-sm],[data-kpi]');
-  if (!t) return;
+onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   if (t.dataset.kpi !== undefined) {
     statKpiOpen = !t.dataset.kpi || statKpiOpen === t.dataset.kpi ? '' : t.dataset.kpi;
     render();
@@ -745,9 +742,7 @@ $('paper').addEventListener('click', async e => {
   }
   if (t.dataset.dedv) {
     statDedView = t.dataset.dedv;
-    try {
-      localStorage.setItem('statDedView', statDedView);
-    } catch (er) {}
+    lsSet('statDedView', statDedView);
     render();
     return;
   }

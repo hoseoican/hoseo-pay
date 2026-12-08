@@ -128,13 +128,7 @@ function lesImpOpen(fname, buf) {
   const noMonth = rows.filter(x => !x.m).length;
   const st = { defM: fm && +fm[1] >= 1 && +fm[1] <= 12 ? +fm[1] : +work.ym.slice(5), sy: fy ? +fy[1] : syOf(work.ym), how: 'add' };
   if (fy && rows.some(x => (x.m || st.defM) <= 2) && !rows.some(x => (x.m || st.defM) >= 3)) st.sy = +fy[1] - 1; // 1·2월만 있는 「2027년 1월」 파일 → 2026학년도
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'tidy limp';
+  const d = dlgGet('tmDlg', 'tidy limp');
   const nSub = rows.filter(x => x.lab === '보조강사').length;
   st.lab = nSub > rows.length / 2 ? '보조강사' : '주강사';
   st.tab = '';

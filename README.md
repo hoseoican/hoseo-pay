@@ -17,7 +17,7 @@ src/index.html           틀: <head>, 외부 라이브러리(XLSX·ExcelJS·JSZi
 src/css/app.css          화면 디자인(인쇄·저장 문서는 흑백·맑은 고딕)
 src/html/body.html       화면 틀(왼쪽 메뉴·각 탭의 입력칸·대화창)
 src/js/                  스크립트 — 번호 순서대로 하나로 합쳐져 같은 전역 범위에서 실행
-  00_core.js               버전, 공통 함수(showMsg 상태 줄 알림 · busyBtn 「저장 중…」 버튼), 시작 준비
+  00_core.js               버전, 공통 함수(showMsg 상태 줄 알림 · busyBtn 「저장 중…」 버튼 · lsGet/lsSet/lsDel/lsJson/lsSetJson 브라우저 설정 · dlgGet 대화창 · onPaper 화면 안 버튼 이벤트), 시작 준비
   01_sheet_mode.js         시트 판별, 탭(모드) 전환, 화면 머리
   02_load_preview.js       엑셀 불러오기, 미리보기 체크박스, 성명 조회
   03_excel_export.js       엑셀 저장: 강사 인적사항·월별 출강 내역 시트 채우기, 통합 엑셀
@@ -56,3 +56,8 @@ tests/                   playwright 회귀 시험
 - 상태 줄 알림은 `showMsg(글, 색)`, 오래 걸리는 버튼은 `busyBtn(버튼, '저장 중…')`, 위험한 작업은 `confirm(…)`으로 한 번 더 묻기.
 - 화면 글자는 업무 용어, 설명은 ⓘ 툴팁(`.hint.tip`). 화면에서는 「개인식별번호」(저장 문서 열 이름은 공식 양식 그대로).
 - 저장 자료(IndexedDB) 형식은 더하기만 하고, 예전 형식도 읽히게 둡니다.
+
+## 공통 함수 규칙 (코드 정리 1단계, 2026.12.08)
+- 브라우저 설정은 `lsGet/lsSet/lsDel/lsJson/lsSetJson`만 씁니다(백업 대상 키를 바꾸면 자동 백업 예약). `localStorage`를 직접 쓰는 곳은 백업·복원 내부와 백업 키 저장(실패를 알려야 함)뿐입니다.
+- 대화창은 `dlgGet(id, class)`로 얻습니다.
+- 화면(#paper) 안 버튼 처리는 `onPaper('click', 선택자, [화면], (요소, 이벤트) => …)`로 기능 파일 안에 둡니다. 선택자가 길면 이름을 붙입니다(예: `TL_ACTS`).

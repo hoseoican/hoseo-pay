@@ -176,12 +176,7 @@ function renderFileList() {
 }
 
 /* 취합 파일 없이 불러온 파일(또는 입력 자료) 하나만 쓸 때도 그룹명(J열)을 고칠 수 있게 — 파일 이름별로 기억 */
-let insGroupMemo = {};
-try {
-  insGroupMemo = JSON.parse(localStorage.getItem('insGroupByFile') || '{}') || {};
-} catch (e) {
-  insGroupMemo = {};
-}
+let insGroupMemo = lsJson('insGroupByFile');
 // 그룹명을 정할 이름: 불러온 파일 이름, 입력 자료면 「2026년 10월 사업명.xlsx」
 const singleSrcName = () => loadedFname || singleText.replace(/^\s*(.*?)\s+—.*$/, '$1');
 const singleKey = () => (srcInternal ? '입력 자료:' : '') + (loadedFname || singleSrcName());
@@ -256,24 +251,17 @@ function ratePct() {
 }
 const getRate = () => Math.round(ratePct() * 1000) / 100000; // 19.3 → 0.193
 const rateLabel = () => String(Math.round(ratePct() * 1000) / 1000); // 19.3 → "19.3"
-try {
-  const sv = localStorage.getItem('insRatePct');
-  if (sv) $('rate').value = sv;
-} catch (e) {}
+if (lsGet('insRatePct')) $('rate').value = lsGet('insRatePct');
 $('rate').addEventListener('input', () => {
   const ok = String(ratePct()) === String(parseFloat($('rate').value));
   $('rate').style.borderColor = ok ? '' : '#dc2626';
-  try {
-    localStorage.setItem('insRatePct', $('rate').value);
-  } catch (e) {}
+  lsSet('insRatePct', $('rate').value);
   render();
 });
 $('rateReset').addEventListener('click', () => {
   $('rate').value = RATE_DEFAULT;
   $('rate').style.borderColor = '';
-  try {
-    localStorage.removeItem('insRatePct');
-  } catch (e) {}
+  lsDel('insRatePct');
   render();
 });
 const rdown10 = x => Math.floor(x / 10 + 1e-9) * 10;

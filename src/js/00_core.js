@@ -1,5 +1,5 @@
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.08-2';
+const APP_VERSION = '2026.12.08-3';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -28,6 +28,35 @@ function noZip() {
   alert('압축 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
   return true;
 }
+/* --- 브라우저 설정(localStorage): 모든 읽기·쓰기는 이 함수들로. 막힌 브라우저에서도 멈추지 않고, 백업 대상 키를 바꾸면 자동 백업 예약 --- */
+function lsGet(k, d = null) {
+  try {
+    const v = localStorage.getItem(k);
+    return v === null ? d : v;
+  } catch (e) {
+    return d;
+  }
+}
+function lsSet(k, v) {
+  try {
+    localStorage.setItem(k, v);
+  } catch (e) {}
+  if (typeof bkLsKey === 'function' && bkLsKey(k)) bkDirty();
+}
+function lsDel(k) {
+  try {
+    localStorage.removeItem(k);
+  } catch (e) {}
+  if (typeof bkLsKey === 'function' && bkLsKey(k)) bkDirty();
+}
+function lsJson(k, d = {}) {
+  try {
+    return JSON.parse(lsGet(k, 'null')) || d;
+  } catch (e) {
+    return d;
+  }
+}
+const lsSetJson = (k, v) => lsSet(k, JSON.stringify(v));
 // 예상하지 못한 오류가 나면 조용히 멈추지 않고 상태 줄에 알림
 function showErr(e) {
   try {
@@ -51,6 +80,27 @@ let biz = 'nb',
 let aisw = { ym: '', apps: [] };
 const titles = { info: '2026년 10월 강사료 강사정보', days: '' };
 const $ = id => document.getElementById(id);
+// 화면(#paper) 안의 요소 이벤트: 누른 곳에서 sel에 맞는 요소를 찾아 fn(요소, 이벤트)
+// onPaper('click', sel, fn) · 그 화면에서만: onPaper('click', sel, 'stat', fn)
+function onPaper(type, sel, onlyMode, fn) {
+  if (typeof onlyMode === 'function') [fn, onlyMode] = [onlyMode, null];
+  $('paper').addEventListener(type, e => {
+    if (onlyMode && mode !== onlyMode) return;
+    const t = e.target.closest && e.target.closest(sel);
+    if (t) fn(t, e);
+  });
+}
+// 대화창: 같은 id의 <dialog>가 없으면 만들고 돌려줌. cls를 주면 class를 그것으로 바꿈
+function dlgGet(id = 'tmDlg', cls) {
+  let d = $(id);
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = id;
+    document.body.appendChild(d);
+  }
+  if (cls !== undefined) d.className = cls;
+  return d;
+}
 const canPick = typeof window.showSaveFilePicker === 'function';
 $('title').value = titles.info;
 // 제목 기본값 = 불러온 파일 이름(확장자 제외). 강사정보·월별 수업일수 모두. 직접 고친 제목은 다른 파일을 불러오기 전까지 유지
@@ -113,13 +163,9 @@ if (!canPick) {
     '이 브라우저는 폴더 고르기를 지원하지 않아 [다운로드] 폴더에 위 파일명으로 저장됩니다. (크롬·엣지에서는 폴더·파일명을 직접 고를 수 있습니다)';
 } else {
   // 기본값 = 꺼짐([다운로드] 폴더로 저장 → 다운로드 기록에 남음). 이 PC에서 직접 켠 적이 있으면 그 값을 기억
-  try {
-    if (localStorage.getItem('pickSave') === '1') $('pick').checked = true;
-  } catch (e) {}
+  if (lsGet('pickSave') === '1') $('pick').checked = true;
   $('pick').addEventListener('change', () => {
-    try {
-      localStorage.setItem('pickSave', $('pick').checked ? '1' : '0');
-    } catch (e) {}
+    lsSet('pickSave', $('pick').checked ? '1' : '0');
   });
 }
 // 엑셀 기능에 필요한 라이브러리(인터넷에서 받아 옴)를 못 불러왔으면 처음부터 알림

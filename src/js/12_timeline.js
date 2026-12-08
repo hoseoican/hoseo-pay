@@ -69,13 +69,7 @@ async function gianPeriodOpen(name) {
   const H = await histLoad(),
     p = gianPeriod(name) || {},
     ys = gianYms(name);
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'per';
+  const d = dlgGet('tmDlg', 'per');
   const sug = ys.length ? { from: ys[0], to: ys[ys.length - 1] } : null;
   d.innerHTML = `<h3>${esc(name)} · 운영 기간</h3>
     <p class="td-sub">기간 밖의 빈 달은 수기 입력 타임라인과 내역 검토 월별 띠에서 보이지 않습니다. 기간 밖이라도 수업·처리 현황 기록이 있는 달은 보입니다.</p>
@@ -301,12 +295,9 @@ function drawTimeline() {
 $('paper').addEventListener('change', e => {
   if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value;
 });
-$('paper').addEventListener('click', e => {
-  if (mode !== 'edit') return;
-  const b = e.target.closest(
-    '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'
-  );
-  if (!b) return;
+const TL_ACTS =
+  '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'; // 타임라인·운영 기간 버튼
+onPaper('click', TL_ACTS, 'edit', b => {
   if (b.dataset.tlper) {
     gianPeriodOpen(tlName());
     return;

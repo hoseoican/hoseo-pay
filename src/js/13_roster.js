@@ -272,13 +272,7 @@ async function rosAutoFill(btn) {
       });
       plan.push({ r, pick, fill });
     });
-  let d = $('tmDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'tmDlg';
-    document.body.appendChild(d);
-  }
-  d.className = 'tidy rfill';
+  const d = dlgGet('tmDlg', 'tidy rfill');
   const cntTxt = ROS_F.filter(([f]) => cnt[f])
     .map(([f, l]) => `${l} ${cnt[f]}`)
     .join(' · ');
@@ -318,12 +312,7 @@ async function rosPickOpen() {
     alert('전체 명부·엑셀 기안·지급신청서에 강사가 없습니다.');
     return;
   }
-  let d = $('rpDlg');
-  if (!d) {
-    d = document.createElement('dialog');
-    d.id = 'rpDlg';
-    document.body.appendChild(d);
-  }
+  const d = dlgGet('rpDlg');
   const draw = q => {
     const mine = new Map(work.roster.filter(r => hasName(r.name)).map(r => [exactName(r.name), r]));
     const l = all.filter(p => !q || p.name.includes(q));
@@ -378,10 +367,7 @@ async function rosPickOpen() {
   d.showModal();
   d.querySelector('.rp-q').focus();
 }
-$('paper').addEventListener('click', e => {
-  if (mode !== 'edit') return;
-  const t = e.target.closest('[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="rosPick"],[data-act="rosFill"]');
-  if (!t) return;
+onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="rosPick"],[data-act="rosFill"]', 'edit', t => {
   if (t.dataset.act === 'rosFill') {
     rosAutoFill(t);
     return;
@@ -417,9 +403,7 @@ $('paper').addEventListener('input', e => {
     raRender(e.target);
   } // 한글 조합 중에는 다시 그리지 않음(자모가 따로 들어가는 문제) → 조합이 끝나면 그림
 });
-$('paper').addEventListener('change', e => {
-  const s = e.target.closest && e.target.closest('[data-rpick]');
-  if (!s) return;
+onPaper('change', '[data-rpick]', s => {
   const i = document.querySelector(`#paper input[data-rf="${s.dataset.rpick}"]`);
   if (i) i.value = s.value;
 });

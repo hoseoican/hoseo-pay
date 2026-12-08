@@ -450,10 +450,8 @@ function updBulk() {
   });
 }
 let bulkLast = { les: -1, ros: -1 };
-$('paper').addEventListener('click', e => {
+onPaper('click', 'input.bsel', 'edit', (c, e) => {
   // Shift 누르고 클릭하면 범위 선택
-  const c = e.target.closest('input.bsel');
-  if (!c || mode !== 'edit') return;
   const t = c.dataset.bs,
     i = +c.dataset.i,
     rows = bulkRows(t),
@@ -474,9 +472,7 @@ $('paper').addEventListener('click', e => {
   bulkLast[t] = i;
   updBulk();
 });
-$('paper').addEventListener('change', e => {
-  const a = e.target.closest('input.bsel-all');
-  if (!a) return;
+onPaper('change', 'input.bsel-all', a => {
   const t = a.dataset.bs,
     rows = bulkRows(t),
     S = bulkSel(t);
@@ -487,9 +483,7 @@ $('paper').addEventListener('change', e => {
   });
   updBulk();
 });
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-bulk-act]');
-  if (!b) return;
+onPaper('click', 'button[data-bulk-act]', b => {
   const t = b.dataset.bs,
     rows = bulkRows(t),
     S = bulkSel(t),
@@ -638,9 +632,7 @@ $('paper').addEventListener('focusin', e => {
     updateEditCalc();
   }
 });
-$('paper').addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]');
-  if (!b) return;
+onPaper('click', 'button[data-act]', b => {
   const a = b.dataset.act,
     i = +b.dataset.i;
   if (a === 'addLes') {

@@ -11,17 +11,9 @@ function bkLsKey(k) {
   );
 }
 function bkCfg() {
-  try {
-    return Object.assign({ mode: 'off', last: '' }, JSON.parse(localStorage.getItem('bkCfg') || '{}'));
-  } catch (e) {
-    return { mode: 'off', last: '' };
-  }
+  return { mode: 'off', last: '', ...lsJson('bkCfg') };
 }
-const bkCfgSet = c => {
-  try {
-    localStorage.setItem('bkCfg', JSON.stringify(c));
-  } catch (e) {}
-};
+const bkCfgSet = c => lsSetJson('bkCfg', c);
 function bkDay(d = new Date()) {
   const z = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
@@ -89,13 +81,12 @@ async function bkDec(v, zip) {
    암호화 백업 파일(.zip): backup-info.json(개인정보 없는 요약 + 키 확인값) + backup.enc(IV 16 + 암호문 + MAC 32, 속은 예전 형식 백업 zip) */
 const BK_KEY_LS = 'bkKey';
 const bkCryptoOk = () => !!(window.crypto && crypto.subtle);
-const bkKeyText = () => {
-  try {
-    return localStorage.getItem(BK_KEY_LS) || '';
-  } catch (e) {
-    return '';
-  }
-};
+const bkKeyText = () => lsGet(BK_KEY_LS, '');
+const bkKeyNorm = t =>
+  'HPK1-' +
+  String(t)
+    .replace(/\s+/g, '')
+    .replace(/^HPK1-/i, ''); // 붙여 넣은 키 → 저장 형식
 function bkKeyBytes(t) {
   const s = String(t || '')
     .replace(/\s+/g, '')
@@ -194,9 +185,7 @@ async function bkDecryptZip(zip, f, keyText, mode) {
   const ab = await bkUnseal(await ef.async('arraybuffer'), K);
   bkAskHide();
   if (keyText && !mine && confirm(`이 백업 키(키 확인값 ${K.kid})를 이 PC에도 저장할까요?\n저장하면 이후 이 PC의 백업도 같은 키로 암호화됩니다.`)) {
-    try {
-      localStorage.setItem(BK_KEY_LS, 'HPK1-' + keyText.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
-    } catch (e) {}
+    lsSet(BK_KEY_LS, bkKeyNorm(keyText));
     await bkKeyRender();
   }
   return { ab, info: I };
@@ -337,7 +326,7 @@ $('bkKeyNew').addEventListener('click', async () => {
   try {
     const kt = bkKeyNewText(),
       kid = (await bkKeys(bkKeyBytes(kt))).kid;
-    localStorage.setItem(BK_KEY_LS, kt);
+    localStorage.setItem(BK_KEY_LS, kt); // 저장 실패를 알리려고 lsSet 대신 직접
     await bkKeyRender();
     bkKeyBox(kt, kid, true);
     bkMsg('');
@@ -360,9 +349,7 @@ $('bkKeyDel').addEventListener('click', async () => {
     )
   )
     return;
-  try {
-    localStorage.removeItem(BK_KEY_LS);
-  } catch (e) {}
+  lsDel(BK_KEY_LS);
   $('bkKeyShow').hidden = true;
   $('bkKeyShow').innerHTML = '';
   await bkKeyRender();
@@ -389,7 +376,7 @@ $('bkAskOk').addEventListener('click', async () => {
     if (bkKeyText()) return;
     try {
       const kid = (await bkKeys(raw)).kid;
-      localStorage.setItem(BK_KEY_LS, 'HPK1-' + t.replace(/\s+/g, '').replace(/^HPK1-/i, ''));
+      localStorage.setItem(BK_KEY_LS, bkKeyNorm(t)); // 저장 실패를 알리려고 lsSet 대신 직접(실패하면 catch로)
       bkAskHide();
       await bkKeyRender();
       bkMsg(`백업 키를 저장했습니다(키 확인값 ${kid}). 이후 이 PC의 백업도 이 키로 암호화됩니다.`);
@@ -740,10 +727,7 @@ setTimeout(() => {
 if (lsGet('payKind', 'lec') === 'fee') setAppPart('fee');
 // 처음 접속: 「지급신청서 등록」 / 다시 접속: 마지막에 보던 화면
 (() => {
-  let m = 'edit';
-  try {
-    m = localStorage.getItem('lastMode') || 'edit';
-  } catch (e) {}
+  let m = lsGet('lastMode', 'edit');
   if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = isFee() ? 'hwp' : 'edit';
   setMode(m);
 })();
