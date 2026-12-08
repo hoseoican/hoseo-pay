@@ -27,7 +27,7 @@ try:
     print('한글 양식:', r)
     print('errors', errs)
     # 예전 기본 제목이 기억된 PC / 직접 고친 PC
-    pg,errs=page({'biz':'nb','appTitle':'(2차년도)앵커 늘봄학교 고도화 방과후강사 인건비 지급 신청서','appFeeTitle':'(2차년도)앵커 늘봄학교 고도화 자문료 지급 신청서'})
+    pg,errs=page({'biz':'nb','appTitle':'(2차년도)앵커 초등돌봄·교육 고도화 방과후강사 인건비 지급 신청서','appFeeTitle':'(2차년도)앵커 초등돌봄·교육 고도화 자문료 지급 신청서'})
     print('예전 기본 기억 →', pg.evaluate("[(appPart='lec',appTitleGet()),(appPart='fee',appTitleGet())]"))
     pg,errs=page({'biz':'nb','appTitle':'2026 앵커 늘봄학교 직접 고친 제목'})
     print('직접 고친 제목 →', pg.evaluate("(appPart='lec',appTitleGet())"))

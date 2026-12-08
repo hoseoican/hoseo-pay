@@ -1,7 +1,7 @@
 /* ---------- 인건비 지급 신청서 (보내주신 양식에서 예시 개인정보를 지운 것) ---------- */
 const APP_TPL_B64 = '@@asset:assets/app_template.xlsx@@';
 const APP_DEF = {
-  title: '(2차년도)앵커 초등돌봄·교육 고도화 방과후강사 인건비 지급 신청서',
+  title: '(2차년도)앵커 늘봄학교 고도화 방과후강사 인건비 지급 신청서',
   fmt: '{월}월 집합형 돌봄({구분})',
   org: '프리랜서',
   boss: '사업책임자 : 전수진 (인 또는 서명)'
@@ -36,13 +36,16 @@ function feePeopleNow() {
 const appTitleKey = () => bk(appPart === 'fee' ? 'appFeeTitle' : 'appTitle');
 function appTitleDef() {
   if (appPart !== 'fee') return appDef().title;
-  return biz === 'aisw' ? `${aiswYM().y}년 디지털새싹 자문료 지급 신청서` : '(2차년도)앵커 초등돌봄·교육 고도화 자문료 지급 신청서';
+  return biz === 'aisw' ? `${aiswYM().y}년 디지털새싹 자문료 지급 신청서` : '(2차년도)앵커 늘봄학교 고도화 자문료 지급 신청서'; // 사업명 「앵커 늘봄학교 고도화」는 고유명사
 }
-// 예전 기본 제목(늘봄학교)이 그대로 기억돼 있으면 새 기본 제목으로 (직접 고친 제목은 그대로)
-const APP_OLD_TITLES = ['(2차년도)앵커 늘봄학교 고도화 방과후강사 인건비 지급 신청서', '(2차년도)앵커 늘봄학교 고도화 자문료 지급 신청서'];
+// 예전 기본 제목이 그대로 기억돼 있으면 지금 기본 제목으로 (직접 고친 제목은 그대로)
+const APP_OLD_TITLES = {
+  lec: ['(2차년도)앵커 초등돌봄·교육 고도화 방과후강사 인건비 지급 신청서'],
+  fee: ['(2차년도)앵커 초등돌봄·교육 고도화 자문료 지급 신청서']
+};
 function appTitleGet() {
   const v = lsGet(appTitleKey(), appTitleDef());
-  return !v || APP_OLD_TITLES.includes(v.trim()) ? appTitleDef() : v;
+  return !v || APP_OLD_TITLES[appPart].includes(v.trim()) ? appTitleDef() : v;
 }
 function loadAppFields() {
   const D = appDef();
