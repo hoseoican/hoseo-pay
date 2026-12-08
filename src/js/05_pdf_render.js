@@ -241,6 +241,8 @@ function render() {
   paper.style.width = '';
   updKindCounts();
   $('drop').hidden = (isFee() && mode !== 'hwp') || mode === 'stat'; // 자문료는 지급신청서로만 등록
+  if (!isReview(mode)) rvRec = null;
+  else if (rvRecOn()) return rvRecRender(); // 처리 현황 기록만 있는 달
   if (mode === 'stat') {
     renderStat();
     return;

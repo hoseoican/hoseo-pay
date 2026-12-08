@@ -277,7 +277,7 @@ async function exportAcq() {
   savedMsg(await saveWb(wbx, `취득신고 자료_${a.y}년${a.m}월`));
 }
 
-async function saveWithGuide(wbx, ws, name) {
+async function saveWithGuide(wbx, ws, name, fixed = false) {
   stripMarks(wbx);
   let buf = await wbx.xlsx.writeBuffer();
   try {
@@ -288,7 +288,7 @@ async function saveWithGuide(wbx, ws, name) {
     guideToCells(ws);
     buf = await wbx.xlsx.writeBuffer();
   }
-  return downloadXlsx(buf, name);
+  return downloadXlsx(buf, name, '.xlsx', '_전체', fixed);
 }
 
 // 저장된 엑셀 파일 안에 양식의 안내 상자(도형)를 그대로 넣는다

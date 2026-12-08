@@ -305,10 +305,18 @@ function insBrkHtml(c) {
       : '')
   );
 }
+// 처리 현황 기록의 보험료(p.rec)와 이 기안 몫 계산이 다르면 알림
+function insRecHtml(p, c) {
+  if (!p.rec) return '';
+  const own = c.parts ? c.parts.find(x => x.self).c : c;
+  if (p.rec.i === own.i && p.rec.g === own.g) return '';
+  const t = (r, k) => `산재 ${fmtN(r.i)}${r.g || own.g ? ` · 고용 ${fmtN(r.g)}` : ''}`;
+  return `<div class="insx-brk insx-warn" title="처리 현황 기록의 보험료가 이 기안 계산과 다릅니다">기록 ${t(p.rec)}<br>계산 ${t(own)}</div>`;
+}
 const GROUP_FILL = ['FFD9E1F2', 'FFE2EFDA', 'FFDDEBF7', 'FFFFF2CC', 'FFFCE4D6', 'FFDFCFE7', 'FFCCFFCC', 'FFFFCCCC'];
 
 const insGroupsNow = () => (insFiles.length ? buildIns() : getInsGroups().groups || []);
-function renderIns(gOverride) {
+function renderIns(gOverride, srcLabel) {
   const paper = $('paper'),
     msg = $('msg');
   // 취합 파일이 없으면 지금 작업 중인 자료(자료 입력 탭 또는 불러온 엑셀)로 미리보기
@@ -341,7 +349,7 @@ function renderIns(gOverride) {
       const last = pi === g.people.length - 1;
       const bg = last ? `background:#${GROUP_FILL[gi % GROUP_FILL.length].slice(2)}` : '';
       const mark = p.from.length > 1 ? ` <span title="${esc(p.from.join(' + '))} 합산" style="color:#89171A">+</span>` : '';
-      const brk = printing ? '' : insBrkHtml(c);
+      const brk = printing ? '' : insBrkHtml(c) + insRecHtml(p, c);
       html +=
         `<tr style="${bg}"><td>${no}</td><td>${esc(p.name)}${mark}${brk}</td><td class="num">${fmt(p.amt)}</td><td class="num">${fmtE(c.e)}</td>` +
         `<td class="num">${fmt(c.f)}</td><td class="num">${fmt(c.g)}</td><td class="num">${c.h.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}</td>` +
@@ -368,7 +376,7 @@ function renderIns(gOverride) {
   const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1),
     gWarn = merged.filter(p => insOf(p).gAll !== insOf(p).g);
   msg.textContent =
-    `${insFiles.length ? insFiles.length + '개 파일 집계' : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
+    `${insFiles.length ? insFiles.length + '개 파일 집계' : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
     (merged.length
       ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 기안별 금액의 합): ` +
         merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ')
@@ -391,7 +399,15 @@ async function exportIns() {
   const wbx = new ExcelJS.Workbook();
   wbx.calcProperties.fullCalcOnLoad = true; // 열 때 엑셀이 수식을 다시 계산
   const ws = fillInsSheet(wbx, groups);
-  savedMsg(await saveWithGuide(wbx, ws, insFiles.length ? '보험료 산출 양식(취합)' : '보험료 산출 양식'));
+  const rec = !insFiles.length && rvRecOn(); // 기록만 있는 달: 그 달·기안 이름으로
+  savedMsg(
+    await saveWithGuide(
+      wbx,
+      ws,
+      rec ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)` : insFiles.length ? '보험료 산출 양식(취합)' : '보험료 산출 양식',
+      rec
+    )
+  );
 }
 
 function fillInsSheet(wbx, groups) {

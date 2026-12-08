@@ -765,8 +765,9 @@ var insXCache = {},
   insXBusy = '';
 function insXKey() {
   try {
-    const { y, m } = curYM();
-    return `${biz}|${y}-${pad2(m)}|${gianCurName() || ''}`;
+    const { y, m } = curYM(),
+      ym = rvRecOn() ? rvRec.ym : `${y}-${pad2(m)}`;
+    return `${biz}|${ym}|${gianCurName() || ''}`;
   } catch (e) {
     return '';
   }
@@ -888,10 +889,9 @@ function insXDraw() {
     insXLoad(key);
     return;
   }
-  let mine = new Set();
+  const mine = new Set();
   try {
-    const wbk = wb;
-    const res = wbk && parseInsBook(wbk);
+    const res = rvRecOn() ? { people: (rvRecSpec() || {}).rows || [] } : wb && parseInsBook(wb);
     (res ? res.people : []).forEach(p => mine.add(exactName(p.name)));
   } catch (e) {}
   const rows = list.map(o => {
@@ -963,7 +963,7 @@ function rvDraw() {
     return;
   }
   const { y, m } = curYM(),
-    cur = `${y}-${pad2(m)}`,
+    cur = rvRecOn() ? rvRec.ym : `${y}-${pad2(m)}`,
     today = todayYm();
   const base = syOf(cur) + (rvYearOff || 0),
     months = syMonths(base);
@@ -987,15 +987,113 @@ function rvDraw() {
       <span class="tl-nav"><button type="button" class="st-lnk" data-rvy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-rvy="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
     <div class="tl-g">${vis.length ? vis.map(cell).join('') : `<div class="tl-none">${base}학년도는 운영 기간(${perTxt(per)}) 밖입니다</div>`}</div></div>`;
 }
+/* --- 처리 현황 기록만 있는 달: 내역 검토에 머물며 보여 줌 ---
+   rvRec = { key(사업|기안), name, ym }. 보험료 집계는 기록의 청구액으로 계산(getInsGroups가 이 자료를 씀 → 화면·엑셀 저장 같음),
+   다른 탭은 「수업 목록이 없습니다」 안내. 내역 검토가 아닌 화면으로 가면 풀림(render) */
+var rvRec = null;
+const rvRecOn = () => !!(rvRec && rvRec.key === `${biz}|${gianCurName()}`);
+function rvRecSpec() {
+  const g = HIST && HIST.groups[histKey(biz, 'lec', rvRec.ym)];
+  return (g && g.specs && g.specs[rvRec.name]) || null;
+}
+// 보험료 집계용 사람 목록: 기록의 청구액(같은 이름은 합침), 기록에 보험료가 있으면 rec로 비교
+function rvRecInsGroups() {
+  const sp = rvRecSpec(),
+    rows = (sp && sp.rows) || [],
+    hasIns = rows.some(r => +r.ins1 || +r.ins2),
+    m = new Map();
+  rows.forEach(r => {
+    const k = exactName(r.name);
+    if (!k || !+r.amt) return;
+    const o = m.get(k) || { name: r.name, amt: 0, from: [rvRec.name], rec: hasIns ? { i: 0, g: 0 } : null };
+    o.amt += +r.amt || 0;
+    if (o.rec) {
+      o.rec.i += +r.ins1 || 0;
+      o.rec.g += +r.ins2 || 0;
+    }
+    m.set(k, o);
+  });
+  const people = [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  insXApply(people, rvRec.name);
+  return people.length ? [{ name: rvRec.name, people }] : [];
+}
+const RV_TAB = { info: '강사 정보', days: '월별 수업 일수', ins: '보험료 집계', acq: '취득신고' };
+function rvRecRender() {
+  const where = `「${esc(rvRec.name)}」 ${ymText(rvRec.ym)}`;
+  const btns = (ins = false) =>
+    `${ins ? '<button type="button" data-rvact="ins">보험료 집계 보기</button>' : ''}<button type="button" class="ghost" data-rvact="les">수업 입력하기</button><button type="button" class="ghost" data-rvact="stat">처리 현황에서 보기</button>`;
+  if (mode === 'ins') {
+    const groups = rvRecInsGroups(),
+      people = groups.flatMap(g => g.people),
+      nDiff = people.filter(p => insRecHtml(p, insOf(p))).length;
+    if (groups.length) renderIns(groups, '처리 현황 기록');
+    else $('paper').innerHTML = '';
+    if (!printing)
+      $('paper').insertAdjacentHTML(
+        'afterbegin',
+        `<div class="rv-rec"><b>수업 목록이 없습니다</b><span>${where}은 수업 입력·엑셀 파일 없이 처리 현황 기록만 있어, 기록의 청구액으로 보험료를 계산했습니다.${nDiff ? ` <em>기록 보험료와 계산이 다른 강사 ${nDiff}명</em>` : ''}</span>${btns()}</div>`
+      );
+    showMsg(`${ymText(rvRec.ym)} 수업 목록이 없어 처리 현황 기록으로 계산했습니다${nDiff ? ` · 기록 보험료와 다른 강사 ${nDiff}명` : ''}`, '#B54708');
+    return;
+  }
+  $('paper').innerHTML =
+    `<div class="rv-rec rv-rec-big"><b>수업 목록이 없습니다</b><span>${where}은 처리 현황 기록만 있어 「${RV_TAB[mode] || '이 탭'}」에서 보여 줄 수업·파일이 없습니다.</span>${btns(true)}</div>`;
+  showMsg(`${ymText(rvRec.ym)} 수업 목록이 없습니다 — 보험료 집계는 처리 현황 기록으로 볼 수 있습니다`, '#B54708');
+}
+// 화면 이동 도움: 메뉴 바꾸기 · 처리 현황 · 수기 입력 그 달
+function rvMode(m) {
+  const r = document.querySelector(`#modes input[value="${m}"]`);
+  if (r) {
+    r.checked = true;
+    r.dispatchEvent(new Event('change'));
+  }
+}
+function rvToStat(name, k) {
+  rvRec = null;
+  statYm = k;
+  statOpenG.add(name);
+  rvMode('stat');
+  render();
+  showMsg(`「${name}」 ${ymText(k)} 처리 현황 기록을 펼쳤습니다.`);
+}
+function rvToLessons(name, k) {
+  rvRec = null;
+  editView = 'les';
+  try {
+    localStorage.setItem('editView', editView);
+  } catch (er) {}
+  rvMode('edit');
+  gianOpenEntry(name, 'man');
+  work.ym = k;
+  selLes.clear();
+  saveWork();
+  rvYearOff = 0;
+  render();
+  showMsg(`「${name}」 ${ymText(k)} 수기 입력 화면을 열었습니다. 수업을 넣은 뒤 「내역 검토」로 돌아오면 그 달 내역이 나옵니다.`);
+}
+$('paper').addEventListener('click', e => {
+  const b = e.target.closest('[data-rvact]');
+  if (!b || !rvRecOn()) return;
+  const { name, ym } = rvRec,
+    a = b.dataset.rvact;
+  if (a === 'stat') rvToStat(name, ym);
+  else if (a === 'les') rvToLessons(name, ym);
+  else if (a === 'ins') {
+    rvMode('ins');
+    render();
+  }
+});
 async function rvGo(k) {
   const name = gianCurName(),
     { y, m } = curYM(),
-    cur = `${y}-${pad2(m)}`;
-  if (!name || k === cur) return;
-  const { w, les, ex, sp } = rvData(name, k),
-    say = t => {
-      showMsg(t);
-    };
+    real = `${y}-${pad2(m)}`;
+  if (!name) return;
+  if (rvRecOn()) {
+    if (k === rvRec.ym) return;
+    rvRec = null;
+    if (k === real) return render(); // 기록 달 → 원래 검토하던 달로
+  } else if (k === real) return;
+  const { w, les, ex, sp } = rvData(name, k);
   const toMan = () => {
     // 수기 기안의 그 달 수업으로
     if (!srcInternal || !wsetNow() || wsetNow().id !== w.id) gianOpenEntry(name, 'man');
@@ -1005,53 +1103,26 @@ async function rvGo(k) {
     maybeApplyInternal();
     rvYearOff = 0;
     render();
-    say(`「${name}」 ${ymText(k)} 수업으로 검토합니다.`);
+    showMsg(`「${name}」 ${ymText(k)} 수업으로 검토합니다.`);
   };
   if (srcInternal && les.length) return toMan();
   if (ex) {
     rvYearOff = 0;
     await draftOpen(ex.id);
     render();
-    say(`「${name}」 ${ymText(k)} 엑셀 파일(${ex.fname})로 검토합니다.`);
+    showMsg(`「${name}」 ${ymText(k)} 엑셀 파일(${ex.fname})로 검토합니다.`);
     return;
   }
   if (les.length) return toMan();
   if (sp) {
-    statYm = k;
-    statOpenG.add(name);
-    const r = document.querySelector('#modes input[value="stat"]');
-    if (r) {
-      r.checked = true;
-      r.dispatchEvent(new Event('change'));
-    }
+    // 처리 현황 기록만 있는 달: 넘어가지 않고 이 자리에서
+    rvRec = { key: `${biz}|${name}`, name, ym: k };
     render();
-    say(`${ymText(k)}에는 「${name}」 수업·파일이 없어 처리 현황 기록을 펼쳤습니다.`);
     return;
   }
   // 자료가 없는 달: 그 기안의 수기 입력 화면을 그 달로 열어 바로 입력하게 함
-  if (!w) {
-    const e = gianEntries().find(x => x.name === name);
-    if (!e) {
-      say(`${ymText(k)}에는 「${name}」 자료가 없습니다.`);
-      return;
-    }
-  }
-  editView = 'les';
-  try {
-    localStorage.setItem('editView', editView);
-  } catch (er) {}
-  const r = document.querySelector('#modes input[value="edit"]');
-  if (r) {
-    r.checked = true;
-    r.dispatchEvent(new Event('change'));
-  }
-  gianOpenEntry(name, 'man');
-  work.ym = k;
-  selLes.clear();
-  saveWork();
-  rvYearOff = 0;
-  render();
-  say(`${ymText(k)}에는 「${name}」 자료가 없어 수기 입력 화면을 그 달로 열었습니다. 수업을 넣은 뒤 「내역 검토」로 돌아오면 그 달 내역이 나옵니다.`);
+  if (!w && !gianEntries().find(x => x.name === name)) return showMsg(`${ymText(k)}에는 「${name}」 자료가 없습니다.`);
+  rvToLessons(name, k);
 }
 $('rvMonths').addEventListener('click', e => {
   const b = e.target.closest('[data-rvm],[data-rvy],[data-rvper]');

@@ -9,11 +9,11 @@ const cleanFname = v =>
 // 반환값: 저장한 파일 이름 / 취소하면 null
 const XLSM_MIME = 'application/vnd.ms-excel.sheet.macroEnabled.12';
 // suffix: 저장 파일명 뒤에 붙는 구분 글자 (강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」)
-async function downloadXlsx(buf, defName, ext = '.xlsx', suffix = '_전체') {
+async function downloadXlsx(buf, defName, ext = '.xlsx', suffix = '_전체', fixed = false) {
   const mime = ext === '.xlsm' ? XLSM_MIME : ext === '.hwpx' ? 'application/hwp+zip' : ext === '.zip' ? 'application/zip' : XLSX_MIME;
   const desc = ext === '.hwpx' ? '한글 문서' : ext === '.zip' ? '압축 파일(묶음)' : '엑셀 파일';
   const base = cleanFname($('fname').value);
-  const name = (base ? base + suffix : cleanFname(defName) || '강사료 증빙') + ext;
+  const name = (base && !fixed ? base + suffix : cleanFname(defName) || '강사료 증빙') + ext; // fixed: 파일 이름 칸 대신 defName
   const blob = new Blob([buf], { type: mime });
   let pickErr = '';
   if (canPick && $('pick').checked) {
@@ -197,6 +197,7 @@ function fillInfoSheet(wbx, d) {
 /* ---------- 여러 항목을 엑셀 한 파일(시트별)로 저장 ---------- */
 // 보험료 산출: 취합한 파일이 있으면 그것, 없으면 불러온 파일의 보험료 산출 양식 시트
 function getInsGroups() {
+  if (!insFiles.length && rvRecOn()) return { groups: rvRecInsGroups(), src: '처리 현황 기록' }; // 기록만 있는 달
   let groups = null,
     src = '';
   if (insFiles.length) {
