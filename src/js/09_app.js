@@ -525,7 +525,24 @@ async function fillPayTemplate(tplBuf, rows) {
   }
   const maxTpl = Math.max(1, ...rowsXml.keys());
   const lastRow = Math.max(maxTpl, rows.length + 1);
-  if (rows.length + 1 > maxTpl) console.warn(`양식 행(${maxTpl - 1}명)보다 많아 ${rows.length + 1 - maxTpl}명은 수식 없이 추가됩니다.`);
+  // 열마다 양식 수식 틀: 그 열에 수식이 있는 첫 행(공유 수식이 아닌 <f>). 양식에서 수식이 빠진 칸(소득상세 2행 등)과 양식보다 많은 행에 행 번호만 바꿔 넣음
+  const fPat = new Map();
+  [...rowsXml.entries()]
+    .filter(([rn]) => rn >= 2)
+    .sort((a, b) => a[0] - b[0])
+    .forEach(([rn, xml]) => {
+      for (const m of xml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        // 빈 칸(<c …/>)은 건너뜀
+        const L = (m[1].match(/\br="([A-Z]+)\d+"/) || [])[1],
+          f = ((m[2] || '').match(/<f>([\s\S]*?)<\/f>/) || [])[1];
+        if (L && f && !fPat.has(L)) fPat.set(L, { rn, f });
+      }
+    });
+  // 상대 참조(예: C3)의 행만 바꿈. $가 붙은 절대 행·함수 이름(예: ATAN2()은 그대로
+  const fAt = (L, rn) => {
+    const P = fPat.get(L);
+    return P ? `<f>${P.f.replace(new RegExp(`(?<![A-Za-z$])([A-Z]{1,3})${P.rn}(?![0-9(])`, 'g'), `$1${rn}`)}</f>` : '';
+  };
   const colNum = L => {
     let n = 0;
     for (const ch of L) n = n * 26 + (ch.charCodeAt(0) - 64);
@@ -548,11 +565,12 @@ async function fillPayTemplate(tplBuf, rows) {
         if (!managed.includes(L)) return c.raw || '';
         const ref = `${L}${rn}`,
           sAttr = c.s ? ` s="${c.s}"` : '';
-        const v = vals ? vals[L] : null;
-        if (c.f) {
+        const v = vals ? vals[L] : null,
+          f = c.f || fAt(L, rn); // 양식 수식(없으면 같은 열의 수식 틀)
+        if (f) {
           // 수식 유지 + 계산값
-          if (!v) return `<c r="${ref}"${sAttr} t="str">${c.f}<v></v></c>`;
-          return v.type === 'n' ? `<c r="${ref}"${sAttr}>${c.f}<v>${v.val}</v></c>` : `<c r="${ref}"${sAttr} t="str">${c.f}<v>${xesc(v.val)}</v></c>`;
+          if (!v) return `<c r="${ref}"${sAttr} t="str">${f}<v></v></c>`;
+          return v.type === 'n' ? `<c r="${ref}"${sAttr}>${f}<v>${v.val}</v></c>` : `<c r="${ref}"${sAttr} t="str">${f}<v>${xesc(v.val)}</v></c>`;
         }
         if (!v || v.val === '' || v.val === null || v.val === undefined) return `<c r="${ref}"${sAttr}/>`;
         return v.type === 'n'
