@@ -404,7 +404,13 @@ function hwRenumber(xml, k) {
     )
     .replace(/(\sinstid=")(\d+)"/g, (m, a, n) => a + ((+n + k * 7919) % 2147483000) + '"');
 }
-// 월별 수업 일수(엑셀·자료 입력) → 이름별 일시·장소 (같은 학교·시간끼리 날짜를 묶음, 해제한 수업 제외)
+// 시간 칸의 시간대들: 「08:30~09:30, 16:30~17:30」 → ['08:30~09:30', '16:30~17:30'] (시간대가 없으면 그대로 하나)
+function hwTimeSlots(t) {
+  const ms = [...String(t ?? '').matchAll(/\d{1,2}\s*:\s*\d{2}\s*[~∼\-–]\s*\d{1,2}\s*:\s*\d{2}/g)].map(m => m[0].replace(/\s+/g, '').replace(/[∼\-–]/, '~'));
+  return ms.length ? ms : [String(t ?? '').trim()];
+}
+// 월별 수업 일수(엑셀·자료 입력) → 이름별 일시·장소 (같은 학교·시간대끼리 날짜를 묶음, 해제한 수업 제외)
+// 시간대가 다르면 신청서 일시의 아래 칸으로: 한 수업의 「08:30~09:30, 16:30~17:30」도 시간대마다 한 행
 function appWhenPlace() {
   const res = new Map();
   if (!wb) return res;
@@ -441,14 +447,15 @@ function appWhenPlace() {
         const ds = pt.iD >= 0 ? dateList(r[pt.iD]) : [];
         if (!ds.length) return;
         const place = iPl >= 0 ? exactName(r[iPl]) : '',
-          time = pt.iT >= 0 ? String(r[pt.iT] ?? '').trim() : '';
+          pg = iPg >= 0 ? exactName(r[iPg]) : '';
         if (!res.has(nm)) res.set(nm, new Map());
-        const g = res.get(nm),
-          key = place + '|' + time;
-        if (!g.has(key)) g.set(key, { place, time, ds: new Set(), pg: new Set() });
-        ds.forEach(d => g.get(key).ds.add(+d));
-        const pg = iPg >= 0 ? exactName(r[iPg]) : '';
-        if (pg) g.get(key).pg.add(pg);
+        const g = res.get(nm);
+        hwTimeSlots(pt.iT >= 0 ? r[pt.iT] : '').forEach(time => {
+          const key = place + '|' + time;
+          if (!g.has(key)) g.set(key, { place, time, ds: new Set(), pg: new Set() });
+          ds.forEach(d => g.get(key).ds.add(+d));
+          if (pg) g.get(key).pg.add(pg);
+        });
       });
     }
   });

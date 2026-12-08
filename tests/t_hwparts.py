@@ -79,7 +79,21 @@ try:
     n0 = len(dlg); pg.evaluate("exportHwpOut('one')"); pg.wait_for_timeout(500)
     print('아무것도 안 고름:', dlg[n0:], '|', pg.inner_text('#hwPartsN'))
     assert any('하나 이상' in m for m in dlg[n0:])
-    # 5) 새로 고침 뒤 기억
+    # 5) 시간대가 다르면 일시 아래 칸으로: 같은 날 오전·오후 두 시간대 + 22일은 09:00~12:00
+    pg.evaluate("for (const i of ['hwOutApp','hwOutCv','hwOutBank','hwOutAgree']) { $(i).checked=true; $(i).dispatchEvent(new Event('change')); }")
+    pg.evaluate("(()=>{ const r=document.querySelector('#modes input[value=\"edit\"]'); r.checked=true; r.dispatchEvent(new Event('change')); })()"); pg.wait_for_timeout(500)
+    pg.evaluate("""()=>{ work.lessons['2026-11'].push({name:'홍길동',school:'호서대학교 KTX캠퍼스 203호',program:'[창의과학] 가나다 과학 교실',dates:'22',time:'09:00~12:00',amt:'',per:'',sName:'',sDates:'',sTime:'',sAmt:''}); saveWork(); render(); }""")
+    pg.wait_for_timeout(400); pg.click('#navReview'); pg.wait_for_timeout(700)
+    pg.evaluate("(()=>{ const r=document.querySelector('#modes input[value=\"app\"]'); r.checked=true; r.dispatchEvent(new Event('change')); })()"); pg.wait_for_timeout(900)
+    zz = zipfile.ZipFile(io.BytesIO(get('each', '시간대')))
+    for n in zz.namelist():
+      x = zipfile.ZipFile(io.BytesIO(zz.read(n))).read('Contents/section0.xml').decode()
+      cells = [''.join(t.text or '' for t in tc.iter(HP + 't')) for tc in ET.fromstring(x).iter(HP + 'tc')]
+      i = cells.index('일 시'); rows = [c for c in cells[i + 1:i + 11] if c != '장 소']
+      print(' ', n, '일시 칸:', rows[:9])
+      if n.startswith('홍길동'):
+        assert rows[:9] == ['(11월) 20, 21일', '08:30~09:30', '호서대학교 KTX캠퍼스 203호', '(11월) 20, 21일', '16:30~17:30', '호서대학교 KTX캠퍼스 203호', '(11월) 22일', '09:00~12:00', '호서대학교 KTX캠퍼스 203호'], rows
+    # 6) 새로 고침 뒤 기억
     pg.reload(); pg.wait_for_timeout(1500)
     print('새로 고침 뒤:', pg.evaluate("HW_PARTS.map(([k,,id])=>k+':'+$(id).checked).join(' ')"), '| 서명:', pg.evaluate("$('hwOutSig').checked"))
     print('errors', errs); b.close()
