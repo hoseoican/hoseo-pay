@@ -234,9 +234,10 @@ function buildIns() {
       const o = seen.get(k);
       if (o) {
         o.amt += p.amt;
+        o.parts.push({ g: groups[gi].name, amt: p.amt });
         if (!o.from.includes(groups[gi].name)) o.from.push(groups[gi].name);
       } else {
-        const n = { name: p.name, amt: p.amt, from: [groups[gi].name] };
+        const n = { name: p.name, amt: p.amt, from: [groups[gi].name], parts: [{ g: groups[gi].name, amt: p.amt }] };
         seen.set(k, n);
         groups[gi].people.push(n);
       }
@@ -284,6 +285,26 @@ function insCalc(d) {
     i = rdown10(h);
   return { e, f, g, h, i };
 }
+// 한 사람의 보험료. 여러 기안을 합산한 사람(parts 2개 이상)은 기안별로 끝난 금액을 더함 → 기안별 명세와 집계가 항상 같음(10원 버림 차이 없음).
+// 월 보수액(e·f)은 합산 금액, 합산 금액으로 판단한 고용보험료가 기안별 합과 다르면 gAll로 알려 줌(금액은 기안별 합 그대로)
+function insOf(p) {
+  const c = insCalc(p.amt);
+  if (!(p.parts && p.parts.length > 1)) return c;
+  const P = p.parts.map(x => ({ ...x, c: insCalc(x.amt) })),
+    add = k => P.reduce((a, x) => a + x.c[k], 0);
+  return { e: c.e, f: c.f, g: add('g'), h: add('h'), i: add('i'), gAll: c.g, parts: P };
+}
+// 합산한 사람 아래 줄: 기안별 금액·보험료, 고용보험 기준이 달라지면 알림
+function insBrkHtml(c) {
+  if (!c.parts) return '';
+  const one = x => `${x.self ? '이 기안' : esc(x.g)} ${fmtN(x.amt)} (산재 ${fmtN(x.c.i)}${x.c.g ? ` · 고용 ${fmtN(x.c.g)}` : ''})`;
+  return (
+    `<div class="insx-brk">${c.parts.map(one).join(' + ')}</div>` +
+    (c.gAll !== c.g
+      ? `<div class="insx-brk insx-warn">합산하면 고용보험 ${fmtN(c.gAll)}원 대상 — 기안별로는 ${fmtN(c.g)}원 (기안이 끝나 금액은 그대로 둠)</div>`
+      : '')
+  );
+}
 const GROUP_FILL = ['FFD9E1F2', 'FFE2EFDA', 'FFDDEBF7', 'FFFFF2CC', 'FFFCE4D6', 'FFDFCFE7', 'FFCCFFCC', 'FFFFCCCC'];
 
 const insGroupsNow = () => (insFiles.length ? buildIns() : getInsGroups().groups || []);
@@ -309,7 +330,7 @@ function renderIns(gOverride) {
   const tot = { d: 0, e: 0, f: 0, g: 0, h: 0, i: 0 };
   groups.forEach((g, gi) =>
     g.people.forEach((p, pi) => {
-      const c = insCalc(p.amt);
+      const c = insOf(p);
       no++;
       tot.d += p.amt;
       tot.e += c.e;
@@ -320,10 +341,7 @@ function renderIns(gOverride) {
       const last = pi === g.people.length - 1;
       const bg = last ? `background:#${GROUP_FILL[gi % GROUP_FILL.length].slice(2)}` : '';
       const mark = p.from.length > 1 ? ` <span title="${esc(p.from.join(' + '))} 합산" style="color:#89171A">+</span>` : '';
-      const brk =
-        p.parts && p.parts.length > 1 && !printing
-          ? `<div class="insx-brk">${p.parts.map((x, j) => `${j ? '' : '이 기안 '}${j ? esc(x.g) + ' ' : ''}${fmtN(x.amt)}`).join(' + ')}</div>`
-          : '';
+      const brk = printing ? '' : insBrkHtml(c);
       html +=
         `<tr style="${bg}"><td>${no}</td><td>${esc(p.name)}${mark}${brk}</td><td class="num">${fmt(p.amt)}</td><td class="num">${fmtE(c.e)}</td>` +
         `<td class="num">${fmt(c.f)}</td><td class="num">${fmt(c.g)}</td><td class="num">${c.h.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}</td>` +
@@ -347,11 +365,16 @@ function renderIns(gOverride) {
     <colgroup><col style="width:9%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:11%"><col style="width:12%"></colgroup>
     <thead><tr><th>연번</th><th>성명</th><th>총 지급액</th><th>필요경비(${rateLabel()}%)</th><th>월 보수액</th><th>고용보험료(0.8%)</th><th>산재보험료(0.33%)</th><th>원단위 절삭</th><th style="background:#fff;border:0"></th></tr></thead>
     <tbody>${html}</tbody></table>`;
-  const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1);
-  msg.style.color = '';
+  const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1),
+    gWarn = merged.filter(p => insOf(p).gAll !== insOf(p).g);
   msg.textContent =
     `${insFiles.length ? insFiles.length + '개 파일 집계' : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
-    (merged.length ? ` · 여러 파일에 나와 합산한 강사 ${merged.length}명: ` + merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ') : '');
+    (merged.length
+      ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 기안별 금액의 합): ` +
+        merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ')
+      : '') +
+    (gWarn.length ? ` · 합산하면 고용보험 기준이 달라지는 강사 ${gWarn.length}명: ${gWarn.map(p => p.name).join(', ')}` : '');
+  msg.style.color = gWarn.length ? '#B54708' : '';
 }
 
 async function exportIns() {
@@ -423,7 +446,7 @@ function fillInsSheet(wbx, groups) {
     no = 0;
   groups.forEach((g, gi) =>
     g.people.forEach((p, pi) => {
-      const c = insCalc(p.amt);
+      const c = insOf(p);
       no++;
       const set = (k, v, fmt) => {
         const x = ws.getCell(`${k}${r}`);
@@ -438,18 +461,29 @@ function fillInsSheet(wbx, groups) {
       set('C', p.name).font = { ...font, color: { argb: 'FF434343' } };
       if (p.from.length > 1)
         ws.getCell(`C${r}`).note = {
-          // 양식처럼 중복 강사 메모
+          // 양식처럼 중복 강사 메모 + 기안별 금액(보험료는 기안별 금액의 합)
           texts: [
             { font: { bold: true, size: 9 }, text: '확인:\n' },
-            { font: { size: 9 }, text: `${p.from.join(', ')} 강사 중복` }
+            { font: { size: 9 }, text: `${p.from.join(', ')} 강사 중복` },
+            ...(c.parts
+              ? [
+                  {
+                    font: { size: 9 },
+                    text: `\n기안별: ${c.parts.map(x => `${x.self ? '이 기안' : x.g} ${fmtN(x.amt)}(산재 ${fmtN(x.c.i)}${x.c.g ? ` · 고용 ${fmtN(x.c.g)}` : ''})`).join(' + ')}\n보험료는 기안별 금액의 합${c.gAll !== c.g ? `\n합산하면 고용보험 ${fmtN(c.gAll)}원 대상` : ''}`
+                  }
+                ]
+              : [])
           ]
         };
       set('D', p.amt, ACC);
       set('E', { formula: `D${r}*$E$9`, result: c.e }, ACC_E);
       set('F', { formula: `D${r}-E${r}`, result: c.f }, ACC);
-      set('G', { formula: `ROUNDDOWN(IF(F${r}<800000,0,IF(F${r}<=1330000,10640,F${r}*0.8%)),-1)`, result: c.g }, ACC);
+      // 합산한 사람: 고용·산재 절삭은 기안별 금액마다 따로 한 뒤 더함(양식 수식과 같은 식, 필요경비율은 $E$9)
+      const fOf = a => `${a}*(1-$E$9)`,
+        gOf = f => `ROUNDDOWN(IF(${f}<800000,0,IF(${f}<=1330000,10640,${f}*0.8%)),-1)`;
+      set('G', { formula: c.parts ? c.parts.map(x => gOf(fOf(x.amt))).join('+') : gOf(`F${r}`), result: c.g }, ACC);
       set('H', { formula: `F${r}*0.33%`, result: c.h }, ACC);
-      set('I', { formula: `ROUNDDOWN(H${r},-1)`, result: c.i }, ACC_I);
+      set('I', { formula: c.parts ? c.parts.map(x => `ROUNDDOWN(${fOf(x.amt)}*0.33%,-1)`).join('+') : `ROUNDDOWN(H${r},-1)`, result: c.i }, ACC_I);
       if (pi === g.people.length - 1) {
         // 그룹 마지막 행: 색 + J열 그룹명
         const fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GROUP_FILL[gi % GROUP_FILL.length] } };
@@ -467,7 +501,7 @@ function fillInsSheet(wbx, groups) {
 
   // 합계 행
   const s = r;
-  const tot = k => groups.flatMap(g => g.people).reduce((a, p) => a + (k === 'd' ? p.amt : insCalc(p.amt)[k]), 0);
+  const tot = k => groups.flatMap(g => g.people).reduce((a, p) => a + (k === 'd' ? p.amt : insOf(p)[k]), 0);
   ws.mergeCells(`B${s}:C${s}`);
   ws.getCell(`B${s}`).value = '합계';
   cols.forEach(k => {

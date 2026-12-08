@@ -752,7 +752,7 @@ async function gianTidyOpen(preset) {
     );
   };
 }
-/* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보험료를 산정 ---
+/* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료는 기안별 금액의 합(insOf), 합산하면 고용보험 기준이 달라지는 사람은 알림 ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
 var insXSel = (() => {
   try {
@@ -847,7 +847,7 @@ function insXApply(people, gname) {
   if (!sel.length || !list) return;
   people.forEach(p => {
     const k = exactName(p.name);
-    p.parts = [{ g: gname, amt: p.amt }];
+    p.parts = [{ g: gname, amt: p.amt, self: true }];
     list
       .filter(o => sel.includes(o.name) && o.amt.has(k))
       .forEach(o => {
@@ -899,7 +899,7 @@ function insXDraw() {
     return { o, ov };
   });
   el.innerHTML =
-    `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보험료를 산정합니다</span></div>` +
+    `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보여 줍니다. 보험료는 기안별로 끝난 금액의 합입니다</span></div>` +
     (rows.length
       ? `<div class="ix-l">${rows.map(({ o, ov }) => `<label class="${ov ? '' : 'dis'}"><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) && ov ? ' checked' : ''}${ov ? '' : ' disabled'}>${esc(o.name)} ${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : '<span>· 겹치는 강사 없음</span>'}<span class="ix-src">· ${esc(o.src)}</span></label>`).join('')}</div>`
       : `<div class="ix-none">같은 달에 다른 기안 자료가 없습니다.</div>`);
@@ -916,7 +916,11 @@ $('insX').addEventListener('change', e => {
     localStorage.setItem('insXSel', JSON.stringify(insXSel));
   } catch (er) {}
   render();
-  showMsg(cur.size ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합산해 보험료를 산정합니다.` : '다른 기안 합산을 껐습니다.');
+  showMsg(
+    cur.size
+      ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보여 줍니다. 보험료는 기안별 금액의 합입니다.`
+      : '다른 기안 합산을 껐습니다.'
+  );
 });
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
    수기 기안 = 그 달 수업(work.ym), 엑셀 기안 = 같은 이름으로 불러온 그 달 파일(파일 이름의 ○월), 기록만 있는 달 = 처리 현황 그 달 */

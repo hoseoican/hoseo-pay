@@ -524,6 +524,7 @@
   #insX .ix-ov { color: #89171A; font-weight: 600; } #insX .ix-src { color: var(--mute); font-size: 12px; }
   #insX .ix-none { font-size: 12.5px; color: var(--mute); }
   .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; }
+  .insx-brk.insx-warn { color: #B54708; }
   @media print { .insx-brk { display: none; } }
   #rvMonths { margin: -4px 0 12px; }
   #rvMonths .tl { margin: 0; }
