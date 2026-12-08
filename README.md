@@ -31,11 +31,13 @@ src/js/                  스크립트 — 번호 순서대로 하나로 합쳐�
   11_lesson_import.js      엑셀에서 수업 가져오기
   12_timeline.js           수기 입력 월 타임라인, 기안 운영 기간
   13_roster.js             강사 명부·전체 명부·빈칸 자동 채우기
+  13b_card.js              강사 카드(PDF) → 강사 명부(인적사항·계좌·서명), 새 기안 자동 만들기 · pdf.js는 필요할 때 CDN에서 불러옴
   14_manual_backup.js      수기 입력 백업·복원, 기존 엑셀에서 가져오기
   15_acq.js                피보험자격 취득신고
   16_hwp_read.js           한글 지급신청서(.hwpx·.hwp) 읽기
   17_biz_hwp_tab.js        사업 구분 전환, 지급신청서 등록 탭, 강사 이력
   18_hwp_out.js            개인별 지급신청서(한글) 출력
+  18b_hwp_parts.js         개인별 지급신청서: 넣을 서류 고르기(신청서·이력서·통장 사본·동의서), 서명 그림 넣기
   19_tooltip_db.js         ⓘ 툴팁, Supabase 연동
   20_history_stat.js       월별 지급 이력, 처리 현황, 공제 통계
   20b_budget.js            예산 현황(처리 현황 위쪽): 예산 설정, 지출 완료·지출 예정(자동)·잔액, 추가 예정

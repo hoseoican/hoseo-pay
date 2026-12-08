@@ -33,6 +33,11 @@ function loadFile(f) {
 function loadFiles(list) {
   const files = Array.from(list || []);
   if (!files.length) return;
+  // 강사 카드(PDF) → 강사 명부
+  if (files.every(f => /\.pdf$/i.test(f.name))) {
+    cardImport(files);
+    return;
+  }
   // 한글 인건비 지급 신청서(.hwpx) → AISW 자료로
   if (files.some(f => /\.hwpx?$/i.test(f.name))) {
     addHwpFiles(files);

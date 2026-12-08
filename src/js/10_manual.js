@@ -25,10 +25,11 @@ const dateList = s =>
     .map(Number)
     .filter(n => n >= 1 && n <= 31);
 // 일일 차수: 시간(13:50~15:50)에서 계산, 1시간 미만은 1, 못 읽으면 2
+// 구간이 여럿이면(08:30~09:30, 16:30~17:30) 모두 더함 → 2
 const derivePer = t => {
-  const m = String(t ?? '').match(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-–∼]\s*(\d{1,2})\s*:\s*(\d{2})/);
-  if (!m) return 2;
-  const d = +m[3] * 60 + +m[4] - (+m[1] * 60 + +m[2]);
+  const ms = [...String(t ?? '').matchAll(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-–∼]\s*(\d{1,2})\s*:\s*(\d{2})/g)];
+  if (!ms.length) return 2;
+  const d = ms.reduce((a, m) => a + Math.max(0, +m[3] * 60 + +m[4] - (+m[1] * 60 + +m[2])), 0);
   return d > 0 ? Math.max(1, Math.ceil(d / 60)) : 2;
 };
 const hasName = v => {
@@ -352,6 +353,7 @@ function renderEdit() {
     <td>${inp('ros', j, 'bank', r.bank, { w: 90, list: 'bankNames2' })}</td>
     <td>${inp('ros', j, 'acct', r.acct, { w: 150, cls: 'secret' })}</td>
     <td>${inp('ros', j, 'addr', r.addr, { w: 300 })}</td>
+    <td class="ros-sigc">${r.sig ? `<img src="${r.sig}" alt="서명" title="${eAttr(r.card && r.card.files ? '강사 카드: ' + r.card.files.join(', ') : '서명')}"><button type="button" class="ghost" data-act="delSig" data-i="${j}" title="서명 지우기" aria-label="서명 지우기">×</button>` : '<span class="ros-nosig">없음</span>'}</td>
     <td class="calc" id="r-claim-${j}"></td>
     <td><button type="button" data-act="delRos" data-i="${j}">삭제</button></td></tr>`
     )
@@ -376,12 +378,12 @@ function renderEdit() {
     ${rosView === 'all' ? `<div id="rosAll">${rosAllHtml()}</div>` : ''}
     <div id="rosCur"${rosView === 'all' ? ' hidden' : ''}>
     <h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
-    <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.</span></span>
+    <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.<br><b>강사 카드 넣기(PDF)</b>: 강사 카드 PDF(여러 장 가능, 화면에 끌어다 놓아도 됨)에서 개인식별번호·소속·연락처·은행·계좌·주소·서명을 읽어 명부에 넣습니다. 같은 이름의 기안(기본 「○월 집합교육」)이 없으면 수업 없이 명부만 든 새 기안을 만듭니다. 서명은 개인별 지급신청서(한글)의 「(인)」 자리에 들어갑니다.</span></span>
     ${bulkBar('ros')}
     <div class="escroll"><table class="data m-edit${sec}"><thead><tr>
-      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
+      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>서명</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
       <tbody>${rosRows}</tbody>
-    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">전체 명부에서 가져오기</button> <button type="button" class="ghost" data-act="rosFill" title="이 기안 명부의 빈칸(개인식별번호·소속·연락처·은행·계좌·주소)을 수기 기안 명부·엑셀 기안 「강사 정보」·등록한 지급신청서에서 같은 이름으로 찾아 한 번에 채웁니다">빈칸 자동 채우기</button></div></div></div></div>`;
+    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">전체 명부에서 가져오기</button> <button type="button" class="ghost" data-act="rosFill" title="이 기안 명부의 빈칸(개인식별번호·소속·연락처·은행·계좌·주소)을 수기 기안 명부·엑셀 기안 「강사 정보」·등록한 지급신청서에서 같은 이름으로 찾아 한 번에 채웁니다">빈칸 자동 채우기</button> <button type="button" class="ghost" data-act="cardPick" title="강사 카드 PDF(여러 장 가능)에서 개인식별번호·소속·연락처·계좌·주소·서명을 읽어 명부에 넣습니다. 화면에 PDF를 끌어다 놓아도 됩니다">강사 카드 넣기(PDF)</button></div></div></div></div>`;
   updateEditCalc();
   updBulk();
   if (editView !== 'ros') {

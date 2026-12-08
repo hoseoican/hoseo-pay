@@ -5,7 +5,7 @@
 ## 준비 (한 번)
 ```
 pip install playwright && python3 -m playwright install chromium
-cd tests && npm init -y >/dev/null && npm i xlsx@0.18.5 exceljs@4.4.0 jszip@3.10.1   # CDN 대신 쓸 라이브러리
+cd tests && npm init -y >/dev/null && npm i xlsx@0.18.5 exceljs@4.4.0 jszip@3.10.1 pdfjs-dist@3.11.174   # CDN 대신 쓸 라이브러리
 ```
 (라이브러리를 다른 곳에 두었으면 `HOSEO_LIBS=…/node_modules`)
 

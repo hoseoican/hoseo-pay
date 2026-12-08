@@ -1,4 +1,4 @@
-"""회귀 시험 공통: 로컬 서버 + CDN 라이브러리(XLSX·ExcelJS·JSZip)를 tests/node_modules 의 파일로 대신 넣는다.
+"""회귀 시험 공통: 로컬 서버 + CDN 라이브러리(XLSX·ExcelJS·JSZip·pdf.js)를 tests/node_modules 의 파일로 대신 넣는다.
 라이브러리 위치를 바꾸려면 환경 변수 HOSEO_LIBS=…/node_modules"""
 import os, sys, subprocess, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,5 +16,7 @@ def route(ctx):
         u = r.request.url
         for k, f in LIBS.items():
             if '/' + k + '@' in u: return r.fulfill(path=f, content_type='application/javascript')
+        if '/pdfjs-dist@' in u:   # 강사 카드(PDF) 읽기: pdf.min.js · pdf.worker.min.js
+            return r.fulfill(path=os.path.join(L, 'pdfjs-dist/build', u.rsplit('/', 1)[-1]), content_type='application/javascript', headers={'Access-Control-Allow-Origin': '*'})
         r.abort()
     ctx.route('https://cdn.jsdelivr.net/**', h)

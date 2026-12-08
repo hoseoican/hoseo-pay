@@ -154,7 +154,7 @@ function updateDropText() {
     $('dropText').textContent = `[${bizName()}] ` + '인건비 지급신청서 업로드 (여러 개 가능, .hwpx · .hwp)';
   } else if (mode === 'edit') {
     d.classList.remove('loaded');
-    $('dropText').textContent = '기존 강사료 엑셀 또는 백업 파일 업로드';
+    $('dropText').textContent = '기존 강사료 엑셀 · 백업 파일 · 강사 카드(PDF) 업로드';
   } else {
     d.classList.toggle('loaded', !!singleText);
     $('dropText').textContent = singleText || '강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)';

@@ -84,6 +84,11 @@
   table.m-edit input.stale { background: #fef08a; border-color: #ca8a04; }
   table.m-edit.sec input.secret:not(:focus) { -webkit-text-security: disc; }
   table.m-edit button { padding: 2px 7px; font-size: 12px; background: #dc2626; }
+  table.m-edit td.ros-sigc { white-space: nowrap; text-align: center; min-width: 70px; }
+  table.m-edit td.ros-sigc img { height: 22px; max-width: 60px; object-fit: contain; vertical-align: middle; }
+  table.m-edit td.ros-sigc button { background: transparent; color: #94a3b8; padding: 0 4px; box-shadow: none; }
+  table.m-edit td.ros-sigc button:hover { color: #dc2626; }
+  table.m-edit .ros-nosig { color: #b45309; font-size: 11px; }
   table.m-edit .warn { color: #dc2626; font-size: 11px; white-space: nowrap; }
   table.m-edit .warn button { background: #2563eb; margin-left: 4px; }
   table.m-edit .warn select { font-size: 11px; padding: 1px 2px; width: 100%; margin-top: 2px; border: 1px solid #2563eb; border-radius: 3px; color: #1d4ed8; }
@@ -369,6 +374,34 @@
   #tmDlg .tm-list label:hover { background: #FBF6F6; }
   #tmDlg .tm-list small { margin-left: auto; color: var(--mute); }
   #tmDlg.tidy { width: min(680px, 94vw); }
+  /* 강사 카드 읽기 */
+  #tmDlg.cardd { width: min(920px, 96vw); }
+  #tmDlg .cd-tg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid #EBD9D9; border-radius: 10px; background: #FCF8F8; font-size: 13px; margin-bottom: 10px; }
+  #tmDlg .cd-tg label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  #tmDlg .cd-tg select, #tmDlg .cd-tg input { font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  #tmDlg .cd-tg input { width: 180px; }
+  #tmDlg .cd-t { width: 100%; font-size: 12.5px; table-layout: fixed; }
+  #tmDlg .cd-t th:nth-child(1) { width: 110px; } #tmDlg .cd-t th:nth-child(3) { width: 110px; } #tmDlg .cd-t th:nth-child(4) { width: 130px; }
+  #tmDlg .cd-t td { overflow-wrap: anywhere; }
+  #tmDlg .cd-t th { position: sticky; top: 0; background: #F3EEEE; text-align: left; padding: 6px 8px; font-weight: 600; }
+  #tmDlg .cd-t td { vertical-align: top; padding: 7px 8px; border-top: 1px solid var(--line); text-align: left; }
+  #tmDlg .cd-t td.cd-sig { text-align: center; }
+  #tmDlg .cd-t td small { display: block; color: var(--mute); font-size: 11.5px; margin-top: 2px; }
+  #tmDlg .cd-vs { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+  #tmDlg .cd-t td .cd-v small { display: inline; margin: 0 4px 0 0; }
+  #tmDlg .cd-v.df { background: #FEF3C7; border-radius: 4px; padding: 0 4px; }
+  #tmDlg .cd-c { color: var(--mute); font-size: 11.5px; margin-top: 3px; }
+  #tmDlg .cd-w { color: #92400E; font-size: 12px; margin-top: 3px; }
+  #tmDlg .cd-df { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+  #tmDlg .cd-df > div { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  #tmDlg .cd-df b { color: #92400E; font-weight: 600; }
+  #tmDlg .cd-t td .cd-df small { display: inline; margin: 0; }
+  #tmDlg .cd-df select { font-size: 12px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; margin-left: auto; }
+  #tmDlg .cd-sig { width: 96px; text-align: center; }
+  #tmDlg .cd-sig img { max-height: 36px; max-width: 90px; object-fit: contain; }
+  #tmDlg .cd-st { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+  #tmDlg .cd-st.ok { background: #DCFCE7; color: #166534; }
+  #tmDlg .cd-st.nw { background: #DBEAFE; color: #1E40AF; }
   .st-mvg { margin-left: 10px; font-size: 12px; }
   tr.st-mvon td { background: #FCF3F3 !important; }
   .st-mvbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 10px 12px; border: 1px solid #F0D9B5; background: #FFF8EC; border-radius: 10px; font-size: 13px; }
@@ -728,6 +761,14 @@
   #dbDlg .dbact { display: flex; flex-wrap: wrap; gap: 6px; }
   #dbDlg .dbact button { padding: 7px 13px; font-size: 13px; }
   @media print { #dbDlg { display: none; } }
+
+/* 개인별 지급신청서: 넣을 서류 */
+.hw-parts { display: inline-flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 3px 10px; border: 1px solid #E5DCCF; border-radius: 8px; background: #fff; font-size: 13px; }
+.hw-parts b { font-size: 12px; color: #6b5b4b; margin-right: 2px; }
+.hw-parts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.hw-parts label.na { color: #b8b0a6; cursor: not-allowed; text-decoration: line-through; }
+.hw-pn { font-size: 11.5px; color: #8a7a6a; } .hw-pn.bad { color: #dc2626; font-weight: 600; }
+.hw-sig { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -792,7 +833,8 @@
 
   <div id="drop"><span id="dropText">강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)</span>
     <button type="button" id="closeFile" style="display:none;margin-left:12px;padding:3px 12px;font-size:12px;background:#dc2626">업로드 파일 삭제</button></div>
-  <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.zip,.hwpx,.hwp" multiple style="display:none">
+  <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.zip,.hwpx,.hwp,.pdf" multiple style="display:none">
+  <input type="file" id="cardFile" accept=".pdf" multiple style="display:none">
   <div id="gianBar" hidden></div>
   <div id="rvMonths" hidden></div>
   <div id="insX" hidden></div>
@@ -909,8 +951,14 @@
       <input type="file" id="hwTplFile" accept=".hwpx" style="display:none">
       <button type="button" id="hwOutEach" onclick="exportHwpOut('each')" style="background:#2563eb">개인별 파일(ZIP)</button>
       <button type="button" id="hwOutOne" onclick="exportHwpOut('one')" style="background:#2563eb">통합 파일</button>
-      <label title="끄면 이력서(일반사항·학력·경력) 쪽만 빼고 만듭니다. 통장 사본·개인정보 동의서는 남습니다."><input type="checkbox" id="hwOutCv" checked> 이력서 포함</label>
-      <span class="hint tip" tabindex="0">위 표의 사람마다 신청서를 채웁니다<i class="ti">i</i><span class="tipbody"><b>초등돌봄·교육·AISW교육센터 모두 같은 기본 양식이 들어 있어 양식을 넣지 않아도 됩니다</b>(양식이 바뀌면 [양식 교체]로 <b>내용을 지운 빈 인건비 지급 신청서(.hwpx)</b>를 넣으면 사업 구분별로 이 브라우저에 기억됩니다). 내용 칸: 초등돌봄·교육 = 「앵커 초등돌봄·교육 ○○강사 업무」 + 프로그램, AISW교육센터 = 등록한 지급신청서는 신청서에 적힌 내용 그대로, 수기 입력·엑셀은 「디지털새싹 ○○강사 업무」 + 프로그램. 위 표(강사료 신청서 또는 자문료 신청서)의 사람마다 성명·개인식별번호·소속·연락처·주소·일시·장소·내용·산출근거·금액·계좌번호를 양식의 칸에 채우고, 지급구분이 있으면 ☑ 표시를 합니다(양식에 생년월일·성별 칸이 있으면 함께).<br>일시·장소는 월별 수업 일수(같은 학교·시간끼리 날짜를 묶음) 또는 한글 신청서에 적힌 그대로 들어갑니다.<br><b>한 사람당 파일</b>: 강사마다 .hwpx 파일 1개(zip으로 묶음) · <b>통합 파일</b>: 파일 1개에 강사마다 쪽을 나눠 이어 붙임.<br>.hwp 양식은 한글에서 「다른 이름으로 저장 → 한글 문서(*.hwpx)」로 바꿔 넣어 주세요. 만든 파일은 한글에서 열어 내용을 꼭 확인하세요.</span></span>
+      <span class="hw-parts"><b>넣을 서류</b>
+        <label><input type="checkbox" id="hwOutApp" checked> 인건비 지급 신청서</label>
+        <label><input type="checkbox" id="hwOutCv" checked> 이력서</label>
+        <label><input type="checkbox" id="hwOutBank" checked> 통장 사본</label>
+        <label><input type="checkbox" id="hwOutAgree" checked> 개인정보 동의서</label>
+        <span id="hwPartsN" class="hw-pn"></span></span>
+      <label class="hw-sig" title="강사 명부에 강사 카드(PDF)로 넣은 서명 그림을 신청서·동의서의 「(인)」 자리에 넣습니다"><input type="checkbox" id="hwOutSig" checked> 서명 넣기</label>
+      <span class="hint tip" tabindex="0">위 표의 사람마다 신청서를 채웁니다<i class="ti">i</i><span class="tipbody"><b>초등돌봄·교육·AISW교육센터 모두 같은 기본 양식이 들어 있어 양식을 넣지 않아도 됩니다</b>(양식이 바뀌면 [양식 교체]로 <b>내용을 지운 빈 인건비 지급 신청서(.hwpx)</b>를 넣으면 사업 구분별로 이 브라우저에 기억됩니다). 내용 칸: 초등돌봄·교육 = 「앵커 초등돌봄·교육 ○○강사 업무」 + 프로그램, AISW교육센터 = 등록한 지급신청서는 신청서에 적힌 내용 그대로, 수기 입력·엑셀은 「디지털새싹 ○○강사 업무」 + 프로그램. 위 표(강사료 신청서 또는 자문료 신청서)의 사람마다 성명·개인식별번호·소속·연락처·주소·일시·장소·내용·산출근거·금액·계좌번호를 양식의 칸에 채우고, 지급구분이 있으면 ☑ 표시를 합니다(양식에 생년월일·성별 칸이 있으면 함께).<br>일시·장소는 월별 수업 일수(같은 학교·시간끼리 날짜를 묶음) 또는 한글 신청서에 적힌 그대로 들어갑니다.<br><b>한 사람당 파일</b>: 강사마다 .hwpx 파일 1개(zip으로 묶음) · <b>통합 파일</b>: 파일 1개에 강사마다 쪽을 나눠 이어 붙임.<br><b>넣을 서류</b>: 인건비 지급 신청서·이력서·통장 사본·개인정보 동의서 중 고른 것만 넣습니다(이 브라우저에 기억, 양식에 없는 서류는 흐리게). <b>서명 넣기</b>: 「강사 명부 › 강사 카드 넣기(PDF)」로 넣은 서명 그림을 신청서 서명란과 동의서 「"을" (인)」 자리에 띄워 넣습니다(동의서 줄은 오른쪽 정렬로 바꾸고 이름을 채움). 서명이 없는 강사는 저장 전에 알려 줍니다.<br>.hwp 양식은 한글에서 「다른 이름으로 저장 → 한글 문서(*.hwpx)」로 바꿔 넣어 주세요. 만든 파일은 한글에서 열어 내용을 꼭 확인하세요.</span></span>
     </div>
   </div>
 
@@ -1079,7 +1127,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.08-6';
+const APP_VERSION = '2026.12.08-7';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -1428,7 +1476,7 @@ function updateDropText() {
     $('dropText').textContent = `[${bizName()}] ` + '인건비 지급신청서 업로드 (여러 개 가능, .hwpx · .hwp)';
   } else if (mode === 'edit') {
     d.classList.remove('loaded');
-    $('dropText').textContent = '기존 강사료 엑셀 또는 백업 파일 업로드';
+    $('dropText').textContent = '기존 강사료 엑셀 · 백업 파일 · 강사 카드(PDF) 업로드';
   } else {
     d.classList.toggle('loaded', !!singleText);
     $('dropText').textContent = singleText || '강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)';
@@ -1722,6 +1770,11 @@ function loadFile(f) {
 function loadFiles(list) {
   const files = Array.from(list || []);
   if (!files.length) return;
+  // 강사 카드(PDF) → 강사 명부
+  if (files.every(f => /\.pdf$/i.test(f.name))) {
+    cardImport(files);
+    return;
+  }
   // 한글 인건비 지급 신청서(.hwpx) → AISW 자료로
   if (files.some(f => /\.hwpx?$/i.test(f.name))) {
     addHwpFiles(files);
@@ -5209,10 +5262,11 @@ const dateList = s =>
     .map(Number)
     .filter(n => n >= 1 && n <= 31);
 // 일일 차수: 시간(13:50~15:50)에서 계산, 1시간 미만은 1, 못 읽으면 2
+// 구간이 여럿이면(08:30~09:30, 16:30~17:30) 모두 더함 → 2
 const derivePer = t => {
-  const m = String(t ?? '').match(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-–∼]\s*(\d{1,2})\s*:\s*(\d{2})/);
-  if (!m) return 2;
-  const d = +m[3] * 60 + +m[4] - (+m[1] * 60 + +m[2]);
+  const ms = [...String(t ?? '').matchAll(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-–∼]\s*(\d{1,2})\s*:\s*(\d{2})/g)];
+  if (!ms.length) return 2;
+  const d = ms.reduce((a, m) => a + Math.max(0, +m[3] * 60 + +m[4] - (+m[1] * 60 + +m[2])), 0);
   return d > 0 ? Math.max(1, Math.ceil(d / 60)) : 2;
 };
 const hasName = v => {
@@ -5536,6 +5590,7 @@ function renderEdit() {
     <td>${inp('ros', j, 'bank', r.bank, { w: 90, list: 'bankNames2' })}</td>
     <td>${inp('ros', j, 'acct', r.acct, { w: 150, cls: 'secret' })}</td>
     <td>${inp('ros', j, 'addr', r.addr, { w: 300 })}</td>
+    <td class="ros-sigc">${r.sig ? `<img src="${r.sig}" alt="서명" title="${eAttr(r.card && r.card.files ? '강사 카드: ' + r.card.files.join(', ') : '서명')}"><button type="button" class="ghost" data-act="delSig" data-i="${j}" title="서명 지우기" aria-label="서명 지우기">×</button>` : '<span class="ros-nosig">없음</span>'}</td>
     <td class="calc" id="r-claim-${j}"></td>
     <td><button type="button" data-act="delRos" data-i="${j}">삭제</button></td></tr>`
     )
@@ -5560,12 +5615,12 @@ function renderEdit() {
     ${rosView === 'all' ? `<div id="rosAll">${rosAllHtml()}</div>` : ''}
     <div id="rosCur"${rosView === 'all' ? ' hidden' : ''}>
     <h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
-    <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.</span></span>
+    <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.<br><b>강사 카드 넣기(PDF)</b>: 강사 카드 PDF(여러 장 가능, 화면에 끌어다 놓아도 됨)에서 개인식별번호·소속·연락처·은행·계좌·주소·서명을 읽어 명부에 넣습니다. 같은 이름의 기안(기본 「○월 집합교육」)이 없으면 수업 없이 명부만 든 새 기안을 만듭니다. 서명은 개인별 지급신청서(한글)의 「(인)」 자리에 들어갑니다.</span></span>
     ${bulkBar('ros')}
     <div class="escroll"><table class="data m-edit${sec}"><thead><tr>
-      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
+      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>서명</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
       <tbody>${rosRows}</tbody>
-    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">전체 명부에서 가져오기</button> <button type="button" class="ghost" data-act="rosFill" title="이 기안 명부의 빈칸(개인식별번호·소속·연락처·은행·계좌·주소)을 수기 기안 명부·엑셀 기안 「강사 정보」·등록한 지급신청서에서 같은 이름으로 찾아 한 번에 채웁니다">빈칸 자동 채우기</button></div></div></div></div>`;
+    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">전체 명부에서 가져오기</button> <button type="button" class="ghost" data-act="rosFill" title="이 기안 명부의 빈칸(개인식별번호·소속·연락처·은행·계좌·주소)을 수기 기안 명부·엑셀 기안 「강사 정보」·등록한 지급신청서에서 같은 이름으로 찾아 한 번에 채웁니다">빈칸 자동 채우기</button> <button type="button" class="ghost" data-act="cardPick" title="강사 카드 PDF(여러 장 가능)에서 개인식별번호·소속·연락처·계좌·주소·서명을 읽어 명부에 넣습니다. 화면에 PDF를 끌어다 놓아도 됩니다">강사 카드 넣기(PDF)</button></div></div></div></div>`;
   updateEditCalc();
   updBulk();
   if (editView !== 'ros') {
@@ -7235,6 +7290,626 @@ onPaper('change', '[data-rpick]', s => {
   const i = document.querySelector(`#paper input[data-rf="${s.dataset.rpick}"]`);
   if (i) i.value = s.value;
 });
+/* =====================================================================
+   강사 카드(PDF) → 강사 명부: 인적사항·계좌·서명을 읽어 기안 명부에 넣음
+   - 글자는 pdf.js(필요할 때만 불러옴)로 읽음. 강좌명처럼 그림으로 들어간 칸은 PDF 제목·파일 이름에서 읽음
+   - 서명: 맨 아래 「(인)·(서명)」 줄 근처에 놓인 그림만 꺼내 흰 배경을 지움(글자는 섞이지 않음) → 명부 sig(PNG data URL)
+   - 넣을 기안: 같은 이름(기본 「○월 집합교육」) 기안이 있으면 그 기안, 없으면 새 기안(수업 없이 명부만)
+   ===================================================================== */
+const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let pdfjsP = null;
+function pdfjsLoad() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfjsP) return pdfjsP;
+  pdfjsP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = PDFJS_URL + 'pdf.min.js';
+    s.onload = () => {
+      if (!window.pdfjsLib) {
+        pdfjsP = null;
+        rej(new Error('PDF 라이브러리를 불러오지 못했습니다'));
+        return;
+      }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_URL + 'pdf.worker.min.js';
+      res(pdfjsLib);
+    };
+    s.onerror = () => {
+      pdfjsP = null;
+      rej(new Error('PDF 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.'));
+    };
+    document.head.appendChild(s);
+  });
+  return pdfjsP;
+}
+// 쪽의 글자 → 줄(같은 높이끼리, 왼쪽부터). 글자 사이가 벌어진 곳에만 띄어쓰기
+async function cardLines(page) {
+  const tc = await page.getTextContent();
+  const items = tc.items
+    .map(i => ({
+      s: String(i.str || '').replace(/\u0000/g, ' '),
+      x: i.transform[4],
+      y: i.transform[5],
+      w: i.width || 0,
+      h: Math.abs(i.transform[3]) || 10
+    }))
+    .filter(i => i.s); // 띄어쓰기만 있는 조각도 남김(단어 사이)
+  const lines = [];
+  items
+    .sort((a, b) => b.y - a.y || a.x - b.x)
+    .forEach(it => {
+      let L = lines.find(l => Math.abs(l.y - it.y) <= 2.5);
+      if (!L) lines.push((L = { y: it.y, items: [] }));
+      L.items.push(it);
+    });
+  lines.forEach(L => {
+    L.items.sort((a, b) => a.x - b.x || (a.s.trim() ? 1 : -1));
+    let t = '',
+      end = null;
+    L.items.forEach(it => {
+      if (end !== null && it.x - end > Math.max(1.5, it.h * 0.25)) t += ' ';
+      t += it.s;
+      end = Math.max(end ?? -1e9, it.x + it.w);
+    });
+    L.t = t.replace(/\s+/g, ' ').trim();
+    L.n = L.t.replace(/\s+/g, '');
+    L.x0 = L.items[0].x;
+  });
+  return lines.filter(L => L.t).sort((a, b) => b.y - a.y);
+}
+// 쪽에 놓인 그림: 위치(PDF 좌표 사각형)와 그림 자료
+const pdfMul = (a, b) => [
+  a[0] * b[0] + a[2] * b[1],
+  a[1] * b[0] + a[3] * b[1],
+  a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3],
+  a[0] * b[4] + a[2] * b[5] + a[4],
+  a[1] * b[4] + a[3] * b[5] + a[5]
+];
+async function pdfPageImages(page) {
+  const ops = await page.getOperatorList(),
+    O = pdfjsLib.OPS,
+    st = [],
+    out = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const f = ops.fnArray[i],
+      a = ops.argsArray[i];
+    if (f === O.save) st.push(m);
+    else if (f === O.restore) m = st.pop() || m;
+    else if (f === O.transform) m = pdfMul(m, a);
+    else if (f === O.paintFormXObjectBegin) {
+      st.push(m);
+      if (a && a[0]) m = pdfMul(m, a[0]);
+    } else if (f === O.paintFormXObjectEnd) m = st.pop() || m;
+    else if (f === O.paintImageXObject) out.push({ id: a[0], m });
+    else if (f === O.paintInlineImageXObject) out.push({ img: a[0], m });
+  }
+  for (const o of out) {
+    if (!o.img) {
+      const src = String(o.id).startsWith('g_') ? page.commonObjs : page.objs;
+      o.img = await new Promise(r => src.get(o.id, r));
+    }
+    const xs = [o.m[4], o.m[4] + o.m[0], o.m[4] + o.m[2], o.m[4] + o.m[0] + o.m[2]],
+      ys = [o.m[5], o.m[5] + o.m[1], o.m[5] + o.m[3], o.m[5] + o.m[1] + o.m[3]];
+    o.r = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
+  return out.filter(o => o.img && o.img.width && o.img.height);
+}
+function pdfImgCanvas(img) {
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const x = c.getContext('2d');
+  if (img.bitmap) {
+    x.drawImage(img.bitmap, 0, 0);
+    return c;
+  }
+  const d = x.createImageData(img.width, img.height),
+    s = img.data,
+    D = d.data,
+    n = img.width * img.height;
+  if (img.kind === 3) D.set(s.subarray(0, n * 4));
+  else if (img.kind === 2)
+    for (let i = 0, j = 0; i < n; i++) {
+      D[j++] = s[i * 3];
+      D[j++] = s[i * 3 + 1];
+      D[j++] = s[i * 3 + 2];
+      D[j++] = 255;
+    }
+  else {
+    const rb = (img.width + 7) >> 3;
+    for (let y = 0; y < img.height; y++)
+      for (let xx = 0; xx < img.width; xx++) {
+        const v = (s[y * rb + (xx >> 3)] >> (7 - (xx & 7))) & 1 ? 255 : 0,
+          j = (y * img.width + xx) * 4;
+        D[j] = D[j + 1] = D[j + 2] = v;
+        D[j + 3] = 255;
+      }
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+// 서명: 맨 아래 「(인)」·「(서명)」 줄 근처 그림 → 흰 배경을 투명하게, 여백을 잘라 PNG
+async function cardSig(page, lines) {
+  const sl = lines.filter(l => /\((인|서명)\)/.test(l.n)).sort((a, b) => a.y - b.y)[0];
+  if (!sl) return null;
+  const reg = [sl.x0 - 10, sl.y - 30, page.view[2], sl.y + 34];
+  const inter = r => Math.max(0, Math.min(r[2], reg[2]) - Math.max(r[0], reg[0])) * Math.max(0, Math.min(r[3], reg[3]) - Math.max(r[1], reg[1]));
+  const sel = (await pdfPageImages(page)).filter(o => {
+    const a = (o.r[2] - o.r[0]) * (o.r[3] - o.r[1]);
+    return a > 0 && inter(o.r) > 0.5 * a && o.r[2] - o.r[0] < 260;
+  });
+  if (!sel.length) return null;
+  const U = [
+    Math.min(...sel.map(o => o.r[0])),
+    Math.min(...sel.map(o => o.r[1])),
+    Math.max(...sel.map(o => o.r[2])),
+    Math.max(...sel.map(o => o.r[3]))
+  ];
+  let S = Math.max(3, ...sel.map(o => o.img.width / Math.max(1, o.r[2] - o.r[0])));
+  S = Math.min(S, 1600 / Math.max(1, U[2] - U[0]), 8);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil((U[2] - U[0]) * S));
+  c.height = Math.max(1, Math.ceil((U[3] - U[1]) * S));
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, c.width, c.height);
+  sel.forEach(o => x.drawImage(pdfImgCanvas(o.img), (o.r[0] - U[0]) * S, (U[3] - o.r[3]) * S, (o.r[2] - o.r[0]) * S, (o.r[3] - o.r[1]) * S));
+  return sigClean(c);
+}
+// 흰 배경 → 투명, 잉크만 남기고 여백 자르기 (세로 최대 240px)
+function sigClean(c) {
+  const x = c.getContext('2d', { willReadFrequently: true }),
+    W = c.width,
+    H = c.height,
+    d = x.getImageData(0, 0, W, H),
+    D = d.data;
+  let x0 = W,
+    y0 = H,
+    x1 = -1,
+    y1 = -1;
+  for (let y = 0; y < H; y++)
+    for (let xx = 0; xx < W; xx++) {
+      const j = (y * W + xx) * 4,
+        lum = 0.299 * D[j] + 0.587 * D[j + 1] + 0.114 * D[j + 2],
+        a = Math.max(0, Math.min(255, Math.round(((235 - lum) * 255) / 150))) * (D[j + 3] / 255);
+      D[j + 3] = a;
+      if (a > 40) {
+        if (xx < x0) x0 = xx;
+        if (xx > x1) x1 = xx;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  if (x1 < 0 || (x1 - x0 + 1) * (y1 - y0 + 1) < 60) return null;
+  x.putImageData(d, 0, 0);
+  const p = Math.round(Math.max(2, (y1 - y0) * 0.04));
+  x0 = Math.max(0, x0 - p);
+  y0 = Math.max(0, y0 - p);
+  x1 = Math.min(W - 1, x1 + p);
+  y1 = Math.min(H - 1, y1 + p);
+  const w = x1 - x0 + 1,
+    h = y1 - y0 + 1,
+    k = Math.min(1, 240 / h),
+    o = document.createElement('canvas');
+  o.width = Math.max(1, Math.round(w * k));
+  o.height = Math.max(1, Math.round(h * k));
+  const ox = o.getContext('2d');
+  ox.imageSmoothingQuality = 'high';
+  ox.drawImage(c, x0, y0, w, h, 0, 0, o.width, o.height);
+  return { url: o.toDataURL('image/png'), w: o.width, h: o.height };
+}
+// 글자 → 강사 카드 값
+function cardParse(lines, title, fname) {
+  const c = {
+    file: fname,
+    name: '',
+    role: '',
+    jumin: '',
+    org: '',
+    addr: '',
+    tel: '',
+    email: '',
+    bank: '',
+    acct: '',
+    holder: '',
+    date: '',
+    course: '',
+    warn: []
+  };
+  const all = lines.map(l => l.t).join('\n'),
+    allN = lines.map(l => l.n).join('\n');
+  const val = L => (L ? L.t.split(/[:：]/).slice(1).join(':').trim() : '');
+  const roleRe = /(주\s*강\s*사|보\s*조\s*강\s*사)/;
+  // 이름·구분: 「김대진(보조강사)」 줄 → 서명 줄 「성 명 : 김대진 (인)」 → PDF 제목 「(김대진)_…」
+  const nl = lines.find(l => roleRe.test(l.t) && /[가-힣]{2,}\s*\(?\s*(주\s*강\s*사|보\s*조\s*강\s*사)/.test(l.t) && !/일반강사|호봉/.test(l.n));
+  if (nl) {
+    const m = nl.t.match(/([가-힣]{2,6})\s*\(?\s*(주\s*강\s*사|보\s*조\s*강\s*사)/);
+    if (m) {
+      c.name = m[1];
+      c.role = m[2].replace(/\s/g, '');
+    }
+  }
+  const sl = lines.filter(l => /성명[:：]?[가-힣]{2,6}\((인|서명)\)/.test(l.n)).sort((a, b) => a.y - b.y)[0];
+  const signer = sl ? (sl.n.match(/성명[:：]?([가-힣]{2,6})\(/) || [])[1] || '' : '';
+  const t0 = String(title || '').replace(/\.(hwpx?|pdf|docx?)$/i, ''),
+    f0 = String(fname || '').replace(/\.pdf$/i, '');
+  const tName = (t0.match(/^\s*\(([가-힣]{2,6})\)/) || [])[1] || '';
+  if (!c.name) c.name = signer || tName;
+  if (signer && c.name && signer !== c.name) c.warn.push(`서명란 이름(${signer})이 강사 이름과 다름`);
+  if (!c.role) {
+    const m = (t0 + ' ' + f0).match(/주강사|보조강사/);
+    if (m) c.role = m[0];
+  }
+  // 개인식별번호
+  const jl = lines.find(l => /주민(등록)?번호/.test(l.n) && /\d{6}-?\d{7}/.test(l.n)) || { n: allN };
+  const jm = jl.n.match(/(\d{6})[-–]?([1-8]\d{6})/);
+  if (jm) c.jumin = jm[1] + jm[2];
+  // 연락처·이메일
+  const tm = all.replace(/\d{6}\s*-\s*\d{7}/g, '').match(/(01[016789])[\s.-]*(\d{3,4})[\s.-]*(\d{4})(?!\d)/);
+  if (tm) c.tel = `${tm[1]}-${tm[2]}-${tm[3]}`;
+  const em = all.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);
+  if (em) c.email = em[0];
+  // 소속(근무기관명)·주소(도로명 주소)
+  c.org = val(lines.find(l => /기관명[:：]/.test(l.n))).replace(/^[-–\s]+/, '');
+  c.addr = val(lines.find(l => /(도로명주소|자택주소)[:：]/.test(l.n))).replace(/^[-–\s]+/, '');
+  // 은행·계좌·예금주
+  const bi = lines.findIndex(l => /은행명/.test(l.n));
+  if (bi >= 0) {
+    const bn = lines[bi].n + (lines[bi + 1] ? lines[bi + 1].n : '');
+    c.bank = ((bn.match(/은행명[:：]?([^,，():：]+?)[,，)]/) || [])[1] || '').trim();
+    c.acct = ((bn.match(/계좌번호[:：]?([\d-]{6,})/) || [])[1] || '').replace(/^-+|-+$/g, '');
+    c.holder = (bn.match(/예금주[^:：,，]*[:：]([가-힣]{2,6})/) || [])[1] || ''; // 「예금주 성(줄바꿈)명: 홍길동」처럼 칸 이름이 두 줄에 걸쳐도
+    if (c.holder && c.name && c.holder !== c.name) c.warn.push(`예금주(${c.holder})가 강사 이름과 다름`);
+  }
+  // 작성일(맨 아래 날짜)
+  const dm = [...all.matchAll(/(20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g)].pop();
+  if (dm) c.date = `${dm[1]}-${pad2(+dm[2])}-${pad2(+dm[3])}`;
+  // 강좌명: 글자로 적혀 있으면 그대로, 그림이면 PDF 제목(→ 파일 이름)에서 이름·구분·○일차를 뺀 나머지
+  const cl = lines.find(l => /^강좌명/.test(l.n));
+  const cv = cl
+    ? cl.t
+        .replace(/^강\s*좌\s*명\s*[:：]?/, '')
+        .replace(/[!*]/g, '')
+        .trim()
+    : '';
+  if (/[가-힣A-Za-z]{2,}/.test(cv)) c.course = cv;
+  else {
+    const strip = (s, sep) =>
+      s
+        .replace(/^\s*\(([가-힣]{2,6})\)\s*[_\s]?/, '')
+        .split(sep)
+        .map(x => x.trim())
+        .filter(x => x && x !== c.name && !/^(주강사|보조강사)(\s*\d+\s*일차)?$|^\d+\s*일차$/.test(x))
+        .map(x => x.replace(/\s*(주강사|보조강사)?\s*\d+\s*일차\s*$/, '').trim())
+        .filter(Boolean)
+        .join(' ');
+    c.course = t0 ? strip(t0, '_') : strip(f0, '_');
+  }
+  if (!/강사\s*카드/.test(all) && !c.jumin) c.warn.push('강사 카드 양식이 아닌 것 같습니다');
+  return c;
+}
+async function cardRead(file) {
+  const lib = await pdfjsLoad();
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isOffscreenCanvasSupported: false }).promise;
+  try {
+    let title = '';
+    try {
+      title = ((await doc.getMetadata()).info || {}).Title || '';
+    } catch (e) {}
+    const p1 = await doc.getPage(1),
+      lines = await cardLines(p1);
+    const c = cardParse(lines, title, file.name);
+    let sig = await cardSig(p1, lines);
+    if (!sig && doc.numPages > 1) {
+      const p2 = await doc.getPage(2);
+      sig = await cardSig(p2, await cardLines(p2));
+    }
+    if (sig) c.sig = sig;
+    else c.warn.push('서명을 찾지 못함');
+    return c;
+  } finally {
+    doc.destroy();
+  }
+}
+
+/* --- 확인 창 --- */
+const CARD_F = [...ROS_F, ['sig', '서명']];
+const cardNorm = (f, v) =>
+  ['jumin', 'tel', 'acct'].includes(f) ? String(v ?? '').replace(/\D/g, '') : f === 'sig' ? String(v ?? '') : exactName(v).replace(/\s+/g, ' ');
+// 같은 사람 카드(1일차·2일차 …)는 하나로: 개인식별번호 → 이름
+function cardPeople(cards) {
+  const P = [];
+  cards.forEach(c => {
+    if (!hasName(c.name)) return;
+    const p = P.find(x => (c.jumin && x.jumin ? x.jumin === c.jumin : x.name === c.name));
+    if (!p) {
+      P.push({ ...c, files: [c.file], courses: c.course ? [c.course] : [], warn: [...c.warn] });
+      return;
+    }
+    p.files.push(c.file);
+    if (c.course && !p.courses.includes(c.course)) p.courses.push(c.course);
+    ['jumin', 'org', 'addr', 'tel', 'email', 'bank', 'acct', 'role', 'date'].forEach(f => {
+      if (!p[f] && c[f]) p[f] = c[f];
+    });
+    if (!p.sig && c.sig) p.sig = c.sig;
+    if (c.date && c.date > p.date) p.date = c.date;
+  });
+  P.forEach(p => {
+    p.warn = [...new Set(p.warn.filter(w => !(w === '서명을 찾지 못함' && p.sig)))];
+  });
+  return P;
+}
+const cardVal = (p, f) => (f === 'sig' ? (p.sig ? p.sig.url : '') : p[f] || '');
+// 명부에서 같은 사람: 개인식별번호가 같으면 그 사람, 없으면 이름이 같고 번호가 비었거나 같은 사람
+function cardMatch(roster, p) {
+  const j = p.jumin;
+  return (
+    (j && roster.find(r => jkey(r.jumin) === j)) ||
+    roster.find(r => exactName(r.name) === p.name && (!jkey(r.jumin) || !j || jkey(r.jumin) === j)) ||
+    null
+  );
+}
+function cardPlan(roster, p) {
+  const r = cardMatch(roster, p);
+  if (!r) return { r: null, fill: CARD_F.map(([f]) => f).filter(f => cardVal(p, f)), diff: [] };
+  const fill = [],
+    diff = [];
+  CARD_F.forEach(([f]) => {
+    const cv = cardVal(p, f),
+      rv = f === 'sig' ? r.sig || '' : r[f];
+    if (!cv) return;
+    if (!cardNorm(f, rv)) fill.push(f);
+    else if (cardNorm(f, rv) !== cardNorm(f, cv)) diff.push(f);
+  });
+  return { r, fill, diff };
+}
+let cardState = null;
+async function cardImport(files) {
+  const pdfs = Array.from(files || []).filter(f => /\.pdf$/i.test(f.name));
+  if (!pdfs.length) return;
+  if (!wsReady) {
+    alert('저장된 자료를 아직 불러오는 중입니다. 잠시 뒤 다시 넣어 주세요.');
+    return;
+  }
+  const msg = $('msg');
+  msg.style.color = '';
+  msg.textContent = `강사 카드 ${pdfs.length}장 읽는 중…`;
+  const cards = [],
+    bad = [];
+  for (let i = 0; i < pdfs.length; i++) {
+    msg.textContent = `강사 카드 읽는 중… (${i + 1}/${pdfs.length}) ${pdfs[i].name}`;
+    try {
+      const c = await cardRead(pdfs[i]);
+      if (hasName(c.name)) cards.push(c);
+      else bad.push(`${pdfs[i].name}: 강사 이름을 찾지 못함`);
+    } catch (e) {
+      console.error(e);
+      bad.push(`${pdfs[i].name}: ${e && e.message ? e.message : '읽지 못함'}`);
+      if (/라이브러리/.test(e && e.message)) break;
+    }
+  }
+  msg.textContent = '';
+  if (!cards.length) {
+    alert('강사 카드를 읽지 못했습니다.\n\n' + bad.join('\n'));
+    return;
+  }
+  // 기본 기안 이름: 카드 작성일 중 가장 많은 달 → 「○월 집합교육」
+  const mc = new Map();
+  cards.forEach(c => {
+    if (c.date) mc.set(c.date.slice(0, 7), (mc.get(c.date.slice(0, 7)) || 0) + 1);
+  });
+  const ym = [...mc.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || work.ym || prevYM();
+  const defName = `${+ym.slice(5, 7)}월 집합교육`;
+  const same = wsBizList().find(x => x.name === defName);
+  cardState = { P: cardPeople(cards), bad, ym, defName, tgt: same ? same.id : '__new__', newName: defName, keep: {} };
+  cardDlg();
+}
+function cardTgtRoster() {
+  const s = cardState;
+  if (s.tgt === '__new__') {
+    const ex = wsBizList().find(x => x.name === s.newName.trim());
+    return ex ? (ex.id === wsets.cur ? work : ex.work).roster || [] : [];
+  }
+  const it = wsets.list.find(x => x.id === s.tgt);
+  return it ? (it.id === wsets.cur ? work : it.work).roster || [] : [];
+}
+function cardDlg() {
+  const s = cardState,
+    d = dlgGet('tmDlg', 'tidy cardd'),
+    mask = $('eSec').checked,
+    roster = cardTgtRoster();
+  const lab = f => (CARD_F.find(x => x[0] === f) || [f, f])[1];
+  const mAcct = v => (mask && v ? v.replace(/\d(?=[\d-]{4})/g, '*') : v);
+  const show = (f, v) => (f === 'jumin' ? showJumin(v, mask) : f === 'acct' ? mAcct(v) : v);
+  const gs = wsBizList();
+  const opts =
+    `<option value="__new__"${s.tgt === '__new__' ? ' selected' : ''}>새 기안 만들기</option>` +
+    gs
+      .map(
+        g => `<option value="${eAttr(g.id)}"${s.tgt === g.id ? ' selected' : ''}>${esc(g.name)}${g.id === wsets.cur ? ' (지금 기안)' : ''}</option>`
+      )
+      .join('');
+  const exNew = s.tgt === '__new__' && gs.find(x => x.name === s.newName.trim());
+  let nAdd = 0,
+    nUpd = 0,
+    nSame = 0;
+  const rows = s.P.map((p, k) => {
+    const pl = cardPlan(roster, p);
+    const vals = ['jumin', 'org', 'tel', 'bank', 'acct', 'addr']
+      .filter(f => p[f])
+      .map(f => `<span class="cd-v${pl.diff.includes(f) ? ' df' : ''}"><small>${lab(f)}</small>${esc(show(f, p[f]))}</span>`)
+      .join('');
+    const miss = ['jumin', 'tel', 'bank', 'acct'].filter(f => !p[f]).map(lab);
+    let st;
+    if (!pl.r) {
+      st = '<span class="cd-st nw">새로 추가</span>';
+      nAdd++;
+    } else {
+      const ch = pl.diff.filter(f => !s.keep[k + '|' + f]).length;
+      if (!pl.fill.length && !ch) {
+        st = `<span class="cd-st ok">명부와 같음</span>${pl.diff.length ? '<small>바꿀 내용 없음</small>' : ''}`;
+        nSame++;
+      } else {
+        st = `<span class="cd-st ok">명부에 있음</span>${pl.fill.length ? `<small>빈칸 ${pl.fill.length}개 채움</small>` : ''}${ch ? `<small>${ch}개 카드 값으로</small>` : ''}`;
+        nUpd++;
+      }
+    }
+    const df = pl.diff.length
+      ? `<div class="cd-df">${pl.diff
+          .map(f => {
+            const rv = f === 'sig' ? '' : show(f, pl.r[f] || '');
+            return `<div><b>${lab(f)} 다름</b>${f === 'sig' ? '' : `<small>명부 ${esc(rv)}</small>`}<select data-cdk="${k}|${f}"><option value="card">카드 값으로</option><option value="keep"${s.keep[k + '|' + f] ? ' selected' : ''}>명부 값 유지</option></select></div>`;
+          })
+          .join('')}</div>`
+      : '';
+    return `<tr><td><b>${esc(p.name)}</b><small>${esc(p.role || '구분 없음')}${p.files.length > 1 ? ` · 카드 ${p.files.length}장` : ''}</small></td>
+      <td><div class="cd-vs">${vals || '<span class="ra-b">읽은 값 없음</span>'}</div>${p.courses.length ? `<div class="cd-c">강좌: ${esc(p.courses.join(', '))}</div>` : ''}${miss.length ? `<div class="cd-w">없음: ${esc(miss.join('·'))}</div>` : ''}${p.warn.length ? `<div class="cd-w">${esc(p.warn.join(' · '))}</div>` : ''}${df}</td>
+      <td class="cd-sig">${p.sig ? `<img src="${p.sig.url}" alt="${eAttr(p.name)} 서명">` : '<span class="ra-b">없음</span>'}</td><td>${st}</td></tr>`;
+  }).join('');
+  d.innerHTML = `<h3>강사 카드 읽기 <small>${s.P.length}명${s.P.reduce((a, p) => a + p.files.length, 0) > s.P.length ? ` (카드 ${s.P.reduce((a, p) => a + p.files.length, 0)}장)` : ''}</small></h3>
+    <div class="cd-tg"><label>넣을 기안 <select id="cdTgt">${opts}</select></label>${s.tgt === '__new__' ? `<input id="cdNew" value="${eAttr(s.newName)}" placeholder="새 기안 이름" autocomplete="off">` : ''}
+      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">새 기안은 수업 없이 강사 명부만 들어갑니다. 수업(일자·장소·시간)은 그 기안의 수기 입력이나 「엑셀에서 수업 가져오기」로 넣으세요. 같은 이름의 기안이 이미 있으면 그 기안 명부에 넣습니다. 카드를 한 장씩 넣어도 같은 달 기안에 차례로 쌓입니다.</span></span>
+      ${exNew ? `<span class="cd-w">「${esc(exNew.name)}」 기안이 이미 있어 그 기안 명부에 넣습니다</span>` : ''}</div>
+    <div class="li-tbl"><table class="data cd-t"><thead><tr><th>강사·구분</th><th>읽은 값</th><th>서명</th><th>반영</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${s.bad.length ? `<div class="cd-w" style="margin-top:8px">읽지 못한 파일 ${s.bad.length}개: ${esc(s.bad.join(' · '))}</div>` : ''}
+    <div class="td-act" style="margin-top:12px"><span class="st-src">새로 추가 ${nAdd} · 고침 ${nUpd} · 같음 ${nSame} · 서명은 신청서 「(인)」 자리에 들어갑니다</span><span style="flex:1"></span><button type="button" class="ghost" id="cdNo">취소</button><button type="button" id="cdOk"${nAdd + nUpd ? '' : ' disabled'}>${nAdd + nUpd ? `${nAdd + nUpd}명 반영` : '반영할 내용 없음'}</button></div>`;
+  d.querySelector('#cdNo').onclick = () => {
+    d.close();
+    cardState = null;
+  };
+  d.querySelector('#cdTgt').onchange = e => {
+    s.tgt = e.target.value;
+    cardDlg();
+  };
+  const nw = d.querySelector('#cdNew');
+  if (nw)
+    nw.onchange = e => {
+      s.newName = e.target.value;
+      cardDlg();
+    };
+  d.querySelectorAll('select[data-cdk]').forEach(sl => {
+    sl.onchange = () => {
+      s.keep[sl.dataset.cdk] = sl.value === 'keep';
+      cardDlg();
+    };
+  });
+  d.querySelector('#cdOk').onclick = () => cardApply(d);
+  if (!d.open) d.showModal();
+}
+async function cardApply(d) {
+  const s = cardState,
+    ok = d.querySelector('#cdOk');
+  const nw = d.querySelector('#cdNew');
+  if (nw) s.newName = nw.value;
+  let it = null;
+  if (s.tgt === '__new__') {
+    const name = s.newName.trim();
+    if (!name) {
+      alert('새 기안 이름을 넣어 주세요.');
+      return;
+    }
+    it = wsBizList().find(x => x.name === name) || null;
+    if (it && !confirm(`「${name}」 기안이 이미 있습니다. 그 기안 명부에 넣을까요?`)) return;
+  } else it = wsets.list.find(x => x.id === s.tgt) || null;
+  const roster0 = it ? (it.id === wsets.cur ? work : it.work).roster || [] : [];
+  const plans = s.P.map((p, k) => ({ p, k, pl: cardPlan(roster0, p) }));
+  const over = plans.flatMap(({ p, k, pl }) =>
+    pl.diff.filter(f => !s.keep[k + '|' + f]).map(f => `${p.name}: ${(CARD_F.find(x => x[0] === f) || [f, f])[1]}`)
+  );
+  if (
+    over.length &&
+    !confirm(
+      `명부에 이미 있는 값 ${over.length}개를 카드 값으로 바꿉니다.\n\n${over.slice(0, 15).join('\n')}${over.length > 15 ? `\n외 ${over.length - 15}개` : ''}\n\n바꿀까요?`
+    )
+  )
+    return;
+  busyBtn(ok, '반영 중…');
+  await new Promise(r => setTimeout(r, 30));
+  const made = !it;
+  if (!it) {
+    const id = 'w' + Date.now().toString(36);
+    it = { id, biz, name: s.newName.trim(), work: wsNewWork(s.newName.trim(), []), state: null, at: new Date().toISOString() };
+    it.work.ym = s.ym;
+    it.work.lessons = {};
+    wsets.list.push(it);
+  }
+  wsetOpen(it.id, false);
+  let add = 0,
+    upd = 0;
+  s.P.forEach((p, k) => {
+    const pl = cardPlan(work.roster, p);
+    let r = pl.r;
+    const set = f => {
+      if (f === 'sig') {
+        r.sig = p.sig.url;
+        r.sigW = p.sig.w;
+        r.sigH = p.sig.h;
+      } else r[f] = p[f];
+    };
+    if (!r) {
+      r = { name: p.name, jumin: '', org: '', tel: '', bank: '', acct: '', addr: '' };
+      work.roster.push(r);
+      add++;
+    } else if (pl.fill.length || pl.diff.some(f => !s.keep[k + '|' + f])) upd++;
+    pl.fill.forEach(set);
+    pl.diff.filter(f => !s.keep[k + '|' + f]).forEach(set);
+    if (p.email && !r.email) r.email = p.email;
+    r.card = { files: p.files, date: p.date, role: p.role, course: p.courses.join(', ') };
+  });
+  saveWork();
+  wsetsPersist();
+  d.close();
+  cardState = null;
+  // 강사 명부 화면으로
+  editView = 'ros';
+  rosView = 'cur';
+  lsSet('editView', 'ros');
+  if (mode !== 'edit') {
+    const r = document.querySelector('#modes input[value="edit"]');
+    if (r) {
+      r.checked = true;
+      r.dispatchEvent(new Event('change'));
+    }
+  } else modeChrome('edit');
+  render();
+  showMsg(
+    `「${it.name}」 기안 명부에 강사 카드 반영 · 새로 추가 ${add}명 · 고침 ${upd}명${made && add ? ' (새 기안 — 수업은 수기 입력·엑셀에서 넣으세요)' : ''}`
+  );
+}
+$('cardFile').addEventListener('change', e => {
+  const fs = e.target.files;
+  cardImport(fs).finally(() => {
+    e.target.value = '';
+  });
+});
+onPaper('click', '[data-act="cardPick"],[data-act="delSig"]', 'edit', t => {
+  if (t.dataset.act === 'cardPick') {
+    $('cardFile').click();
+    return;
+  }
+  const r = work.roster[+t.dataset.i];
+  if (!r || !r.sig || !confirm(`${dn(r.name)} 강사의 서명 그림을 지울까요?`)) return;
+  delete r.sig;
+  delete r.sigW;
+  delete r.sigH;
+  saveWork();
+  render();
+  showMsg(`${dn(r.name)} 강사의 서명을 지웠습니다`);
+});
+// 신청서 출력용: 이름·개인식별번호로 서명 찾기(지금 사업 구분의 모든 수기 기안 명부)
+function sigFor(name, jumin) {
+  const j = jkey(jumin),
+    nm = exactName(dn(name));
+  const rs = (wsReady ? wsBizList() : [])
+    .flatMap(w => ((w.id === wsets.cur ? work : w.work).roster || []).filter(r => r.sig))
+    .concat((work.roster || []).filter(r => r.sig));
+  const hit = (j.length === 13 && rs.find(r => jkey(r.jumin) === j)) || null;
+  if (hit) return { url: hit.sig, w: hit.sigW, h: hit.sigH };
+  const byName = [...new Set(rs.filter(r => exactName(dn(r.name)) === nm && (!jkey(r.jumin) || !j || jkey(r.jumin) === j)))];
+  const urls = [...new Set(byName.map(r => r.sig))];
+  return urls.length === 1 ? { url: byName[0].sig, w: byName[0].sigW, h: byName[0].sigH } : null;
+}
 /* --- 백업 파일 --- */
 const BK_INFO = '백업정보',
   BK_ROS = '강사 명부',
@@ -9505,36 +10180,8 @@ function hwFillSection(xml, v) {
       if (c.localName === 'ctrl') c.parentNode.removeChild(c);
       else c.removeChild(fb);
     });
-  // 「이력서 쪽 넣기」를 끄면: 이력서(제목·일반사항·학력·경력)부터 다음 쪽 나눔 전까지 지움 (통장 사본·동의서는 남김)
-  if (v.noCv) {
-    const R = doc.documentElement,
-      P = [...R.childNodes].filter(n => n.localName === 'p');
-    const ptext = p =>
-      byLocalName(p, 't')
-        .filter(t => !hwInMemo(t))
-        .map(t => t.textContent)
-        .join('');
-    const a0 = P.findIndex(
-      p => /^\s*이\s*력\s*(서|사\s*항)\s*$/.test(ptext(p).split('\n')[0]) || byLocalName(p, 'tbl').some(t => /학력사항/.test(hwNorm(tcText(t))))
-    );
-    if (a0 >= 0) {
-      let a1 = a0 + 1;
-      while (a1 < P.length && P[a1].getAttribute('pageBreak') !== '1') a1++;
-      P.slice(a0, a1).forEach(p => {
-        if (byLocalName(p, 'secPr').length)
-          [...p.childNodes].forEach(r => {
-            if (r.localName === 'run')
-              [...r.childNodes].forEach(n => {
-                if (n.localName === 't' || n.localName === 'tbl' || n.localName === 'pic') r.removeChild(n);
-              });
-          });
-        else p.parentNode.removeChild(p);
-      });
-      const before = P.slice(0, a0).some(p => ptext(p).trim() || byLocalName(p, 'tbl').length);
-      if (a1 < P.length && !before) P[a1].setAttribute('pageBreak', '0'); // 구역 맨 앞이면 빈 쪽이 생기지 않게
-      filled.push('이력서 뺌');
-    }
-  }
+  // 넣을 서류만 남김(신청서·이력서·통장 사본·동의서)
+  const empty = hwDropParts(doc, v.parts, v.secStart, filled);
   const tcs = byLocalName(doc, 'tc'),
     done = new Set();
   const isLab = tc => !!hwOutLabels[hwNorm(tcText(tc))] || hwNorm(tcText(tc)) === '지급구분';
@@ -9723,9 +10370,12 @@ function hwFillSection(xml, v) {
       }
     }
   });
+  // 서명란 「(인)」: 강사 카드 서명 그림
+  const sigN = empty ? 0 : hwSigAll(doc, v);
+  if (sigN) filled.push('서명');
   let out = new XMLSerializer().serializeToString(doc);
   if (!/^<\?xml/.test(out)) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + out;
-  return { xml: out, filled };
+  return { xml: out, filled, empty, sigN };
 }
 // 양식 파일(.hwpx) 꾸러미: 구역 파일 목록
 async function hwTplPack(buf) {
@@ -9737,7 +10387,8 @@ async function hwTplPack(buf) {
     .sort((a, b) => +a.match(/(\d+)\.xml/)[1] - +b.match(/(\d+)\.xml/)[1]);
   if (!secs.length) throw new Error('한글(hwpx) 문서가 아닙니다');
   const secXml = await Promise.all(secs.map(n => zip.file(n).async('string')));
-  return { zip, hpfPath, hpf, secs, secXml };
+  const head = zip.file('Contents/header.xml') ? await zip.file('Contents/header.xml').async('string') : '';
+  return { zip, hpfPath, hpf, secs, secXml, head };
 }
 // 양식 확인: 성명·금액(또는 산출근거) 머리글이 있어야 함
 async function hwTplCheck(buf) {
@@ -9751,7 +10402,8 @@ async function hwTplCheck(buf) {
   return true;
 }
 // 새 hwpx 꾸러미 만들기 (mimetype은 맨 앞·압축 안 함)
-async function hwBuild(P, sectionXmls) {
+// bins: 서명 그림 [{id, url(PNG data URL)}] → BinData/{id}.png + 목록(content.hpf)
+async function hwBuild(P, sectionXmls, bins = []) {
   const out = new JSZip();
   const mt = P.zip.file('mimetype');
   out.file('mimetype', mt ? await mt.async('string') : 'application/hwp+zip', { compression: 'STORE' });
@@ -9761,7 +10413,8 @@ async function hwBuild(P, sectionXmls) {
     if (f.dir || skip.has(n)) continue;
     out.file(n, await f.async('uint8array'));
   }
-  let head = P.zip.file('Contents/header.xml') ? await P.zip.file('Contents/header.xml').async('string') : '';
+  let head = P.head != null ? P.head : P.zip.file('Contents/header.xml') ? await P.zip.file('Contents/header.xml').async('string') : '';
+  bins.forEach(b => out.file(`BinData/${b.id}.png`, dataUrlBytes(b.url), { createFolders: false })); // 한글 파일처럼 폴더 항목은 따로 만들지 않음
   if (head) out.file('Contents/header.xml', head.replace(/(<hh:head\b[^>]*\bsecCnt=")\d+/, `$1${sectionXmls.length}`));
   sectionXmls.forEach((x, i) => out.file(`Contents/section${i}.xml`, x));
   // 목록(content.hpf)의 구역 항목을 새로
@@ -9770,7 +10423,8 @@ async function hwBuild(P, sectionXmls) {
     hpf = hpf.replace(/<opf:item\b[^>]*href="Contents\/section\d+\.xml"[^>]*\/>/g, '').replace(/<opf:itemref\b[^>]*idref="section\d+"[^>]*\/>/g, '');
     const items = sectionXmls.map((_, i) => `<opf:item id="section${i}" href="Contents/section${i}.xml" media-type="application/xml"/>`).join('');
     const refs = sectionXmls.map((_, i) => `<opf:itemref idref="section${i}" linear="yes"/>`).join('');
-    hpf = hpf.replace('</opf:manifest>', items + '</opf:manifest>').replace('</opf:spine>', refs + '</opf:spine>');
+    const binItems = bins.map(b => `<opf:item id="${b.id}" href="BinData/${b.id}.png" media-type="image/png" isEmbeded="1"/>`).join('');
+    hpf = hpf.replace('</opf:manifest>', items + binItems + '</opf:manifest>').replace('</opf:spine>', refs + '</opf:spine>');
     out.file(P.hpfPath, hpf);
   }
   return out.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', mimeType: HWX_MIME });
@@ -9903,7 +10557,7 @@ function hwOutValues(p) {
       const c = (aisw.cv || {})[j];
       return c ? { position: c.position || '', major: c.major || '', wtel: c.wtel || '', edu: c.edu || [], career: c.career || [] } : {};
     })(),
-    noCv: !$('hwOutCv').checked,
+    parts: hwPartsSel(),
     role: p.roleLabel || '',
     program: p.programs || '',
     roleLines: p.roleLines || null,
@@ -9997,8 +10651,20 @@ async function exportHwpOut(how) {
     return;
   }
   const { rows, issues } = built;
+  const parts = hwPartsSel();
+  if (!HW_PARTS.some(([k]) => parts[k])) {
+    alert('넣을 서류를 하나 이상 고르세요.');
+    return;
+  }
+  const sigOn = $('hwOutSig').checked,
+    sigs = rows.map(p => (sigOn ? sigFor(p.name, p.jumin) : null));
+  const noSig = sigOn && (parts.app || parts.agree) ? rows.filter((p, k) => !sigs[k]).map(p => dn(p.name)) : [];
   const noWhen = rows.filter(p => !(p.whenList && p.whenList.length) && !p.src).map(p => dn(p.name));
-  const warn = [...issues, ...(noWhen.length ? [`월별 수업 일수에서 일시를 찾지 못함: ${noWhen.join(', ')}`] : [])];
+  const warn = [
+    ...issues,
+    ...(noWhen.length ? [`월별 수업 일수에서 일시를 찾지 못함: ${noWhen.join(', ')}`] : []),
+    ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : [])
+  ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return;
   const msg = $('msg');
   try {
@@ -10007,14 +10673,27 @@ async function exportHwpOut(how) {
     const P = await hwTplPack(tpl.buf);
     const ym = `${$('appYear').value.trim()}년${$('appMonth').value.trim()}월`,
       desc = hwOutDesc();
+    const starts = hwSecStarts(P.secXml),
+      sigInfo = sigOn ? hwSigPrep(P, true) : null;
+    let nSig = 0;
     const per = rows.map((p, k) => {
       const v = hwOutValues(p);
-      return P.secXml.map(x => hwFillSection(x, v).xml);
+      v.sigInfo = sigInfo;
+      v.sig = sigs[k] ? { ...sigs[k], id: `hsig${k + 1}` } : null;
+      const R = P.secXml.map((x, si) => hwFillSection(x, { ...v, secStart: starts[si] })).filter(r => !r.empty);
+      const put = R.some(r => r.sigN);
+      if (put) nSig++;
+      return { xmls: R.map(r => r.xml), bins: put ? [{ id: v.sig.id, url: v.sig.url }] : [] };
     });
+    if (per.some(x => !x.xmls.length)) throw new Error('고른 서류가 양식에 없습니다');
     let saved;
     if (how === 'one') {
-      const all = per.flatMap((secs, k) => secs.map(x => hwRenumber(x, k)));
-      const buf = await hwBuild(P, all);
+      const all = per.flatMap((x, k) => x.xmls.map(s => hwRenumber(s, k)));
+      const buf = await hwBuild(
+        P,
+        all,
+        per.flatMap(x => x.bins)
+      );
       saved = await downloadXlsx(buf, `${desc}_${ym}`, '.hwpx', `_${desc}(한글)`);
     } else {
       const z = new JSZip(),
@@ -10023,7 +10702,7 @@ async function exportHwpOut(how) {
         const nm = cleanFname(dn(rows[k].name)) || `신청서${k + 1}`;
         const n = (used.get(nm) || 0) + 1;
         used.set(nm, n);
-        z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k]));
+        z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k].xmls, per[k].bins));
       }
       const buf = await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       saved = await downloadXlsx(buf, `${desc}_한글_${ym}`, '.zip', `_${desc}(한글)`);
@@ -10034,7 +10713,11 @@ async function exportHwpOut(how) {
     }
     msg.style.color = warn.length ? '#dc2626' : '';
     msg.textContent =
-      `「${saved}」(으)로 저장했습니다 · 한글 ${desc} ${rows.length}${how === 'one' ? '쪽(한 파일)' : '개 파일(묶음)'}` +
+      `「${saved}」(으)로 저장했습니다 · 한글 ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
+      ` · ${HW_PARTS.filter(([k]) => parts[k])
+        .map(x => x[1])
+        .join('·')}` +
+      (sigOn ? ` · 서명 ${nSig}명` : '') +
       (warn.length ? ` · ※ 확인 필요 ${warn.length}건` : '') +
       ' · 한글에서 열어 내용을 꼭 확인해 주세요';
   } catch (err) {
@@ -10043,13 +10726,13 @@ async function exportHwpOut(how) {
   }
 }
 function hwTplInfoText() {
+  if (typeof hwPartsRefresh === 'function') setTimeout(hwPartsRefresh, 0);
   const t = curHwpTpl(),
     nm = bizName();
   return t ? `${nm} 양식: <b>${esc(t.name)}</b>` : `<span style="color:#dc2626">${nm} 빈 양식(.hwpx)을 먼저 넣어 주세요</span>`;
 }
 $('hwTplBtn').addEventListener('click', () => $('hwTplFile').click());
-$('hwOutCv').checked = lsGet('hwOutCv') !== '0';
-$('hwOutCv').addEventListener('change', () => lsSet('hwOutCv', $('hwOutCv').checked ? '1' : '0'));
+// 넣을 서류·서명 체크 설정은 18b_hwp_parts.js
 $('hwTplFile').addEventListener('change', async e => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -10078,6 +10761,321 @@ $('hwTplDel').addEventListener('click', async () => {
   await idb.set('hwpOutTpl', hwpOutTpl);
   render();
 });
+/* =====================================================================
+   개인별 지급신청서(한글) — 넣을 서류 고르기 · 서명 그림 넣기
+   - 서류: 인건비 지급 신청서 / 이력서 / 통장 사본 / 개인정보 동의서. 쪽 맨 위 문단(제목·표 첫 글자)으로 어느 서류인지 알아봄
+     빼는 서류의 문단은 지우고(구역 설정이 든 문단은 글자만 지움), 그 서류의 쪽 나눔은 다음 서류로 넘김, 내용이 없는 구역은 빼고 만듦
+   - 서명: 끝이 「(인)」·「(서명)」인 문단마다 강사 카드 서명 그림을 글 앞으로 띄워 「(인)」 위에 놓음
+     오른쪽 정렬이 아닌 줄(동의서 「"을"      (인)」)은 오른쪽 정렬로 바꾸고 앞 띄어쓰기를 지워 「(인)」 자리가 정해지게 함(+ 빈칸에 이름)
+   ===================================================================== */
+const HW_PARTS = [
+  ['app', '인건비 지급 신청서', 'hwOutApp'],
+  ['cv', '이력서', 'hwOutCv'],
+  ['bank', '통장 사본', 'hwOutBank'],
+  ['agree', '개인정보 동의서', 'hwOutAgree']
+];
+const hwTops = doc => [...doc.documentElement.childNodes].filter(n => n.localName === 'p');
+// 이 문단 자신의 글자(표 안 문단·메모 글자는 뺌)
+const hwOwnTs = p =>
+  byLocalName(p, 't').filter(t => {
+    if (hwInMemo(t)) return false;
+    let a = t.parentNode;
+    while (a && a.localName !== 'p') a = a.parentNode;
+    return a === p;
+  });
+const hwPText = p =>
+  byLocalName(p, 't')
+    .filter(t => !hwInMemo(t))
+    .map(t => t.textContent)
+    .join('');
+function hwPartMark(p) {
+  const first = hwPText(p).split('\n')[0],
+    tb = byLocalName(p, 'tbl').map(t => hwNorm(tcText(t)));
+  if (/^\s*이\s*력\s*(서|사\s*항)\s*$/.test(first) || tb.some(t => /학력사항/.test(t))) return 'cv';
+  if (/^\s*통\s*장\s*사\s*본/.test(first) || tb.some(t => /^통장사본/.test(t))) return 'bank';
+  if (/^\s*개\s*인\s*정\s*보\s*수\s*집.*동\s*의\s*서/.test(first) || tb.some(t => /^개인정보수집.*동의서/.test(t))) return 'agree';
+  return '';
+}
+const hwHasContent = p => !!(hwPText(p).trim() || byLocalName(p, 'tbl').length || byLocalName(p, 'pic').length);
+const hwParse = x => new DOMParser().parseFromString(x, 'application/xml');
+// 구역마다 시작할 때 어느 서류인지(앞 구역에서 이어짐) · 양식에 있는 서류
+function hwSecStarts(secXml) {
+  let cur = 'app';
+  return secXml.map(x => {
+    const st = cur;
+    hwTops(hwParse(x)).forEach(p => {
+      const m = hwPartMark(p);
+      if (m) cur = m;
+    });
+    return st;
+  });
+}
+function hwTplPartSet(secXml) {
+  const s = new Set(['app']);
+  secXml.forEach(x =>
+    hwTops(hwParse(x)).forEach(p => {
+      const m = hwPartMark(p);
+      if (m) s.add(m);
+    })
+  );
+  return s;
+}
+// 빼는 서류 지우기 → 이 구역에 남은 내용이 없으면 true
+function hwDropParts(doc, parts, start, filled) {
+  if (!parts || HW_PARTS.every(([k]) => parts[k] !== false)) return false;
+  let cur = start || 'app',
+    carry = false,
+    kept = false;
+  const gone = new Set();
+  hwTops(doc).forEach(p => {
+    const m = hwPartMark(p);
+    if (m) cur = m;
+    if (parts[cur] === false) {
+      if (p.getAttribute('pageBreak') === '1') carry = true;
+      gone.add(cur);
+      if (byLocalName(p, 'secPr').length) {
+        [...p.childNodes].forEach(r => {
+          if (r.localName === 'run')
+            [...r.childNodes].forEach(n => {
+              if (n.localName === 't' || n.localName === 'tbl' || n.localName === 'pic') r.removeChild(n);
+            });
+          else if (r.localName === 'linesegarray') p.removeChild(r);
+        });
+        p.setAttribute('pageBreak', '0');
+      } else p.parentNode.removeChild(p);
+      return;
+    }
+    if (!hwHasContent(p)) return;
+    if (!kept) {
+      if (p.getAttribute('pageBreak') === '1') p.setAttribute('pageBreak', '0'); // 구역 맨 앞이면 빈 쪽이 생기지 않게
+      kept = true;
+    } else if (carry) p.setAttribute('pageBreak', '1'); // 뺀 서류의 쪽 나눔을 다음 서류로
+    carry = false;
+  });
+  gone.forEach(k => filled.push(HW_PARTS.find(x => x[0] === k)[1] + ' 뺌'));
+  return !hwTops(doc).some(hwHasContent);
+}
+// 넣을 서류 체크(이 브라우저에 기억) — 예전 「이력서 포함」 설정을 이어받음
+function hwPartsSel() {
+  const o = {};
+  HW_PARTS.forEach(([k, , id]) => {
+    const el = $(id);
+    o[k] = el ? !el.disabled && el.checked : true;
+  });
+  return o;
+}
+(function hwPartsInit() {
+  let saved = lsJson('hwOutParts', null);
+  if (!saved || typeof saved !== 'object') saved = { cv: lsGet('hwOutCv') !== '0' };
+  if (HW_PARTS.every(([k]) => saved[k] === false)) saved = {}; // 모두 꺼진 채 저장됐으면 모두 켬
+  HW_PARTS.forEach(([k, , id]) => {
+    const el = $(id);
+    if (!el) return;
+    el.checked = saved[k] !== false;
+    el.addEventListener('change', () => {
+      const o = {};
+      HW_PARTS.forEach(([kk, , ii]) => {
+        o[kk] = $(ii).checked;
+      });
+      lsSetJson('hwOutParts', o);
+      hwPartsCount();
+    });
+  });
+  $('hwOutSig').checked = lsGet('hwOutSig') !== '0';
+  $('hwOutSig').addEventListener('change', () => lsSet('hwOutSig', $('hwOutSig').checked ? '1' : '0'));
+})();
+function hwPartsCount() {
+  const n = HW_PARTS.filter(([, , id]) => $(id) && $(id).checked && !$(id).disabled).length,
+    tot = HW_PARTS.filter(([, , id]) => $(id) && !$(id).disabled).length;
+  const c = $('hwPartsN');
+  if (c) {
+    c.textContent = n ? `${n}/${tot}` : '하나 이상 고르세요';
+    c.classList.toggle('bad', !n);
+  }
+}
+// 양식에 없는 서류는 체크 칸을 끔 — 양식이 바뀔 때만 다시 확인
+let hwPartsAv = { key: '', set: null };
+function hwPartsRefresh() {
+  const t = curHwpTpl();
+  const apply = () => {
+    HW_PARTS.forEach(([k, , id]) => {
+      const el = $(id);
+      if (!el) return;
+      const has = !hwPartsAv.set || hwPartsAv.set.has(k),
+        lb = el.closest('label');
+      el.disabled = !has;
+      if (lb) {
+        lb.classList.toggle('na', !has);
+        lb.title = has ? '' : '지금 양식에 이 서류가 없습니다';
+      }
+    });
+    hwPartsCount();
+  };
+  if (!t) return apply();
+  const key = `${biz}|${t.name}|${t.buf ? t.buf.byteLength : 0}`;
+  if (hwPartsAv.key === key) return apply();
+  hwPartsAv = { key, set: null };
+  hwTplPack(t.buf)
+    .then(P => {
+      if (hwPartsAv.key === key) {
+        hwPartsAv.set = hwTplPartSet(P.secXml);
+        apply();
+      }
+    })
+    .catch(() => {});
+  apply();
+}
+
+/* --- 서명 --- */
+// 양식 머리(header.xml): 문단 정렬·글자 크기, 서명 줄을 오른쪽 정렬로 바꿀 문단 모양(복사본) 추가
+function hwSigPrep(P, sigOn) {
+  const head = P.head || '';
+  const align = {},
+    charH = {},
+    rightOf = {};
+  for (const m of head.matchAll(/<hh:paraPr\b[^>]*\bid="(\d+)"[\s\S]*?<\/hh:paraPr>/g))
+    align[m[1]] = (m[0].match(/<hh:align\b[^>]*\bhorizontal="(\w+)"/) || [])[1] || '';
+  for (const m of head.matchAll(/<hh:charPr\b[^>]*\bid="(\d+)"[^>]*\bheight="(\d+)"/g)) charH[m[1]] = +m[2];
+  if (!sigOn || !head) return { align, charH, rightOf };
+  const need = new Set();
+  P.secXml.forEach(x =>
+    hwSigParas(hwParse(x)).forEach(p => {
+      const pr = p.getAttribute('paraPrIDRef');
+      if (pr != null && align[pr] !== 'RIGHT') need.add(pr);
+    })
+  );
+  let h = head,
+    next = Math.max(-1, ...Object.keys(align).map(Number)) + 1;
+  need.forEach(pr => {
+    const m = h.match(new RegExp(`<hh:paraPr\\b[^>]*\\bid="${pr}"[\\s\\S]*?<\\/hh:paraPr>`));
+    if (!m || !/<\/hh:paraProperties>/.test(h)) return;
+    const id = String(next++);
+    const cl = m[0]
+      .replace(/(<hh:paraPr\b[^>]*\bid=")\d+"/, `$1${id}"`)
+      .replace(/(<hh:align\b[^>]*\bhorizontal=")\w+"/, '$1RIGHT"')
+      .replace(/(<hc:intent\b[^>]*\bvalue=")-?\d+"/g, '$10"');
+    h = h
+      .replace('</hh:paraProperties>', cl + '</hh:paraProperties>')
+      .replace(/(<hh:paraProperties\b[^>]*\bitemCnt=")(\d+)"/, (a, b, n) => `${b}${+n + 1}"`);
+    align[id] = 'RIGHT';
+    rightOf[pr] = id;
+  });
+  P.head = h;
+  return { align, charH, rightOf };
+}
+const HW_SIG_RE = /\(\s*(인|서명)\s*\)\s*$/;
+const hwSigParas = doc =>
+  byLocalName(doc, 'p').filter(
+    p =>
+      !hwInMemo(p) &&
+      HW_SIG_RE.test(
+        hwOwnTs(p)
+          .map(t => t.textContent)
+          .join('')
+      )
+  );
+// 한 문단: 줄 정리(오른쪽 정렬·이름) + 서명 그림. 그림을 넣었으면 true
+function hwPutSig(p, v, info) {
+  const ts = hwOwnTs(p);
+  let tI = -1;
+  ts.forEach((t, i) => {
+    if (/\(\s*(인|서명)\s*\)/.test(t.textContent)) tI = i;
+  });
+  if (tI < 0) return false;
+  const txt = n => [...n.childNodes].filter(c => c.nodeType === 3);
+  const pr = p.getAttribute('paraPrIDRef'),
+    ls = byLocalName(p, 'lineseg')[0];
+  const x0 = ls ? +ls.getAttribute('horzpos') || 0 : 0,
+    wid = (ls && +ls.getAttribute('horzsize')) || 42520;
+  if (info.align[pr] !== 'RIGHT' && info.rightOf[pr]) {
+    p.setAttribute('paraPrIDRef', info.rightOf[pr]);
+    // 앞 띄어쓰기 지우기
+    let stop = false;
+    for (const t of ts) {
+      for (const n of txt(t)) {
+        const s = n.nodeValue.replace(/^\s+/, '');
+        n.nodeValue = s;
+        if (s) {
+          stop = true;
+          break;
+        }
+      }
+      if (stop) break;
+    }
+    // 「"을"      (인)」처럼 이름 칸이 비어 있으면 이름
+    const before = ts
+      .slice(0, tI + 1)
+      .map(t => t.textContent)
+      .join('')
+      .replace(/\(\s*(인|서명)\s*\)[\s\S]*$/, '');
+    if (v.name && !before.replace(/\s/g, '').includes(v.name.replace(/\s/g, '')) && /을\s*["”」』]?\s{2,}$/.test(before)) {
+      const sp = [...v.name].join(' ');
+      for (let i = tI; i >= 0; i--) {
+        const ns = txt(ts[i]).filter(n => /\s{2,}$/.test(i === tI ? n.nodeValue.replace(/\(\s*(인|서명)\s*\)[\s\S]*$/, '') : n.nodeValue));
+        const n = ns[ns.length - 1];
+        if (!n) continue;
+        n.nodeValue = i === tI ? n.nodeValue.replace(/\s{2,}(\(\s*(?:인|서명)\s*\))/, `  ${sp}  $1`) : n.nodeValue.replace(/\s{2,}$/, `  ${sp}  `);
+        break;
+      }
+    }
+  }
+  // 「(인)」 뒤 띄어쓰기 지우기 → 「(인)」이 줄 오른쪽 끝
+  txt(ts[tI]).forEach(n => {
+    n.nodeValue = n.nodeValue.replace(/(\(\s*(?:인|서명)\s*\))\s+$/, '$1');
+  });
+  ts.slice(tI + 1).forEach(t => txt(t).forEach(n => (n.nodeValue = n.nodeValue.replace(/^\s+$/, ''))));
+  [...p.childNodes].filter(n => n.localName === 'linesegarray').forEach(n => p.removeChild(n)); // 줄 배치는 한글이 다시 계산
+  if (!v.sig) return false;
+  // 크기: 너비 20mm(높이 9mm를 넘으면 높이에 맞춤) · 위치: 「(인)」 가운데 위, 오른쪽은 줄 끝에서 3mm까지
+  const HU = 7200 / 25.4,
+    run = ts[tI].parentNode,
+    fh = info.charH[run.getAttribute('charPrIDRef')] || 1000,
+    pw = v.sig.w || 300,
+    ph = v.sig.h || 100;
+  let W = 20 * HU,
+    H = (W * ph) / pw;
+  if (H > 9 * HU) {
+    H = 9 * HU;
+    W = (H * pw) / ph;
+  }
+  W = Math.round(W);
+  H = Math.round(H);
+  const R = x0 + wid,
+    inW = fh * 1.7;
+  const X = Math.round(Math.min(R - inW / 2 - W / 2, R + 3 * HU - W)),
+    Y = Math.round(fh * 0.55 - H / 2);
+  const oW = pw * 75,
+    oH = ph * 75,
+    rnd = n => n + Math.floor(Math.random() * 1e8);
+  const pic =
+    `<hp:pic id="${rnd(1900000000)}" zOrder="${rnd(100)}" numberingType="PICTURE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${rnd(900000000)}" reverse="0">` +
+    `<hp:offset x="0" y="0"/><hp:orgSz width="${oW}" height="${oH}"/><hp:curSz width="${W}" height="${H}"/>` +
+    `<hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${W >> 1}" centerY="${H >> 1}" rotateimage="1"/>` +
+    `<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="${(W / oW).toFixed(6)}" e2="0" e3="0" e4="0" e5="${(H / oH).toFixed(6)}" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>` +
+    `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${oW}" y="0"/><hc:pt2 x="${oW}" y="${oH}"/><hc:pt3 x="0" y="${oH}"/></hp:imgRect>` +
+    `<hp:imgClip left="0" right="${oW}" top="0" bottom="${oH}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/>` +
+    `<hp:imgDim dimwidth="${oW}" dimheight="${oH}"/>` +
+    `<hc:img binaryItemIDRef="${v.sig.id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
+    `<hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/>` +
+    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>` +
+    `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
+  const doc = p.ownerDocument,
+    root = doc.documentElement;
+  const hpNS = p.namespaceURI,
+    hcNS = root.lookupNamespaceURI('hc') || 'http://www.hancom.co.kr/hwpml/2011/core';
+  const el = hwParse(`<w xmlns:hp="${hpNS}" xmlns:hc="${hcNS}">${pic}</w>`).documentElement.firstElementChild;
+  run.insertBefore(doc.importNode(el, true), ts[tI]);
+  return true;
+}
+function hwSigAll(doc, v) {
+  if (!v.sigInfo) return 0;
+  let n = 0;
+  hwSigParas(doc).forEach(p => {
+    if (hwPutSig(p, v, v.sigInfo)) n++;
+  });
+  return n;
+}
+const dataUrlBytes = u => b64u8(String(u).split(',')[1] || '');
 /* ---------- 컴팩트 안내 툴팁 (.hint.tip 의 .tipbody 내용을 띄움) ---------- */
 (() => {
   const pop = document.createElement('div');
@@ -14701,7 +15699,7 @@ function bkSkip(k) {
 } // 백업·자동 저장 대상에서 뺄 IndexedDB 키
 function bkLsKey(k) {
   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
-  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|regLec|regFee|insRatePct|pickSave)(_aisw)?$/.test(
+  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|hwOutParts|hwOutSig|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|regLec|regFee|insRatePct|pickSave)(_aisw)?$/.test(
     k
   );
 }

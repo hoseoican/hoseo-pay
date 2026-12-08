@@ -145,36 +145,8 @@ function hwFillSection(xml, v) {
       if (c.localName === 'ctrl') c.parentNode.removeChild(c);
       else c.removeChild(fb);
     });
-  // 「이력서 쪽 넣기」를 끄면: 이력서(제목·일반사항·학력·경력)부터 다음 쪽 나눔 전까지 지움 (통장 사본·동의서는 남김)
-  if (v.noCv) {
-    const R = doc.documentElement,
-      P = [...R.childNodes].filter(n => n.localName === 'p');
-    const ptext = p =>
-      byLocalName(p, 't')
-        .filter(t => !hwInMemo(t))
-        .map(t => t.textContent)
-        .join('');
-    const a0 = P.findIndex(
-      p => /^\s*이\s*력\s*(서|사\s*항)\s*$/.test(ptext(p).split('\n')[0]) || byLocalName(p, 'tbl').some(t => /학력사항/.test(hwNorm(tcText(t))))
-    );
-    if (a0 >= 0) {
-      let a1 = a0 + 1;
-      while (a1 < P.length && P[a1].getAttribute('pageBreak') !== '1') a1++;
-      P.slice(a0, a1).forEach(p => {
-        if (byLocalName(p, 'secPr').length)
-          [...p.childNodes].forEach(r => {
-            if (r.localName === 'run')
-              [...r.childNodes].forEach(n => {
-                if (n.localName === 't' || n.localName === 'tbl' || n.localName === 'pic') r.removeChild(n);
-              });
-          });
-        else p.parentNode.removeChild(p);
-      });
-      const before = P.slice(0, a0).some(p => ptext(p).trim() || byLocalName(p, 'tbl').length);
-      if (a1 < P.length && !before) P[a1].setAttribute('pageBreak', '0'); // 구역 맨 앞이면 빈 쪽이 생기지 않게
-      filled.push('이력서 뺌');
-    }
-  }
+  // 넣을 서류만 남김(신청서·이력서·통장 사본·동의서)
+  const empty = hwDropParts(doc, v.parts, v.secStart, filled);
   const tcs = byLocalName(doc, 'tc'),
     done = new Set();
   const isLab = tc => !!hwOutLabels[hwNorm(tcText(tc))] || hwNorm(tcText(tc)) === '지급구분';
@@ -363,9 +335,12 @@ function hwFillSection(xml, v) {
       }
     }
   });
+  // 서명란 「(인)」: 강사 카드 서명 그림
+  const sigN = empty ? 0 : hwSigAll(doc, v);
+  if (sigN) filled.push('서명');
   let out = new XMLSerializer().serializeToString(doc);
   if (!/^<\?xml/.test(out)) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + out;
-  return { xml: out, filled };
+  return { xml: out, filled, empty, sigN };
 }
 // 양식 파일(.hwpx) 꾸러미: 구역 파일 목록
 async function hwTplPack(buf) {
@@ -377,7 +352,8 @@ async function hwTplPack(buf) {
     .sort((a, b) => +a.match(/(\d+)\.xml/)[1] - +b.match(/(\d+)\.xml/)[1]);
   if (!secs.length) throw new Error('한글(hwpx) 문서가 아닙니다');
   const secXml = await Promise.all(secs.map(n => zip.file(n).async('string')));
-  return { zip, hpfPath, hpf, secs, secXml };
+  const head = zip.file('Contents/header.xml') ? await zip.file('Contents/header.xml').async('string') : '';
+  return { zip, hpfPath, hpf, secs, secXml, head };
 }
 // 양식 확인: 성명·금액(또는 산출근거) 머리글이 있어야 함
 async function hwTplCheck(buf) {
@@ -391,7 +367,8 @@ async function hwTplCheck(buf) {
   return true;
 }
 // 새 hwpx 꾸러미 만들기 (mimetype은 맨 앞·압축 안 함)
-async function hwBuild(P, sectionXmls) {
+// bins: 서명 그림 [{id, url(PNG data URL)}] → BinData/{id}.png + 목록(content.hpf)
+async function hwBuild(P, sectionXmls, bins = []) {
   const out = new JSZip();
   const mt = P.zip.file('mimetype');
   out.file('mimetype', mt ? await mt.async('string') : 'application/hwp+zip', { compression: 'STORE' });
@@ -401,7 +378,8 @@ async function hwBuild(P, sectionXmls) {
     if (f.dir || skip.has(n)) continue;
     out.file(n, await f.async('uint8array'));
   }
-  let head = P.zip.file('Contents/header.xml') ? await P.zip.file('Contents/header.xml').async('string') : '';
+  let head = P.head != null ? P.head : P.zip.file('Contents/header.xml') ? await P.zip.file('Contents/header.xml').async('string') : '';
+  bins.forEach(b => out.file(`BinData/${b.id}.png`, dataUrlBytes(b.url), { createFolders: false })); // 한글 파일처럼 폴더 항목은 따로 만들지 않음
   if (head) out.file('Contents/header.xml', head.replace(/(<hh:head\b[^>]*\bsecCnt=")\d+/, `$1${sectionXmls.length}`));
   sectionXmls.forEach((x, i) => out.file(`Contents/section${i}.xml`, x));
   // 목록(content.hpf)의 구역 항목을 새로
@@ -410,7 +388,8 @@ async function hwBuild(P, sectionXmls) {
     hpf = hpf.replace(/<opf:item\b[^>]*href="Contents\/section\d+\.xml"[^>]*\/>/g, '').replace(/<opf:itemref\b[^>]*idref="section\d+"[^>]*\/>/g, '');
     const items = sectionXmls.map((_, i) => `<opf:item id="section${i}" href="Contents/section${i}.xml" media-type="application/xml"/>`).join('');
     const refs = sectionXmls.map((_, i) => `<opf:itemref idref="section${i}" linear="yes"/>`).join('');
-    hpf = hpf.replace('</opf:manifest>', items + '</opf:manifest>').replace('</opf:spine>', refs + '</opf:spine>');
+    const binItems = bins.map(b => `<opf:item id="${b.id}" href="BinData/${b.id}.png" media-type="image/png" isEmbeded="1"/>`).join('');
+    hpf = hpf.replace('</opf:manifest>', items + binItems + '</opf:manifest>').replace('</opf:spine>', refs + '</opf:spine>');
     out.file(P.hpfPath, hpf);
   }
   return out.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', mimeType: HWX_MIME });
@@ -543,7 +522,7 @@ function hwOutValues(p) {
       const c = (aisw.cv || {})[j];
       return c ? { position: c.position || '', major: c.major || '', wtel: c.wtel || '', edu: c.edu || [], career: c.career || [] } : {};
     })(),
-    noCv: !$('hwOutCv').checked,
+    parts: hwPartsSel(),
     role: p.roleLabel || '',
     program: p.programs || '',
     roleLines: p.roleLines || null,
@@ -637,8 +616,20 @@ async function exportHwpOut(how) {
     return;
   }
   const { rows, issues } = built;
+  const parts = hwPartsSel();
+  if (!HW_PARTS.some(([k]) => parts[k])) {
+    alert('넣을 서류를 하나 이상 고르세요.');
+    return;
+  }
+  const sigOn = $('hwOutSig').checked,
+    sigs = rows.map(p => (sigOn ? sigFor(p.name, p.jumin) : null));
+  const noSig = sigOn && (parts.app || parts.agree) ? rows.filter((p, k) => !sigs[k]).map(p => dn(p.name)) : [];
   const noWhen = rows.filter(p => !(p.whenList && p.whenList.length) && !p.src).map(p => dn(p.name));
-  const warn = [...issues, ...(noWhen.length ? [`월별 수업 일수에서 일시를 찾지 못함: ${noWhen.join(', ')}`] : [])];
+  const warn = [
+    ...issues,
+    ...(noWhen.length ? [`월별 수업 일수에서 일시를 찾지 못함: ${noWhen.join(', ')}`] : []),
+    ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : [])
+  ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return;
   const msg = $('msg');
   try {
@@ -647,14 +638,27 @@ async function exportHwpOut(how) {
     const P = await hwTplPack(tpl.buf);
     const ym = `${$('appYear').value.trim()}년${$('appMonth').value.trim()}월`,
       desc = hwOutDesc();
+    const starts = hwSecStarts(P.secXml),
+      sigInfo = sigOn ? hwSigPrep(P, true) : null;
+    let nSig = 0;
     const per = rows.map((p, k) => {
       const v = hwOutValues(p);
-      return P.secXml.map(x => hwFillSection(x, v).xml);
+      v.sigInfo = sigInfo;
+      v.sig = sigs[k] ? { ...sigs[k], id: `hsig${k + 1}` } : null;
+      const R = P.secXml.map((x, si) => hwFillSection(x, { ...v, secStart: starts[si] })).filter(r => !r.empty);
+      const put = R.some(r => r.sigN);
+      if (put) nSig++;
+      return { xmls: R.map(r => r.xml), bins: put ? [{ id: v.sig.id, url: v.sig.url }] : [] };
     });
+    if (per.some(x => !x.xmls.length)) throw new Error('고른 서류가 양식에 없습니다');
     let saved;
     if (how === 'one') {
-      const all = per.flatMap((secs, k) => secs.map(x => hwRenumber(x, k)));
-      const buf = await hwBuild(P, all);
+      const all = per.flatMap((x, k) => x.xmls.map(s => hwRenumber(s, k)));
+      const buf = await hwBuild(
+        P,
+        all,
+        per.flatMap(x => x.bins)
+      );
       saved = await downloadXlsx(buf, `${desc}_${ym}`, '.hwpx', `_${desc}(한글)`);
     } else {
       const z = new JSZip(),
@@ -663,7 +667,7 @@ async function exportHwpOut(how) {
         const nm = cleanFname(dn(rows[k].name)) || `신청서${k + 1}`;
         const n = (used.get(nm) || 0) + 1;
         used.set(nm, n);
-        z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k]));
+        z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k].xmls, per[k].bins));
       }
       const buf = await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
       saved = await downloadXlsx(buf, `${desc}_한글_${ym}`, '.zip', `_${desc}(한글)`);
@@ -674,7 +678,11 @@ async function exportHwpOut(how) {
     }
     msg.style.color = warn.length ? '#dc2626' : '';
     msg.textContent =
-      `「${saved}」(으)로 저장했습니다 · 한글 ${desc} ${rows.length}${how === 'one' ? '쪽(한 파일)' : '개 파일(묶음)'}` +
+      `「${saved}」(으)로 저장했습니다 · 한글 ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
+      ` · ${HW_PARTS.filter(([k]) => parts[k])
+        .map(x => x[1])
+        .join('·')}` +
+      (sigOn ? ` · 서명 ${nSig}명` : '') +
       (warn.length ? ` · ※ 확인 필요 ${warn.length}건` : '') +
       ' · 한글에서 열어 내용을 꼭 확인해 주세요';
   } catch (err) {
@@ -683,13 +691,13 @@ async function exportHwpOut(how) {
   }
 }
 function hwTplInfoText() {
+  if (typeof hwPartsRefresh === 'function') setTimeout(hwPartsRefresh, 0);
   const t = curHwpTpl(),
     nm = bizName();
   return t ? `${nm} 양식: <b>${esc(t.name)}</b>` : `<span style="color:#dc2626">${nm} 빈 양식(.hwpx)을 먼저 넣어 주세요</span>`;
 }
 $('hwTplBtn').addEventListener('click', () => $('hwTplFile').click());
-$('hwOutCv').checked = lsGet('hwOutCv') !== '0';
-$('hwOutCv').addEventListener('change', () => lsSet('hwOutCv', $('hwOutCv').checked ? '1' : '0'));
+// 넣을 서류·서명 체크 설정은 18b_hwp_parts.js
 $('hwTplFile').addEventListener('change', async e => {
   const f = e.target.files[0];
   e.target.value = '';
