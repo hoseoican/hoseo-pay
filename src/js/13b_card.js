@@ -762,20 +762,8 @@ $('cardFile').addEventListener('change', e => {
     e.target.value = '';
   });
 });
-onPaper('click', '[data-act="cardPick"],[data-act="delSig"]', 'edit', t => {
-  if (t.dataset.act === 'cardPick') {
-    $('cardFile').click();
-    return;
-  }
-  const r = work.roster[+t.dataset.i];
-  if (!r || !r.sig || !confirm(`${dn(r.name)} 강사의 서명 그림을 지울까요?`)) return;
-  delete r.sig;
-  delete r.sigW;
-  delete r.sigH;
-  saveWork();
-  render();
-  showMsg(`${dn(r.name)} 강사의 서명을 지웠습니다`);
-});
+onPaper('click', '[data-act="cardPick"]', 'edit', () => $('cardFile').click());
+// 서명 고치기·그리기·지우기는 13c_sig.js 「서명」 창
 // 신청서 출력용: 이름·개인식별번호로 서명 찾기(지금 사업 구분의 모든 수기 기안 명부)
 function sigFor(name, jumin) {
   const j = jkey(jumin),

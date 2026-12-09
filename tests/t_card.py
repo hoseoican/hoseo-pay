@@ -63,10 +63,40 @@ try:
     pg.evaluate("""async()=>{ const b=await (await fetch('tests/fixtures/card_c.pdf')).arrayBuffer(); loadFiles([new File([b],'card_c.pdf',{type:'application/pdf'})]); }""")
     pg.wait_for_selector('#tmDlg.cardd[open]', timeout=30000)
     print('끌어다 놓기 창:', pg.inner_text('#tmDlg h3')); pg.click('#cdNo')
-    # 5) 서명 지우기(한 번 더 확인)
+    # 5) 서명 창: 서명 칸을 누르면 열림 → 마우스로 그리기·되돌리기·바꾸기 확인·그림 파일·지우기·저장 안 하고 닫기 확인
     pg.evaluate("setMode('edit'); editView='ros'; render()"); pg.wait_for_timeout(300)
-    pg.click('#rosCur button[data-act="delSig"]'); pg.wait_for_timeout(300)
+    assert not pg.query_selector('#rosCur [data-act="delSig"]'), '× 버튼은 없어짐'
+    print('서명 칸:', pg.eval_on_selector_all('#rosCur button[data-act="sigEdit"]', 'a=>a.map(b=>b.querySelector("img")?"그림":b.innerText)'))
+    old = pg.evaluate("work.roster.find(x=>x.name==='홍길동').sig")
+    pg.click('#rosCur button[data-act="sigEdit"][data-i="0"]'); pg.wait_for_selector('#tmDlg.sigd[open]')
+    bb = pg.query_selector('#sgCv').bounding_box()
+    def stroke(pts):
+      pg.mouse.move(bb['x'] + pts[0][0] * bb['width'], bb['y'] + pts[0][1] * bb['height']); pg.mouse.down()
+      for x, y in pts[1:]: pg.mouse.move(bb['x'] + x * bb['width'], bb['y'] + y * bb['height'], steps=6)
+      pg.mouse.up()
+    stroke([(0.2, 0.6), (0.3, 0.3), (0.4, 0.65), (0.5, 0.35), (0.6, 0.6)]); stroke([(0.65, 0.5), (0.8, 0.45)]); stroke([(0.1, 0.1), (0.15, 0.12)])
+    n = pg.evaluate("sigSt.strokes.length"); pg.click('#sgUndo'); print('획:', n, '→ 되돌린 뒤', pg.evaluate("sigSt.strokes.length"))
+    pg.screenshot(path=os.path.join(OUT, 'sig_draw.png'))
+    n0 = len(pg.evaluate("window._cf||[]")); pg.click('#sgOk'); pg.wait_for_timeout(500)
+    r = pg.evaluate("(()=>{const r=work.roster.find(x=>x.name==='홍길동'); return [r.sigSrc, r.sig!==%s, r.sigW, r.sigH, !!document.querySelector('#tmDlg[open]')]})()" % repr(old))
+    print('그려서 저장:', r, '| 확인:', [m[:30] for m in pg.evaluate("window._cf||[]")[n0:]])
+    assert r[0] == 'draw' and r[1] and r[2] > 50 and not r[4] and any('바꿀까요' in m for m in pg.evaluate("window._cf||[]")[n0:]), r
+    # 그림 파일로(서명 없는 김철수)
+    pg.click('#rosCur button[data-act="sigEdit"][data-i="1"]'); pg.wait_for_selector('#tmDlg.sigd[open]')
+    assert not pg.query_selector('#sgDel')   # 서명이 없으면 지우기 버튼 없음
+    pg.click('#tmDlg [data-sgm="file"]'); pg.set_input_files('#sgFile', F('sig_fake.png')); pg.wait_for_timeout(500)
+    pg.click('#sgOk'); pg.wait_for_timeout(500)
+    print('파일로 저장:', pg.evaluate("(()=>{const r=work.roster.find(x=>x.name==='김철수'); return [r.sigSrc, !!r.sig]})()"))
+    # 그린 뒤 저장 안 하고 닫기 → 확인, 서명은 그대로
+    pg.click('#rosCur button[data-act="sigEdit"][data-i="1"]'); pg.wait_for_selector('#tmDlg.sigd[open]'); bb = pg.query_selector('#sgCv').bounding_box()
+    stroke([(0.3, 0.5), (0.6, 0.5)]); n0 = len(pg.evaluate("window._cf||[]")); pg.click('#sgNo'); pg.wait_for_timeout(200)
+    print('저장 안 하고 닫기 확인:', [m[:25] for m in pg.evaluate("window._cf||[]")[n0:]], '| 서명 그대로:', pg.evaluate("work.roster.find(x=>x.name==='김철수').sigSrc"))
+    # 지우기(한 번 더 확인)
+    pg.click('#rosCur button[data-act="sigEdit"][data-i="1"]'); pg.wait_for_selector('#tmDlg.sigd[open]'); pg.click('#sgDel'); pg.wait_for_timeout(300)
     print('서명 지운 뒤:', pg.evaluate("work.roster.map(r=>[r.name,!!r.sig])"), '| 확인:', (pg.evaluate("(window._cf||[]).slice(-1)[0]") or '')[:30])
+    assert pg.evaluate("!work.roster.find(x=>x.name==='김철수').sig")
+    # 홍길동은 다시 카드 서명으로(뒤 시험이 카드 서명을 씀)
+    pg.evaluate("(()=>{const r=work.roster.find(x=>x.name==='홍길동'); r.sig=%s; saveWork(); render();})()" % repr(old))
     # 6) 「(인 서명)」 줄 카드 + 사진·손글씨 카드(글자 없음): 파일 이름에서 이름·구분·강좌, 서명은 펜 선에서, 값은 카드 그림 보며 직접 입력
     pg.set_input_files('#cardFile', [F('card_d.pdf'), F('박가상_가나다_과학_교실_보조강사_2일차.pdf')])
     pg.wait_for_selector('#tmDlg.cardd[open]', timeout=30000)
