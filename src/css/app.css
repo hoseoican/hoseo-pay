@@ -390,6 +390,23 @@
   #tmDlg .cd-st { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
   #tmDlg .cd-st.ok { background: #DCFCE7; color: #166534; }
   #tmDlg .cd-st.nw { background: #DBEAFE; color: #1E40AF; }
+  #tmDlg .cd-edb { display: inline-block; margin-top: 6px; font-size: 11.5px; padding: 2px 8px; }
+  #tmDlg .cd-w.bad { color: #B91C1C; font-weight: 600; }
+  #tmDlg tr.cd-on td { background: #FFFBEB; }
+  #tmDlg tr.cd-ed td { background: #FFFBEB; border-top: 0; padding: 4px 8px 12px; }
+  #tmDlg .cd-eg { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; }
+  #tmDlg .cd-pv img { width: 100%; border: 1px solid var(--line); border-radius: 6px; cursor: zoom-in; background: #fff; display: block; }
+  #tmDlg .cd-pv small { display: block; text-align: center; margin-top: 4px; }
+  #tmDlg .cd-fm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; align-content: start; }
+  #tmDlg .cd-fm label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
+  #tmDlg .cd-fm input, #tmDlg .cd-fm select { font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink, #222); background: #fff; }
+  #tmDlg .cd-sgrow { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--mute); }
+  #tmDlg .cd-sgrow img { max-height: 40px; max-width: 140px; object-fit: contain; background: #fff; border: 1px dashed var(--line); border-radius: 4px; padding: 2px 6px; }
+  #tmDlg .cd-sgup { font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; color: var(--hs, #89171A); background: #fff; }
+  #tmDlg .cd-zoom { position: fixed; inset: 0; background: rgba(20, 20, 20, 0.6); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; z-index: 10; cursor: zoom-out; overflow: auto; padding: 16px 0; }
+  #tmDlg .cd-zoom[hidden] { display: none; }
+  #tmDlg .cd-zoom img { width: min(1300px, 96vw); background: #fff; border-radius: 6px; flex: none; }
+  #tmDlg .cd-zoom span { color: #fff; font-size: 12px; }
   .st-mvg { margin-left: 10px; font-size: 12px; }
   tr.st-mvon td { background: #FCF3F3 !important; }
   .st-mvbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 10px 12px; border: 1px solid #F0D9B5; background: #FFF8EC; border-radius: 10px; font-size: 13px; }

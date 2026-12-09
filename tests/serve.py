@@ -16,7 +16,10 @@ def route(ctx):
         u = r.request.url
         for k, f in LIBS.items():
             if '/' + k + '@' in u: return r.fulfill(path=f, content_type='application/javascript')
-        if '/pdfjs-dist@' in u:   # 강사 카드(PDF) 읽기: pdf.min.js · pdf.worker.min.js
-            return r.fulfill(path=os.path.join(L, 'pdfjs-dist/build', u.rsplit('/', 1)[-1]), content_type='application/javascript', headers={'Access-Control-Allow-Origin': '*'})
+        if '/pdfjs-dist@' in u:   # 강사 카드(PDF) 읽기: build/pdf.min.js · build/pdf.worker.min.js · cmaps/ · standard_fonts/
+            rest = u.split('/pdfjs-dist@', 1)[1].split('/', 1)[1].split('?')[0]
+            f = os.path.join(L, 'pdfjs-dist', rest)
+            if not os.path.isfile(f): return r.fulfill(status=404, body='')
+            return r.fulfill(path=f, content_type='application/javascript' if f.endswith('.js') else 'application/octet-stream', headers={'Access-Control-Allow-Origin': '*'})
         r.abort()
     ctx.route('https://cdn.jsdelivr.net/**', h)

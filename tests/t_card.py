@@ -67,7 +67,26 @@ try:
     pg.evaluate("setMode('edit'); editView='ros'; render()"); pg.wait_for_timeout(300)
     pg.click('#rosCur button[data-act="delSig"]'); pg.wait_for_timeout(300)
     print('서명 지운 뒤:', pg.evaluate("work.roster.map(r=>[r.name,!!r.sig])"), '| 확인:', (pg.evaluate("(window._cf||[]).slice(-1)[0]") or '')[:30])
-    # 6) 시간 두 구간 → 일일 차수 2
+    # 6) 「(인 서명)」 줄 카드 + 사진·손글씨 카드(글자 없음): 파일 이름에서 이름·구분·강좌, 서명은 펜 선에서, 값은 카드 그림 보며 직접 입력
+    pg.set_input_files('#cardFile', [F('card_d.pdf'), F('박가상_가나다_과학_교실_보조강사_2일차.pdf')])
+    pg.wait_for_selector('#tmDlg.cardd[open]', timeout=30000)
+    st = pg.evaluate("cardState.P.map(p=>[p.name,p.role,p.courses.join('|'),!!p.sig,!!p.manual,!!p.edit,!!p.preview,p.jumin,p.date])")
+    print('인 서명·사진 카드:', st)
+    assert st[0][:4] == ['이영희', '주강사', '마바사 체육 교실', True] and not st[0][4], st[0]
+    assert st[1][:7] == ['박가상', '보조강사', '가나다 과학 교실', True, True, True, True] and st[1][7] == '', st[1]
+    print('직접 입력 칸:', pg.eval_on_selector_all('#tmDlg tr.cd-ed input[data-cdf]', 'a=>a.map(i=>i.dataset.cdf.split("|")[1])'))
+    for f, v in [('jumin', '931212-1234567'), ('org', '가상초등학교'), ('tel', '01077778888'), ('bank', '농협'), ('acct', '301-0000-1111-21')]:
+      sel = f'#tmDlg input[data-cdf="1|{f}"]'; pg.fill(sel, v); pg.press(sel, 'Tab'); pg.wait_for_timeout(150)
+    pg.set_input_files('#tmDlg input[data-cds="1"]', F('sig_fake.png')); pg.wait_for_timeout(600)
+    pg.click('#tmDlg img[data-cdz="1"]'); pg.wait_for_timeout(200)
+    zoom = pg.evaluate("!document.getElementById('cdZoom').hidden"); pg.click('#cdZoom'); pg.wait_for_timeout(100)
+    print('크게 보기:', zoom, '| 닫힘:', pg.evaluate("document.getElementById('cdZoom').hidden"))
+    pg.screenshot(path=os.path.join(OUT, 'card_manual.png'))
+    pg.click('#cdOk'); pg.wait_for_timeout(800)
+    r = pg.evaluate("(()=>{ const r=work.roster.find(x=>x.name==='박가상'); return r&&[r.jumin,r.org,r.tel,r.bank,r.acct,!!r.sig]; })()")
+    print('직접 입력 반영:', r)
+    assert zoom and r == ['9312121234567', '가상초등학교', '010-7777-8888', '농협', '301-0000-1111-21', True], r
+    # 7) 시간 두 구간 → 일일 차수 2
     print('일일 차수:', pg.evaluate("[derivePer('08:30~09:30, 16:30~17:30'), derivePer('13:50~15:30'), derivePer('09:00~09:40'), derivePer('')]"))
     assert pg.evaluate("derivePer('08:30~09:30, 16:30~17:30')") == 2
     print('errors', errs); b.close()

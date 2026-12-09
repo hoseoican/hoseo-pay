@@ -1,7 +1,10 @@
 /* =====================================================================
    강사 카드(PDF) → 강사 명부: 인적사항·계좌·서명을 읽어 기안 명부에 넣음
    - 글자는 pdf.js(필요할 때만 불러옴)로 읽음. 강좌명처럼 그림으로 들어간 칸은 PDF 제목·파일 이름에서 읽음
-   - 서명: 맨 아래 「(인)·(서명)」 줄 근처에 놓인 그림만 꺼내 흰 배경을 지움(글자는 섞이지 않음) → 명부 sig(PNG data URL)
+   - 서명: 맨 아래 「(인)·(서명)·(인 서명)」 줄 근처(줄 글자가 없으면 양식의 서명 자리)에서 ① 그림 조각 → ② 펜 손글씨 선(양식 사진·글자는 빼고 그림)
+     흰 배경을 지우고 여백을 잘라 명부 sig(PNG data URL). 못 찾으면 확인 창에서 서명 사진을 넣음
+   - 사진·손글씨 카드(아이폰 등으로 사진 위에 펜으로 적은 PDF): 글자를 읽을 수 없어 확인 창에서 카드 그림을 보며 직접 입력
+     이름·구분·강좌는 파일 이름(「홍길동_강좌_보조강사_2일차」), 작성 월은 PDF를 만든 날
    - 넣을 기안: 같은 이름(기본 「○월 집합교육」) 기안이 있으면 그 기안, 없으면 새 기안(수업 없이 명부만)
    ===================================================================== */
 const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
@@ -40,7 +43,7 @@ async function cardLines(page) {
       w: i.width || 0,
       h: Math.abs(i.transform[3]) || 10
     }))
-    .filter(i => i.s); // 띄어쓰기만 있는 조각도 남김(단어 사이)
+    .filter(i => i.s.trim()); // 띄어쓰기만 있는 조각은 버림(다른 글자 위에 겹쳐 놓이는 PDF가 있음) → 글자 사이 간격으로 띄어쓰기
   const lines = [];
   items
     .sort((a, b) => b.y - a.y || a.x - b.x)
@@ -50,11 +53,11 @@ async function cardLines(page) {
       L.items.push(it);
     });
   lines.forEach(L => {
-    L.items.sort((a, b) => a.x - b.x || (a.s.trim() ? 1 : -1));
+    L.items.sort((a, b) => a.x - b.x);
     let t = '',
       end = null;
     L.items.forEach(it => {
-      if (end !== null && it.x - end > Math.max(1.5, it.h * 0.25)) t += ' ';
+      if (end !== null && it.x - end > Math.max(1.2, it.h * 0.18)) t += ' ';
       t += it.s;
       end = Math.max(end ?? -1e9, it.x + it.w);
     });
@@ -137,33 +140,90 @@ function pdfImgCanvas(img) {
   x.putImageData(d, 0, 0);
   return c;
 }
-// 서명: 맨 아래 「(인)」·「(서명)」 줄 근처 그림 → 흰 배경을 투명하게, 여백을 잘라 PNG
+// 서명란 「(인)」 「(서명)」 「(인 서명)」
+const CARD_SIG_RE = /\((?:인|서명)[^)]{0,3}\)/;
+// 서명: 서명 자리를 정하고 ① 그 자리에 놓인 그림 조각 → ② 없으면 손글씨(선)만 그려서 잘라냄 → 흰 배경 투명·여백 자르기
+// 서명 자리 = 맨 아래 「(인)」 줄 근처, 그 줄 글자가 없으면(사진으로 만든 카드) 강사 카드 양식의 서명 자리(오른쪽 아래)
 async function cardSig(page, lines) {
-  const sl = lines.filter(l => /\((인|서명)\)/.test(l.n)).sort((a, b) => a.y - b.y)[0];
-  if (!sl) return null;
-  const reg = [sl.x0 - 10, sl.y - 30, page.view[2], sl.y + 34];
+  const W = page.view[2],
+    H = page.view[3];
+  const sl = lines.filter(l => CARD_SIG_RE.test(l.n)).sort((a, b) => a.y - b.y)[0];
+  const reg = sl ? [sl.x0 - 10, sl.y - 30, W, sl.y + 34] : [W * 0.74, H * 0.105, W * 0.995, H * 0.165];
   const inter = r => Math.max(0, Math.min(r[2], reg[2]) - Math.max(r[0], reg[0])) * Math.max(0, Math.min(r[3], reg[3]) - Math.max(r[1], reg[1]));
   const sel = (await pdfPageImages(page)).filter(o => {
     const a = (o.r[2] - o.r[0]) * (o.r[3] - o.r[1]);
-    return a > 0 && inter(o.r) > 0.5 * a && o.r[2] - o.r[0] < 260;
+    return a > 0 && a < 0.25 * W * H && inter(o.r) > 0.5 * a && o.r[2] - o.r[0] < 260;
   });
-  if (!sel.length) return null;
-  const U = [
-    Math.min(...sel.map(o => o.r[0])),
-    Math.min(...sel.map(o => o.r[1])),
-    Math.max(...sel.map(o => o.r[2])),
-    Math.max(...sel.map(o => o.r[3]))
-  ];
-  let S = Math.max(3, ...sel.map(o => o.img.width / Math.max(1, o.r[2] - o.r[0])));
-  S = Math.min(S, 1600 / Math.max(1, U[2] - U[0]), 8);
+  if (sel.length) {
+    const U = [
+      Math.min(...sel.map(o => o.r[0])),
+      Math.min(...sel.map(o => o.r[1])),
+      Math.max(...sel.map(o => o.r[2])),
+      Math.max(...sel.map(o => o.r[3]))
+    ];
+    let S = Math.max(3, ...sel.map(o => o.img.width / Math.max(1, o.r[2] - o.r[0])));
+    S = Math.min(S, 1600 / Math.max(1, U[2] - U[0]), 8);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil((U[2] - U[0]) * S));
+    c.height = Math.max(1, Math.ceil((U[3] - U[1]) * S));
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, c.width, c.height);
+    sel.forEach(o => x.drawImage(pdfImgCanvas(o.img), (o.r[0] - U[0]) * S, (U[3] - o.r[3]) * S, (o.r[2] - o.r[0]) * S, (o.r[3] - o.r[1]) * S));
+    const r = sigClean(c);
+    if (r) return r;
+  }
+  // 손글씨(펜으로 그린 선): 글자가 있는 카드면 「(」 앞쪽부터만(이름 제외)
+  let vreg = reg;
+  if (sl) {
+    const pi = sl.items.filter(i => /\(/.test(i.s)).pop();
+    if (pi) vreg = [pi.x - 45, reg[1], reg[2], reg[3]];
+  }
+  return sigVector(page, vreg, !!sl);
+}
+// 쪽의 한 부분을 큰 그림(양식 사진) 없이 그려 손글씨만 남김(글자가 있는 카드는 글자도 뺌)
+async function sigVector(page, reg, noText) {
+  const S = 8, // 펜 선은 크게 그려야 매끈함
+    vp = page.getViewport({ scale: S }),
+    area = vp.width * vp.height;
+  const [vx0, vy0] = vp.convertToViewportPoint(reg[0], reg[3]),
+    [vx1, vy1] = vp.convertToViewportPoint(reg[2], reg[1]);
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil((U[2] - U[0]) * S));
-  c.height = Math.max(1, Math.ceil((U[3] - U[1]) * S));
-  const x = c.getContext('2d', { willReadFrequently: true });
-  x.fillStyle = '#fff';
-  x.fillRect(0, 0, c.width, c.height);
-  sel.forEach(o => x.drawImage(pdfImgCanvas(o.img), (o.r[0] - U[0]) * S, (U[3] - o.r[3]) * S, (o.r[2] - o.r[0]) * S, (o.r[3] - o.r[1]) * S));
+  c.width = Math.max(1, Math.ceil(vx1 - vx0));
+  c.height = Math.max(1, Math.ceil(vy1 - vy0));
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const px = new Proxy(ctx, {
+    get(t, k) {
+      if (k === 'drawImage')
+        return (...a) => {
+          const n = a.length,
+            dw = n === 3 ? a[0].width : n === 5 ? a[3] : a[7],
+            dh = n === 3 ? a[0].height : n === 5 ? a[4] : a[8],
+            m = t.getTransform();
+          if ((Math.abs(dw * m.a) + Math.abs(dh * m.c)) * (Math.abs(dw * m.b) + Math.abs(dh * m.d)) > 0.2 * area) return; // 양식 사진
+          t.drawImage(...a);
+        };
+      // 글자가 있는 카드: 글자는 채우기(fill)·fillText로 그려지고 펜 손글씨는 선(stroke) → 채우기·글자를 빼고 그림
+      if (noText && (k === 'fill' || k === 'fillText' || k === 'strokeText')) return () => {};
+      const v = t[k];
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+    set(t, k, v) {
+      t[k] = v;
+      return true;
+    }
+  });
+  await page.render({ canvasContext: px, viewport: vp, transform: [1, 0, 0, 1, -vx0, -vy0] }).promise;
   return sigClean(c);
+}
+// 쪽 전체 그림(확인 창에서 보고 입력)
+async function cardPreview(page) {
+  const vp = page.getViewport({ scale: 1400 / page.view[2] }), // 손글씨를 크게 볼 수 있게
+    c = document.createElement('canvas');
+  c.width = Math.round(vp.width);
+  c.height = Math.round(vp.height);
+  await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  return c.toDataURL('image/jpeg', 0.82);
 }
 // 흰 배경 → 투명, 잉크만 남기고 여백 자르기 (세로 최대 240px)
 function sigClean(c) {
@@ -229,7 +289,7 @@ function cardParse(lines, title, fname) {
     allN = lines.map(l => l.n).join('\n');
   const val = L => (L ? L.t.split(/[:：]/).slice(1).join(':').trim() : '');
   const roleRe = /(주\s*강\s*사|보\s*조\s*강\s*사)/;
-  // 이름·구분: 「김대진(보조강사)」 줄 → 서명 줄 「성 명 : 김대진 (인)」 → PDF 제목 「(김대진)_…」
+  // 이름·구분: 「홍길동(보조강사)」 줄 → 서명 줄 「성 명 : 홍길동 (인)」 → PDF 제목 「(홍길동)_…」
   const nl = lines.find(l => roleRe.test(l.t) && /[가-힣]{2,}\s*\(?\s*(주\s*강\s*사|보\s*조\s*강\s*사)/.test(l.t) && !/일반강사|호봉/.test(l.n));
   if (nl) {
     const m = nl.t.match(/([가-힣]{2,6})\s*\(?\s*(주\s*강\s*사|보\s*조\s*강\s*사)/);
@@ -238,12 +298,13 @@ function cardParse(lines, title, fname) {
       c.role = m[2].replace(/\s/g, '');
     }
   }
-  const sl = lines.filter(l => /성명[:：]?[가-힣]{2,6}\((인|서명)\)/.test(l.n)).sort((a, b) => a.y - b.y)[0];
+  const sl = lines.filter(l => /성명[:：]?[가-힣]{2,6}\((?:인|서명)[^)]{0,3}\)/.test(l.n)).sort((a, b) => a.y - b.y)[0];
   const signer = sl ? (sl.n.match(/성명[:：]?([가-힣]{2,6})\(/) || [])[1] || '' : '';
   const t0 = String(title || '').replace(/\.(hwpx?|pdf|docx?)$/i, ''),
     f0 = String(fname || '').replace(/\.pdf$/i, '');
-  const tName = (t0.match(/^\s*\(([가-힣]{2,6})\)/) || [])[1] || '';
-  if (!c.name) c.name = signer || tName;
+  const tName = (t0.match(/^\s*\(([가-힣]{2,6})\)/) || [])[1] || '',
+    fName = (f0.match(/^\s*\(?([가-힣]{2,4})\)?(?=[_\s])/) || [])[1] || ''; // 파일 이름 「홍길동_강좌_보조강사_2일차」
+  if (!c.name) c.name = signer || tName || fName;
   if (signer && c.name && signer !== c.name) c.warn.push(`서명란 이름(${signer})이 강사 이름과 다름`);
   if (!c.role) {
     const m = (t0 + ' ' + f0).match(/주강사|보조강사/);
@@ -267,7 +328,11 @@ function cardParse(lines, title, fname) {
     const bn = lines[bi].n + (lines[bi + 1] ? lines[bi + 1].n : '');
     c.bank = ((bn.match(/은행명[:：]?([^,，():：]+?)[,，)]/) || [])[1] || '').trim();
     c.acct = ((bn.match(/계좌번호[:：]?([\d-]{6,})/) || [])[1] || '').replace(/^-+|-+$/g, '');
-    c.holder = (bn.match(/예금주[^:：,，]*[:：]([가-힣]{2,6})/) || [])[1] || ''; // 「예금주 성(줄바꿈)명: 홍길동」처럼 칸 이름이 두 줄에 걸쳐도
+    // 예금주: 「예금주 성명: 홍길동」 「예금주 성명 홍길동:」(쌍점이 뒤에) 「예금주 성(줄바꿈)입금계좌 명: 홍길동」(칸 이름이 두 줄에 걸침)
+    const LAB = /입금|계좌|성명|^명|^성/;
+    const h1 = (bn.match(/예금주(?:성명)?[:：]?([가-힣]{2,6})/) || [])[1] || '';
+    c.holder = h1 && !LAB.test(h1) ? h1 : (bn.match(/예금주[^:：,，]*[:：]([가-힣]{2,6})/) || [])[1] || '';
+    if (c.name && bn.slice(bn.indexOf('예금주')).includes(c.name)) c.holder = c.name;
     if (c.holder && c.name && c.holder !== c.name) c.warn.push(`예금주(${c.holder})가 강사 이름과 다름`);
   }
   // 작성일(맨 아래 날짜)
@@ -294,20 +359,38 @@ function cardParse(lines, title, fname) {
         .join(' ');
     c.course = t0 ? strip(t0, '_') : strip(f0, '_');
   }
-  if (!/강사\s*카드/.test(all) && !c.jumin) c.warn.push('강사 카드 양식이 아닌 것 같습니다');
   return c;
 }
 async function cardRead(file) {
   const lib = await pdfjsLoad();
-  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isOffscreenCanvasSupported: false }).promise;
+  const doc = await lib.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    isOffscreenCanvasSupported: false,
+    cMapUrl: PDFJS_URL.replace('build/', 'cmaps/'),
+    cMapPacked: true,
+    standardFontDataUrl: PDFJS_URL.replace('build/', 'standard_fonts/')
+  }).promise;
   try {
-    let title = '';
+    let info = {};
     try {
-      title = ((await doc.getMetadata()).info || {}).Title || '';
+      info = (await doc.getMetadata()).info || {};
     } catch (e) {}
     const p1 = await doc.getPage(1),
       lines = await cardLines(p1);
-    const c = cardParse(lines, title, file.name);
+    const c = cardParse(lines, info.Title || '', file.name);
+    // 작성일을 못 읽으면 PDF를 만든 날(D:20261110…)
+    const cd = String(info.CreationDate || '').match(/D:(20\d{2})(\d{2})(\d{2})/);
+    if (!c.date && cd) c.date = `${cd[1]}-${cd[2]}-${cd[3]}`;
+    // 사진으로 만든 카드(쪽 대부분이 그림 한 장)에 손글씨로 적은 것 → 글자를 읽을 수 없어 직접 입력
+    const W = p1.view[2] * p1.view[3];
+    const photo = (await pdfPageImages(p1)).some(o => (o.r[2] - o.r[0]) * (o.r[3] - o.r[1]) > 0.5 * W);
+    if (photo && !c.jumin) {
+      c.manual = true;
+      c.warn.push('사진·손글씨 카드라 글자를 읽을 수 없습니다 — 카드 그림을 보고 입력하세요');
+    } else if (!c.jumin && !/강사\s*카드/.test(lines.map(l => l.t).join(''))) c.warn.push('강사 카드 양식이 아닌 것 같습니다');
+    try {
+      c.preview = await cardPreview(p1);
+    } catch (e) {}
     let sig = await cardSig(p1, lines);
     if (!sig && doc.numPages > 1) {
       const p2 = await doc.getPage(2);
@@ -332,7 +415,7 @@ function cardPeople(cards) {
     if (!hasName(c.name)) return;
     const p = P.find(x => (c.jumin && x.jumin ? x.jumin === c.jumin : x.name === c.name));
     if (!p) {
-      P.push({ ...c, files: [c.file], courses: c.course ? [c.course] : [], warn: [...c.warn] });
+      P.push({ ...c, files: [c.file], courses: c.course ? [c.course] : [], warn: [...c.warn], edit: !!c.manual });
       return;
     }
     p.files.push(c.file);
@@ -341,6 +424,7 @@ function cardPeople(cards) {
       if (!p[f] && c[f]) p[f] = c[f];
     });
     if (!p.sig && c.sig) p.sig = c.sig;
+    if (!p.preview && c.preview) p.preview = c.preview;
     if (c.date && c.date > p.date) p.date = c.date;
   });
   P.forEach(p => {
@@ -449,6 +533,9 @@ function cardDlg() {
       .map(f => `<span class="cd-v${pl.diff.includes(f) ? ' df' : ''}"><small>${lab(f)}</small>${esc(show(f, p[f]))}</span>`)
       .join('');
     const miss = ['jumin', 'tel', 'bank', 'acct'].filter(f => !p[f]).map(lab);
+    const bad = [];
+    if (p.jumin && p.jumin.length !== 13) bad.push(`개인식별번호 ${p.jumin.length}자리(13자리여야 함)`);
+    if (!p.sig) bad.push('서명 없음 — 「서명 그림 넣기」로 넣으세요');
     let st;
     if (!pl.r) {
       st = '<span class="cd-st nw">새로 추가</span>';
@@ -471,9 +558,23 @@ function cardDlg() {
           })
           .join('')}</div>`
       : '';
-    return `<tr><td><b>${esc(p.name)}</b><small>${esc(p.role || '구분 없음')}${p.files.length > 1 ? ` · 카드 ${p.files.length}장` : ''}</small></td>
-      <td><div class="cd-vs">${vals || '<span class="ra-b">읽은 값 없음</span>'}</div>${p.courses.length ? `<div class="cd-c">강좌: ${esc(p.courses.join(', '))}</div>` : ''}${miss.length ? `<div class="cd-w">없음: ${esc(miss.join('·'))}</div>` : ''}${p.warn.length ? `<div class="cd-w">${esc(p.warn.join(' · '))}</div>` : ''}${df}</td>
-      <td class="cd-sig">${p.sig ? `<img src="${p.sig.url}" alt="${eAttr(p.name)} 서명">` : '<span class="ra-b">없음</span>'}</td><td>${st}</td></tr>`;
+    const inp = (f, ph, w) =>
+      `<label><span>${lab(f) || f}</span><input data-cdf="${k}|${f}" value="${eAttr(p[f] || '')}" placeholder="${eAttr(ph)}"${w ? ` style="width:${w}px"` : ''} autocomplete="off"></label>`;
+    const ed = p.edit
+      ? `<tr class="cd-ed"><td colspan="4"><div class="cd-eg">
+        <div class="cd-pv">${p.preview ? `<img src="${p.preview}" data-cdz="${k}" alt="${eAttr(p.name)} 강사 카드 그림" title="누르면 크게 봅니다">` : '<span class="ra-b">카드 그림 없음</span>'}<small>카드 그림을 누르면 크게 봅니다</small></div>
+        <div class="cd-fm">
+          <label><span>이름</span><input data-cdf="${k}|name" value="${eAttr(p.name)}" autocomplete="off"></label>
+          <label><span>구분</span><select data-cdf="${k}|role">${['', '주강사', '보조강사'].map(r => `<option value="${r}"${p.role === r ? ' selected' : ''}>${r || '구분 없음'}</option>`).join('')}</select></label>
+          ${inp('jumin', '13자리 숫자')}${inp('org', '근무기관명')}${inp('addr', '도로명 주소')}${inp('tel', '010-0000-0000')}
+          <label><span>이메일</span><input data-cdf="${k}|email" value="${eAttr(p.email || '')}" autocomplete="off"></label>
+          ${inp('bank', '은행')}${inp('acct', '계좌번호')}
+          <div class="cd-sgrow"><span>서명</span>${p.sig ? `<img src="${p.sig.url}" alt="서명">` : '<b class="cd-w">없음</b>'}<label class="cd-sgup">${p.sig ? '다른 그림으로' : '서명 그림 넣기'}<input type="file" accept="image/*" data-cds="${k}" hidden></label></div>
+        </div></div></td></tr>`
+      : '';
+    return `<tr${p.edit ? ' class="cd-on"' : ''}><td><b>${esc(p.name)}</b><small>${esc(p.role || '구분 없음')}${p.files.length > 1 ? ` · 카드 ${p.files.length}장` : ''}</small><button type="button" class="ghost cd-edb" data-cde="${k}">${p.edit ? '입력 닫기' : p.manual ? '직접 입력' : '고치기'}</button></td>
+      <td><div class="cd-vs">${vals || '<span class="ra-b">읽은 값 없음</span>'}</div>${p.courses.length ? `<div class="cd-c">강좌: ${esc(p.courses.join(', '))}</div>` : ''}${miss.length ? `<div class="cd-w">없음: ${esc(miss.join('·'))}</div>` : ''}${p.warn.length ? `<div class="cd-w">${esc(p.warn.join(' · '))}</div>` : ''}${bad.length ? `<div class="cd-w bad">${esc(bad.join(' · '))}</div>` : ''}${df}</td>
+      <td class="cd-sig">${p.sig ? `<img src="${p.sig.url}" alt="${eAttr(p.name)} 서명">` : '<span class="ra-b">없음</span>'}</td><td>${st}</td></tr>${ed}`;
   }).join('');
   d.innerHTML = `<h3>강사 카드 읽기 <small>${s.P.length}명${s.P.reduce((a, p) => a + p.files.length, 0) > s.P.length ? ` (카드 ${s.P.reduce((a, p) => a + p.files.length, 0)}장)` : ''}</small></h3>
     <div class="cd-tg"><label>넣을 기안 <select id="cdTgt">${opts}</select></label>${s.tgt === '__new__' ? `<input id="cdNew" value="${eAttr(s.newName)}" placeholder="새 기안 이름" autocomplete="off">` : ''}
@@ -481,6 +582,7 @@ function cardDlg() {
       ${exNew ? `<span class="cd-w">「${esc(exNew.name)}」 기안이 이미 있어 그 기안 명부에 넣습니다</span>` : ''}</div>
     <div class="li-tbl"><table class="data cd-t"><thead><tr><th>강사·구분</th><th>읽은 값</th><th>서명</th><th>반영</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${s.bad.length ? `<div class="cd-w" style="margin-top:8px">읽지 못한 파일 ${s.bad.length}개: ${esc(s.bad.join(' · '))}</div>` : ''}
+    <div class="cd-zoom" id="cdZoom" hidden><img alt="강사 카드 크게 보기"><span>누르면 닫힘</span></div>
     <div class="td-act" style="margin-top:12px"><span class="st-src">새로 추가 ${nAdd} · 고침 ${nUpd} · 같음 ${nSame} · 서명은 신청서 「(인)」 자리에 들어갑니다</span><span style="flex:1"></span><button type="button" class="ghost" id="cdNo">취소</button><button type="button" id="cdOk"${nAdd + nUpd ? '' : ' disabled'}>${nAdd + nUpd ? `${nAdd + nUpd}명 반영` : '반영할 내용 없음'}</button></div>`;
   d.querySelector('#cdNo').onclick = () => {
     d.close();
@@ -502,8 +604,77 @@ function cardDlg() {
       cardDlg();
     };
   });
+  // 직접 입력·고치기
+  d.querySelectorAll('[data-cde]').forEach(b => {
+    b.onclick = () => {
+      const p = s.P[+b.dataset.cde];
+      p.edit = !p.edit;
+      cardDlg();
+    };
+  });
+  d.querySelectorAll('[data-cdf]').forEach(el => {
+    el.onchange = () => {
+      const [k, f] = el.dataset.cdf.split('|'),
+        p = s.P[+k];
+      let v = el.value.trim();
+      if (f === 'jumin') v = v.replace(/\D/g, '');
+      if (f === 'tel') {
+        const m = v.replace(/\D/g, '').match(/^(01\d)(\d{3,4})(\d{4})$/);
+        if (m) v = `${m[1]}-${m[2]}-${m[3]}`;
+      }
+      if (f === 'name') v = v.replace(/\s+/g, '');
+      p[f] = v;
+      cardDlg();
+    };
+  });
+  d.querySelectorAll('[data-cds]').forEach(el => {
+    el.onchange = async () => {
+      const p = s.P[+el.dataset.cds],
+        f = el.files && el.files[0];
+      if (!f) return;
+      const r = await sigFromImage(f);
+      if (r) {
+        p.sig = r;
+        p.warn = p.warn.filter(w => w !== '서명을 찾지 못함');
+      } else alert('그림에서 서명을 찾지 못했습니다. 흰 바탕에 쓴 서명 사진을 넣어 주세요.');
+      cardDlg();
+    };
+  });
+  const zm = d.querySelector('#cdZoom');
+  d.querySelectorAll('[data-cdz]').forEach(im => {
+    im.onclick = () => {
+      zm.querySelector('img').src = im.src;
+      zm.hidden = false;
+    };
+  });
+  zm.onclick = () => (zm.hidden = true);
   d.querySelector('#cdOk').onclick = () => cardApply(d);
   if (!d.open) d.showModal();
+}
+// 서명 사진·그림 파일 → 흰 바탕 지우고 여백 자르기
+async function sigFromImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = url;
+    });
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)),
+      c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k));
+    c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(im, 0, 0, c.width, c.height);
+    return sigClean(c);
+  } catch (e) {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 async function cardApply(d) {
   const s = cardState,
