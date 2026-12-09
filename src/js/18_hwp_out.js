@@ -682,7 +682,11 @@ async function exportHwpOut(how) {
     ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : [])
   ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return;
-  const msg = $('msg');
+  const msg = $('msg'),
+    pdf = hwOutFmt() === 'pdf',
+    btn = $(how === 'one' ? 'hwOutOne' : 'hwOutEach'),
+    btnTxt = btn ? btn.textContent : '';
+  if (btn) busyBtn(btn);
   try {
     msg.style.color = '';
     msg.textContent = '개인별 지급신청서 만드는 중…';
@@ -704,7 +708,25 @@ async function exportHwpOut(how) {
     });
     if (per.some(x => !x.xmls.length)) throw new Error('고른 서류가 양식에 없습니다');
     let saved;
-    if (how === 'one') {
+    if (pdf) {
+      // PDF: 사람마다 쪽을 그려 그림으로 → 한 파일 또는 사람마다 파일(묶음)
+      const all = [],
+        z = new JSZip(),
+        used = new Map();
+      for (let k = 0; k < rows.length; k++) {
+        msg.textContent = `개인별 지급신청서 PDF 만드는 중… ${k + 1}/${rows.length}`;
+        const pgs = await hpRenderJpegs(P, per[k].xmls, per[k].bins);
+        if (how === 'one') all.push(...pgs);
+        else {
+          const nm = cleanFname(dn(rows[k].name)) || `신청서${k + 1}`;
+          const n = (used.get(nm) || 0) + 1;
+          used.set(nm, n);
+          z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.pdf`, hpPdf(pgs), { compression: 'STORE' });
+        }
+      }
+      if (how === 'one') saved = await downloadXlsx(hpPdf(all), `${desc}_${ym}`, '.pdf', `_${desc}(PDF)`);
+      else saved = await downloadXlsx(await z.generateAsync({ type: 'arraybuffer' }), `${desc}_PDF_${ym}`, '.zip', `_${desc}(PDF)`);
+    } else if (how === 'one') {
       const all = per.flatMap((x, k) => x.xmls.map(s => hwRenumber(s, k)));
       const buf = await hwBuild(
         P,
@@ -730,16 +752,21 @@ async function exportHwpOut(how) {
     }
     msg.style.color = warn.length ? '#dc2626' : '';
     msg.textContent =
-      `「${saved}」(으)로 저장했습니다 · 한글 ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
+      `「${saved}」(으)로 저장했습니다 · ${pdf ? 'PDF' : '한글'} ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
       ` · ${HW_PARTS.filter(([k]) => parts[k])
         .map(x => x[1])
         .join('·')}` +
       (sigOn ? ` · 서명 ${nSig}명` : '') +
       (warn.length ? ` · ※ 확인 필요 ${warn.length}건` : '') +
-      ' · 한글에서 열어 내용을 꼭 확인해 주세요';
+      (pdf ? ' · PDF는 화면에서 그린 것이라 한글 인쇄와 줄 간격이 조금 다를 수 있습니다' : ' · 한글에서 열어 내용을 꼭 확인해 주세요');
   } catch (err) {
     console.error(err);
     alert('개인별 지급신청서를 만들지 못했습니다.\n' + (err && err.message ? err.message : err));
+  } finally {
+    if (btn) {
+      btn.textContent = btnTxt;
+      btn.disabled = false;
+    }
   }
 }
 function hwTplInfoText() {

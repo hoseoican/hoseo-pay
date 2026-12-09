@@ -773,6 +773,15 @@
 .hw-parts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .hw-parts label.na { color: #b8b0a6; cursor: not-allowed; text-decoration: line-through; }
 .hw-pn { font-size: 11.5px; color: #8a7a6a; } .hw-pn.bad { color: #dc2626; font-weight: 600; }
+.hw-fmt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.hw-fmt b { font-size: 12px; color: #6b5b4b; }
+.hw-fmt label { display: inline-flex; cursor: pointer; }
+.hw-fmt input { position: absolute; opacity: 0; width: 0; height: 0; }
+.hw-fmt label span { display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 11px; border: 1px solid #D9CCBB; background: #fff; color: #6b5b4b; font-size: 12.5px; }
+.hw-fmt label:first-of-type span { border-radius: 7px 0 0 7px; }
+.hw-fmt label:last-of-type span { border-radius: 0 7px 7px 0; border-left: none; }
+.hw-fmt input:checked + span { background: #4a3f36; border-color: #4a3f36; color: #fff; font-weight: 600; }
+.hw-fmt input:focus-visible + span { outline: 2px solid #93c5fd; outline-offset: 1px; }
 .hw-sig { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 
 /* 서명 창(강사 명부) */
