@@ -42,7 +42,8 @@ try:
       with pg.expect_download(timeout=30000) as d: pg.evaluate(f"exportHwpOut('{how}')")
       f = os.path.join(OUT, 'hwparts_' + label + os.path.splitext(d.value.suggested_filename)[1]); d.value.save_as(f)
       print(f'{label}: {d.value.suggested_filename} | {pg.inner_text("#msg")[:120]}'); return open(f, 'rb').read()
-    # 1) 모두 + 서명, 사람마다 파일
+    # 1) 모두 + 서명, 사람마다 파일 (신청일 → 동의서 날짜)
+    pg.evaluate("$('appDate').value='2026-11-20'; $('appDate').dispatchEvent(new Event('change'))")
     zb = get('each', '모두')
     zz = zipfile.ZipFile(io.BytesIO(zb)); print('묶음:', zz.namelist())
     print('확인 창:', [m for m in dlg if '서명' in m][-1:])
@@ -51,6 +52,8 @@ try:
       s0 = X[0]; alltxt = ''.join(ptext(pp) for x in X for pp in ET.fromstring(x).iter(HP + 'p'))
       basis = re.findall(r'(?:주강사|보조강사) [\d,]+원 \* \d시간 \* \d일 = [\d,]+원', alltxt)
       print('  산출근거:', basis, '| 동의서 이름:', bool(re.search(r'"을"  (홍 길 동|김 철 수) {6,14}\(인\)', alltxt)))
+      dts = re.findall(r'20\d\d년 *\d*월 *\d*일', alltxt); print('  날짜 줄:', dts)
+      assert '2026년 11월 20일' in dts and not any(re.search(r'월\s+일', d) for d in dts), dts
       assert basis and all('2시간' in x for x in re.findall(r'\* \d시간', alltxt)), basis
       new_pr = re.findall(r'<hh:paraPr id="(\d+)"[^>]*>\s*<hh:align horizontal="RIGHT"', head)
       assert re.search(r'<hh:paraProperties itemCnt="(\d+)"', head)

@@ -335,12 +335,56 @@ function hwFillSection(xml, v) {
       }
     }
   });
+  // 동의서 등의 날짜 줄 「2026년 9월  일」 → 신청일
+  if (!empty && hwSetDate(doc, v.date)) filled.push('일자');
   // 서명란 「(인)」: 강사 카드 서명 그림
   const sigN = empty ? 0 : hwSigAll(doc, v);
   if (sigN) filled.push('서명');
   let out = new XMLSerializer().serializeToString(doc);
   if (!/^<\?xml/.test(out)) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + out;
   return { xml: out, filled, empty, sigN };
+}
+// 날짜만 있는 문단(「2026년 9월  일」처럼 월·일이 비었거나 예전 날짜)을 신청일(YYYY-MM-DD)로.
+// 글자 조각(run)마다 글자 모양이 달라 조각을 나눈 그대로 고치고, 늘어난 글자 수만큼 앞 띄어쓰기를 줄여 줄 끝 위치를 맞춤
+const HW_DATE_RE = /(20\d\d|20)\s*년\s*\d{0,2}\s*월\s*\d{0,2}\s*일/;
+function hwSetDate(doc, ymd) {
+  const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return 0;
+  const nd = `${m[1]}년 ${+m[2]}월 ${+m[3]}일`,
+    rest = `년 ${+m[2]}월 ${+m[3]}일`;
+  let n = 0;
+  byLocalName(doc, 'p').forEach(P => {
+    const tn = [];
+    [...P.childNodes].filter(r => r.localName === 'run').forEach(r =>
+      [...r.childNodes].filter(t => t.localName === 't').forEach(t => [...t.childNodes].filter(x => x.nodeType === 3).forEach(x => tn.push(x)))
+    );
+    const full = tn.map(x => x.nodeValue).join('');
+    const dm = full.match(HW_DATE_RE);
+    if (!dm || full.replace(dm[0], '').trim()) return; // 날짜만 있는 줄만
+    const s0 = dm.index,
+      e0 = s0 + dm[0].length,
+      k = full.indexOf('년', s0), // 연도 숫자와 「년…」이 다른 글자 조각일 수 있어 각각 제자리에
+      lead = (full.match(/^\s*/) || [''])[0].length,
+      cut = Math.min(Math.max(0, nd.length - dm[0].length), Math.max(0, lead - 1));
+    let pos = 0;
+    tn.forEach(x => {
+      const v = x.nodeValue,
+        a = pos,
+        b = pos + v.length;
+      pos = b;
+      let o = '';
+      for (let i = a; i < b; i++) {
+        if (i < cut) continue; // 앞 띄어쓰기 줄이기
+        if (i === s0) o += m[1];
+        if (i === k) o += rest;
+        if (i >= s0 && i < e0) continue;
+        o += v[i - a];
+      }
+      x.nodeValue = o;
+    });
+    n++;
+  });
+  return n;
 }
 // 양식 파일(.hwpx) 꾸러미: 구역 파일 목록
 async function hwTplPack(buf) {
@@ -650,6 +694,7 @@ async function exportHwpOut(how) {
     let nSig = 0;
     const per = rows.map((p, k) => {
       const v = hwOutValues(p);
+      v.date = $('appDate').value; // 신청일 → 동의서 날짜
       v.sigInfo = sigInfo;
       v.sig = sigs[k] ? { ...sigs[k], id: `hsig${k + 1}` } : null;
       const R = P.secXml.map((x, si) => hwFillSection(x, { ...v, secStart: starts[si] })).filter(r => !r.empty);
