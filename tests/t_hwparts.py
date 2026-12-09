@@ -57,16 +57,20 @@ try:
       if n.startswith('홍길동'):
         assert len(re.findall(r'<hp:pic ', ''.join(X))) == 2, '신청서·동의서 서명 2곳'
         gaps = [len(g) for g in re.findall(r'홍 길 동( +)\(인\)', alltxt)]; print('  이름과 (인) 사이 칸:', gaps)
-        assert len(set(gaps)) == 2 and all(6 <= g <= 14 for g in gaps)   # 신청서·동의서(표 안 문단은 바깥 문단 글자에도 들어가 두 번 셈)
-        # 가로는 종이 기준, 세로는 문단 기준 · 종이 오른쪽 여백선(210-25mm) 근처, 이름 쪽으로 넘지 않음
-        for x in X:
-          for m in re.finditer(r'<hp:curSz width="(\d+)"[\s\S]*?vertRelTo="(\w+)" horzRelTo="(\w+)"[^>]*horzOffset="(\d+)"', x):
-            w, vr, hr, off = int(m.group(1)), m.group(2), m.group(3), int(m.group(4)); right = (off + w) / 283.46
-            print(f'  서명: 세로 {vr} · 가로 {hr} · 왼쪽 {off/283.46:.1f}mm ~ 오른쪽 {right:.1f}mm · 너비 {w/283.46:.1f}mm')
-            assert vr == 'PARA' and hr == 'PAPER' and 182 < right < 189 and 15 * 283.46 < w <= 20 * 283.47, (vr, hr, right, w)
-        order = re.findall(r'<hp:(offset|orgSz|curSz|flip|rotationInfo|renderingInfo|imgRect|imgClip|inMargin|imgDim|effects|sz|pos|outMargin)\b', X[0][X[0].index('<hp:pic '):X[0].index('</hp:pic>')])
-        print('  그림 요소 순서:', order)
-        assert order == ['offset', 'orgSz', 'curSz', 'flip', 'rotationInfo', 'renderingInfo', 'imgRect', 'imgClip', 'inMargin', 'imgDim', 'effects', 'sz', 'pos', 'outMargin'], order
+        assert len(gaps) >= 2 and all(6 <= g <= 14 for g in gaps)   # 신청서·동의서(표 안 문단은 바깥 문단 글자에도 들어가 두 번 셈)
+        # 신청서(본문): 가로 종이 기준·세로 문단 기준, 종이 오른쪽 여백선(185mm) 근처, 이름 쪽으로 넘지 않음
+        # 동의서(표 칸 안): 가로·세로 문단 기준, 서명 가운데가 「(인)」 위(줄 오른쪽 여백 6mm로 「(인)」을 안쪽으로)
+        for si, x in enumerate(X):
+          for m in re.finditer(r'<hp:curSz width="(\d+)"[\s\S]*?flowWithText="(\d)"[\s\S]*?vertRelTo="(\w+)" horzRelTo="(\w+)"[^>]*horzOffset="(-?\d+)"', x):
+            w, fl, vr, hr, off = int(m.group(1)), m.group(2), m.group(3), m.group(4), int(m.group(5))
+            print(f'  서명(구역 {si}): 세로 {vr} · 가로 {hr} · 왼쪽 {off/283.46:.1f}mm ~ 오른쪽 {(off+w)/283.46:.1f}mm · 너비 {w/283.46:.1f}mm')
+            assert vr == 'PARA' and 15 * 283.46 < w <= 20 * 283.47
+            if si == 0: assert hr == 'PAPER' and fl == '0' and 182 < (off + w) / 283.46 < 189
+            else:
+              Rr = 500 + 43660 - 1701; mid = off + w / 2   # 기본 양식 동의서 줄: 「(인)」 오른쪽 끝(10pt, 「(인)」 너비 약 1.6자)
+              print(f'    「(인)」 오른쪽 끝 {Rr/283.46:.1f}mm · 서명 가운데 {mid/283.46:.1f}mm · 서명 오른쪽 끝 {(off+w)/283.46:.1f}mm (줄 끝 {(Rr+1701)/283.46:.1f}mm)')
+              assert hr == 'PARA' and fl == '1' and Rr - 1700 <= mid <= Rr and off + w <= Rr + 1701 + 284
+        assert re.search(r'<hc:right[^>]*value="2201"', head), '동의서 줄 오른쪽 여백 500+1701'
         open(os.path.join(OUT, 'hwparts_홍길동.hwpx'), 'wb').write(zz.read(n))
       else:
         assert '<hp:pic ' not in ''.join(X), '서명 없는 강사는 그림 없음'

@@ -1144,7 +1144,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.09';
+const APP_VERSION = '2026.12.09-2';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -10961,7 +10961,8 @@ $('hwTplDel').addEventListener('click', async () => {
    - 서류: 인건비 지급 신청서 / 이력서 / 통장 사본 / 개인정보 동의서. 쪽 맨 위 문단(제목·표 첫 글자)으로 어느 서류인지 알아봄
      빼는 서류의 문단은 지우고(구역 설정이 든 문단은 글자만 지움), 그 서류의 쪽 나눔은 다음 서류로 넘김, 내용이 없는 구역은 빼고 만듦
    - 서명: 끝이 「(인)」·「(서명)」인 문단마다 강사 카드 서명 그림을 글 앞으로 띄워 「(인)」 위에 놓음
-     가로는 종이 기준(본문 여백·표 위치·칸 너비로 계산), 세로는 서명 줄을 따라감(문단 기준). 이름과 「(인)」 사이를 6~14칸 띄워 서명이 이름과 겹치지 않게
+     본문 줄: 가로는 종이 기준(쪽 여백으로 계산), 세로는 서명 줄을 따라감(문단 기준)
+     표 칸 안 줄(동의서): 가로·세로 모두 문단 기준(한글은 칸 안 그림의 종이 기준 위치를 다르게 놓음), 줄 오른쪽 여백 6mm를 두어 서명이 「(인)」 가운데에 옴 이름과 「(인)」 사이를 6~14칸 띄워 서명이 이름과 겹치지 않게
      오른쪽 정렬이 아닌 줄(동의서 「"을"      (인)」)은 오른쪽 정렬로 바꾸고 앞 띄어쓰기를 지워 「(인)」 자리가 정해지게 함(+ 빈칸에 이름)
    ===================================================================== */
 const HW_PARTS = [
@@ -11128,37 +11129,46 @@ function hwSigPrep(P, sigOn) {
   const head = P.head || '';
   const align = {},
     charH = {},
-    rightOf = {};
+    rightOf = {},
+    cellOf = {};
   for (const m of head.matchAll(/<hh:paraPr\b[^>]*\bid="(\d+)"[\s\S]*?<\/hh:paraPr>/g))
     align[m[1]] = (m[0].match(/<hh:align\b[^>]*\bhorizontal="(\w+)"/) || [])[1] || '';
   for (const m of head.matchAll(/<hh:charPr\b[^>]*\bid="(\d+)"[^>]*\bheight="(\d+)"/g)) charH[m[1]] = +m[2];
-  if (!sigOn || !head) return { align, charH, rightOf };
-  const need = new Set();
+  if (!sigOn || !head) return { align, charH, rightOf, cellOf };
+  // 바꿀 문단 모양: 본문 줄은 오른쪽 정렬이 아닐 때만, 표 칸 안 줄은 늘(오른쪽 정렬 + 오른쪽 여백 HW_CELL_PAD → 「(인)」 오른쪽에 서명 자리)
+  const need = new Map();
   P.secXml.forEach(x =>
     hwSigParas(hwParse(x)).forEach(p => {
       const pr = p.getAttribute('paraPrIDRef');
-      if (pr != null && align[pr] !== 'RIGHT') need.add(pr);
+      if (pr == null) return;
+      let a = p.parentNode;
+      while (a && a.nodeType === 1 && a.localName !== 'tc') a = a.parentNode;
+      const cell = !!(a && a.localName === 'tc');
+      if (cell) need.set('c' + pr, { pr, cell });
+      else if (align[pr] !== 'RIGHT') need.set('r' + pr, { pr, cell });
     })
   );
   let h = head,
     next = Math.max(-1, ...Object.keys(align).map(Number)) + 1;
-  need.forEach(pr => {
+  need.forEach(({ pr, cell }) => {
     const m = h.match(new RegExp(`<hh:paraPr\\b[^>]*\\bid="${pr}"[\\s\\S]*?<\\/hh:paraPr>`));
     if (!m || !/<\/hh:paraProperties>/.test(h)) return;
     const id = String(next++);
-    const cl = m[0]
+    let cl = m[0]
       .replace(/(<hh:paraPr\b[^>]*\bid=")\d+"/, `$1${id}"`)
       .replace(/(<hh:align\b[^>]*\bhorizontal=")\w+"/, '$1RIGHT"')
       .replace(/(<hc:intent\b[^>]*\bvalue=")-?\d+"/g, '$10"');
+    if (cell) cl = cl.replace(/(<hc:right\b[^>]*\bvalue=")(-?\d+)"/g, (a, b, n) => `${b}${+n + HW_CELL_PAD}"`);
     h = h
       .replace('</hh:paraProperties>', cl + '</hh:paraProperties>')
       .replace(/(<hh:paraProperties\b[^>]*\bitemCnt=")(\d+)"/, (a, b, n) => `${b}${+n + 1}"`);
     align[id] = 'RIGHT';
-    rightOf[pr] = id;
+    (cell ? cellOf : rightOf)[pr] = id;
   });
   P.head = h;
-  return { align, charH, rightOf };
+  return { align, charH, rightOf, cellOf };
 }
+const HW_CELL_PAD = 1701; // 표 칸 안 서명 줄의 오른쪽 여백 6mm(서명이 「(인)」 가운데에 오면서 표 테두리를 넘지 않게)
 const HW_SIG_RE = /\(\s*(인|서명)\s*\)\s*$/;
 const hwSigParas = doc =>
   byLocalName(doc, 'p').filter(
@@ -11183,8 +11193,11 @@ function hwPutSig(p, v, info) {
     ls = byLocalName(p, 'lineseg')[0];
   const x0 = ls ? +ls.getAttribute('horzpos') || 0 : 0,
     wid = (ls && +ls.getAttribute('horzsize')) || 42520;
-  if (info.align[pr] !== 'RIGHT' && info.rightOf[pr]) {
-    p.setAttribute('paraPrIDRef', info.rightOf[pr]);
+  const pg = hwPageBox(p.ownerDocument),
+    org = hwLineOrigin(p, pg);
+  const np = org.cell ? (info.cellOf || {})[pr] : info.align[pr] !== 'RIGHT' ? info.rightOf[pr] : null;
+  if (np) p.setAttribute('paraPrIDRef', np);
+  if (np && info.align[pr] !== 'RIGHT') {
     // 앞 띄어쓰기 지우기
     let stop = false;
     for (const t of ts) {
@@ -11226,16 +11239,16 @@ function hwPutSig(p, v, info) {
   const HU = 7200 / 25.4,
     run = ts[tI].parentNode,
     fh = info.charH[run.getAttribute('charPrIDRef')] || 1000;
-  const pg = hwPageBox(p.ownerDocument),
-    org = hwLineOrigin(p, pg),
-    ext = (org.cell ? 1 : 3) * HU;
+  const pad = org.cell && np ? HW_CELL_PAD : 0,
+    ext = org.cell ? pad + 1 * HU : 3 * HU;
   const gapN = Math.max(6, Math.min(14, Math.ceil((16 * HU - fh * 1.5 + 1 * HU - ext) / (fh * 0.3))));
   const named = hwSigGap(ts, tI, txt, gapN);
   [...p.childNodes].filter(n => n.localName === 'linesegarray').forEach(n => p.removeChild(n)); // 줄 배치는 한글이 다시 계산
   if (!v.sig) return false;
   const pw = v.sig.w || 300,
     ph = v.sig.h || 100;
-  const Rp = org.x + x0 + (ls ? wid : org.w);
+  // 「(인)」 오른쪽 끝: 표 칸 안은 문단 기준(칸 안 줄 시작부터), 본문은 종이 기준(종이 왼쪽 끝부터)
+  const Rp = (org.cell ? 0 : org.x) + x0 + (ls ? wid : org.w) - pad;
   const leftLim = named ? Rp - fh * 1.5 - gapN * fh * 0.3 + 1 * HU : Rp - 30 * HU,
     rightLim = Rp + ext;
   let W = Math.min(20 * HU, rightLim - leftLim),
@@ -11261,7 +11274,7 @@ function hwPutSig(p, v, info) {
     `<hp:imgDim dimwidth="${oW}" dimheight="${oH}"/>` +
     `<hc:img binaryItemIDRef="${v.sig.id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
     `<hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/>` +
-    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PAPER" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>` +
+    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="${org.cell ? 1 : 0}" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="${org.cell ? 'PARA' : 'PAPER'}" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>` +
     `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
   const doc = p.ownerDocument,
     root = doc.documentElement;
