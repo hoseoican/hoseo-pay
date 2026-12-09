@@ -10,8 +10,8 @@ const cleanFname = v =>
 const XLSM_MIME = 'application/vnd.ms-excel.sheet.macroEnabled.12';
 // suffix: 저장 파일명 뒤에 붙는 구분 글자 (강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」)
 async function downloadXlsx(buf, defName, ext = '.xlsx', suffix = '_전체', fixed = false) {
-  const mime = ext === '.xlsm' ? XLSM_MIME : ext === '.hwpx' ? 'application/hwp+zip' : ext === '.zip' ? 'application/zip' : ext === '.pdf' ? 'application/pdf' : XLSX_MIME;
-  const desc = ext === '.hwpx' ? '한글 문서' : ext === '.zip' ? '압축 파일(묶음)' : ext === '.pdf' ? 'PDF 문서' : '엑셀 파일';
+  const mime = ext === '.xlsm' ? XLSM_MIME : ext === '.hwpx' ? 'application/hwp+zip' : ext === '.zip' ? 'application/zip' : XLSX_MIME;
+  const desc = ext === '.hwpx' ? '한글 문서' : ext === '.zip' ? '압축 파일(묶음)' : '엑셀 파일';
   const base = cleanFname($('fname').value);
   const name = (base && !fixed ? base + suffix : cleanFname(defName) || '강사료 증빙') + ext; // fixed: 파일 이름 칸 대신 defName
   const blob = new Blob([buf], { type: mime });

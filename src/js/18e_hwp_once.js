@@ -25,6 +25,16 @@ function hwOnceGet() {
   return o;
 }
 const hwOnceLabels = o => [...(o.gian ? ['기안명'] : []), ...HW_ONCE.filter(([k]) => o[k]).map(x => x[1])];
+// 파일을 만들기 전 확인(적은 것이 없으면 그냥 통과)
+function hwOnceConfirm(o, nPeople) {
+  if (!hwOnceLabels(o).length) return true;
+  const cut = t => (t.length > 40 ? t.slice(0, 40) + '…' : t).replace(/\n/g, ' / ');
+  const lines = [
+    ...(o.gian ? [`· 기안명(내용 첫 줄): ${cut(o.gian)}`] : []),
+    ...HW_ONCE.filter(([k]) => o[k]).map(([k, lab]) => `· ${lab}: ${cut(o[k])}`)
+  ];
+  return confirm(`「이번만 바꿔 넣기」가 켜져 있습니다.\n${nPeople}명 모두에게 아래 문구를 넣습니다.\n\n${lines.join('\n')}\n\n이대로 만들까요?`);
+}
 // 한 사람의 값에 반영
 function hwOnceApply(v, o) {
   if (o.org) v.org = o.org;
@@ -36,7 +46,13 @@ function hwOnceApply(v, o) {
     v.whenList = src
       .map(e => {
         // 날짜 칸만 따로 없는 자료는 「날짜 시간」에서 시간을 떼어 냄
-        const d0 = e.date2 || (o.time ? String(e.when || '').replace(TM, '').trim() : e.when || ''),
+        const d0 =
+            e.date2 ||
+            (o.time
+              ? String(e.when || '')
+                  .replace(TM, '')
+                  .trim()
+              : e.when || ''),
           date2 = o.date || d0,
           time = o.time || e.time || '';
         return { ...e, date2, time, when: !o.date && !o.time ? e.when : [date2, time].filter(Boolean).join(' '), place: o.place || e.place || '' };

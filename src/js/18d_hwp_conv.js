@@ -1,5 +1,6 @@
 /* =====================================================================
-   개인별 지급신청서 「PDF · 한글 변환」 — 묶음(ZIP)에 한글 파일과 함께 넣는 변환 실행 파일
+   개인별 지급신청서 저장 형식: 한글(HWPX) / PDF · 한글 변환
+   「PDF · 한글 변환」 — 묶음(ZIP)에 한글 파일과 함께 넣는 변환 실행 파일
    - 「PDF로 변환.bat」: 같은 폴더의 .hwpx 를 PC에 설치된 한글 프로그램이 하나씩 열어 PDF로 저장(「PDF」 폴더)
      → 한글이 직접 만든 PDF라 한글 인쇄와 같음. 윈도우 + 한글이 설치된 PC에서만 됨
    - 파일 한 개(.bat)에 배치 머리 + 파워셸 본문을 함께 둠: 머리(영문만)는 자기 자신을 UTF-8로 읽어 표시(#HP_BODY) 뒤를 실행
@@ -120,8 +121,23 @@ function hwConvReadme(n, one) {
       '· 윈도우 PC에 한컴오피스 한글이 설치되어 있어야 합니다.',
       '· 변환하는 동안에는 한글 창을 닫거나 다른 한글 문서를 건드리지 마세요.',
       '· 변환하지 못한 파일은 검은 창에 이름이 나옵니다. 그 파일은 한글에서 열어 [파일] - [PDF로 저장하기]로 저장하세요.',
-      '· 실행 파일이 막혀 있는 PC에서는 한글 파일을 열어 직접 PDF로 저장하거나, 저장 형식 「PDF · 바로 저장」을 쓰세요.',
+      '· 실행 파일이 막혀 있는 PC에서는 한글 파일을 열어 [파일] - [PDF로 저장하기]로 직접 저장하세요.',
       ''
     ].join('\r\n')
   );
 }
+// 묶음(ZIP)에 변환 실행 파일과 안내를 넣음
+function hwConvAdd(zip, n, one) {
+  zip.file(HW_CONV_BAT, hwConvBat());
+  zip.file(HW_CONV_TXT, hwConvReadme(n, one));
+}
+// 저장 형식 고르기 — 이 브라우저에 기억: hwp 한글 / hpdf PDF · 한글 변환
+// (예전 「PDF · 바로 저장」(pdf)은 없앰 → 그 설정이 남아 있으면 PDF · 한글 변환으로)
+const hwOutFmt = () => (document.querySelector('input[name="hwOutFmt"]:checked') || { value: 'hwp' }).value;
+(function hwFmtInit() {
+  const v = /^h?pdf$/.test(lsGet('hwOutFmt') || '') ? 'hpdf' : 'hwp';
+  document.querySelectorAll('input[name="hwOutFmt"]').forEach(r => {
+    r.checked = r.value === v;
+    r.addEventListener('change', () => lsSet('hwOutFmt', hwOutFmt()));
+  });
+})();

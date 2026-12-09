@@ -237,13 +237,13 @@ function hwFillSection(xml, v) {
           tcs[i + 1],
           head +
             v.roleLines
-            .map(
-              x =>
-                L.replace(/(주|보조)\s*강사/, x.role).replace(/\s*[:：]\s*$/, '') +
-                (x.when ? ': ' + x.when : '') +
-                (x.programs ? '\n' + x.programs : '')
-            )
-            .join('\n')
+              .map(
+                x =>
+                  L.replace(/(주|보조)\s*강사/, x.role).replace(/\s*[:：]\s*$/, '') +
+                  (x.when ? ': ' + x.when : '') +
+                  (x.programs ? '\n' + x.programs : '')
+              )
+              .join('\n')
         );
         done.add(k);
         filled.push(lab);
@@ -357,9 +357,11 @@ function hwSetDate(doc, ymd) {
   let n = 0;
   byLocalName(doc, 'p').forEach(P => {
     const tn = [];
-    [...P.childNodes].filter(r => r.localName === 'run').forEach(r =>
-      [...r.childNodes].filter(t => t.localName === 't').forEach(t => [...t.childNodes].filter(x => x.nodeType === 3).forEach(x => tn.push(x)))
-    );
+    [...P.childNodes]
+      .filter(r => r.localName === 'run')
+      .forEach(r =>
+        [...r.childNodes].filter(t => t.localName === 't').forEach(t => [...t.childNodes].filter(x => x.nodeType === 3).forEach(x => tn.push(x)))
+      );
     const full = tn.map(x => x.nodeValue).join('');
     const dm = full.match(HW_DATE_RE);
     if (!dm || full.replace(dm[0], '').trim()) return; // 날짜만 있는 줄만
@@ -452,7 +454,9 @@ function hwRenumber(xml, k) {
 }
 // 시간 칸의 시간대들: 「08:30~09:30, 16:30~17:30」 → ['08:30~09:30', '16:30~17:30'] (시간대가 없으면 그대로 하나)
 function hwTimeSlots(t) {
-  const ms = [...String(t ?? '').matchAll(/\d{1,2}\s*:\s*\d{2}\s*[~∼\-–]\s*\d{1,2}\s*:\s*\d{2}/g)].map(m => m[0].replace(/\s+/g, '').replace(/[∼\-–]/, '~'));
+  const ms = [...String(t ?? '').matchAll(/\d{1,2}\s*:\s*\d{2}\s*[~∼\-–]\s*\d{1,2}\s*:\s*\d{2}/g)].map(m =>
+    m[0].replace(/\s+/g, '').replace(/[∼\-–]/, '~')
+  );
   return ms.length ? ms : [String(t ?? '').trim()];
 }
 // 월별 수업 일수(엑셀·자료 입력) → 이름별 일시·장소 (같은 학교·시간대끼리 날짜를 묶음, 해제한 수업 제외)
@@ -651,29 +655,20 @@ function hwOutRows() {
 function hwOutDesc() {
   return appPart === 'fee' ? '자문료 지급 신청서' : '인건비 지급 신청서';
 }
-async function exportHwpOut(how) {
+// ── 개인별 지급신청서 저장: ① 자료·확인 → ② 사람마다 채우기 → ③ 파일로 묶기 → ④ 내려받기·상태 줄 ──
+// ① 만들 자료를 모으고 확인 창까지 거침. 만들 수 없거나 사용자가 그만두면 null
+function hwOutPlan() {
   const tpl = curHwpTpl();
-  if (!tpl) {
-    alert(`${bizName()} 인건비 지급 신청서 빈 양식(.hwpx)을 먼저 넣어 주세요.\n([양식 등록] 버튼)`);
-    return;
-  }
-  if (!wb && !isFee()) {
-    alert('강사료 자료가 없습니다(엑셀 업로드·수기 입력·지급신청서 등록).');
-    return;
-  }
-  if (noZip()) return;
+  const stop = m => (alert(m), null);
+  if (!tpl) return stop(`${bizName()} 인건비 지급 신청서 빈 양식(.hwpx)을 먼저 넣어 주세요.\n([양식 등록] 버튼)`);
+  if (!wb && !isFee()) return stop('강사료 자료가 없습니다(엑셀 업로드·수기 입력·지급신청서 등록).');
+  if (noZip()) return null;
   const built = hwOutRows();
   render();
-  if (!built || !built.rows.length) {
-    alert('개인별 지급신청서로 만들 사람이 없습니다.');
-    return;
-  }
-  const { rows, issues } = built;
-  const parts = hwPartsSel();
-  if (!HW_PARTS.some(([k]) => parts[k])) {
-    alert('넣을 서류를 하나 이상 고르세요.');
-    return;
-  }
+  if (!built || !built.rows.length) return stop('개인별 지급신청서로 만들 사람이 없습니다.');
+  const { rows, issues } = built,
+    parts = hwPartsSel();
+  if (!HW_PARTS.some(([k]) => parts[k])) return stop('넣을 서류를 하나 이상 고르세요.');
   const sigOn = $('hwOutSig').checked,
     sigs = rows.map(p => (sigOn ? sigFor(p.name, p.jumin) : null));
   const noSig = sigOn && (parts.app || parts.agree) ? rows.filter((p, k) => !sigs[k]).map(p => dn(p.name)) : [];
@@ -683,112 +678,104 @@ async function exportHwpOut(how) {
     ...(noWhen.length ? [`월별 수업 일수에서 일시를 찾지 못함: ${noWhen.join(', ')}`] : []),
     ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : [])
   ];
-  if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return;
-  // 이번만 바꿔 넣기: 모든 사람의 문서가 바뀌므로 한 번 더 확인
-  const once = hwOnceGet(),
-    onceL = hwOnceLabels(once);
-  if (onceL.length) {
-    const cut = t => (t.length > 40 ? t.slice(0, 40) + '…' : t).replace(/\n/g, ' / ');
-    const lines = [...(once.gian ? [`· 기안명(내용 첫 줄): ${cut(once.gian)}`] : []), ...HW_ONCE.filter(([k]) => once[k]).map(([k, lab]) => `· ${lab}: ${cut(once[k])}`)];
-    if (!confirm(`「이번만 바꿔 넣기」가 켜져 있습니다.\n${rows.length}명 모두에게 아래 문구를 넣습니다.\n\n${lines.join('\n')}\n\n이대로 만들까요?`)) return;
+  if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return null;
+  const once = hwOnceGet();
+  if (!hwOnceConfirm(once, rows.length)) return null; // 이번만 바꿔 넣기: 모든 사람의 문서가 바뀌므로 한 번 더 확인
+  return { tpl, rows, parts, sigOn, sigs, warn, once, conv: hwOutFmt() === 'hpdf' };
+}
+// ② 사람마다 양식 구역을 채움 → [{ xmls, bins }] 와 서명을 넣은 사람 수
+function hwOutFill(P, plan) {
+  const starts = hwSecStarts(P.secXml),
+    sigInfo = plan.sigOn ? hwSigPrep(P, true) : null,
+    date = $('appDate').value; // 신청일 → 동의서 날짜
+  let nSig = 0;
+  const per = plan.rows.map((p, k) => {
+    const v = hwOutValues(p);
+    hwOnceApply(v, plan.once);
+    Object.assign(v, { date, sigInfo, sig: plan.sigs[k] ? { ...plan.sigs[k], id: `hsig${k + 1}` } : null });
+    const R = P.secXml.map((x, si) => hwFillSection(x, { ...v, secStart: starts[si] })).filter(r => !r.empty);
+    const put = R.some(r => r.sigN);
+    if (put) nSig++;
+    return { xmls: R.map(r => r.xml), bins: put ? [{ id: v.sig.id, url: v.sig.url }] : [] };
+  });
+  if (per.some(x => !x.xmls.length)) throw new Error('고른 서류가 양식에 없습니다');
+  return { per, nSig };
+}
+// ③ 저장할 파일 하나로: 통합 = 한글 파일 하나 / 개인별 = 사람마다 한글 파일 묶음(ZIP). PDF 변환용이면 변환 실행 파일을 함께 묶음
+async function hwOutPack(P, per, plan, how, desc, ym) {
+  const files = [];
+  if (how === 'one') {
+    const xmls = per.flatMap((x, k) => x.xmls.map(s => hwRenumber(s, k)));
+    files.push([
+      `${cleanFname(desc) || '신청서'}_${ym}.hwpx`,
+      await hwBuild(
+        P,
+        xmls,
+        per.flatMap(x => x.bins)
+      )
+    ]);
+  } else {
+    const used = new Map();
+    for (let k = 0; k < per.length; k++) {
+      const nm = cleanFname(dn(plan.rows[k].name)) || `신청서${k + 1}`,
+        n = (used.get(nm) || 0) + 1;
+      used.set(nm, n);
+      files.push([`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k].xmls, per[k].bins)]);
+    }
   }
+  const tag = plan.conv ? 'PDF변환용' : '한글';
+  if (how === 'one' && !plan.conv) return { buf: files[0][1], name: `${desc}_${ym}`, ext: '.hwpx', suffix: `_${desc}(${tag})` };
+  const z = new JSZip();
+  files.forEach(([n, b]) => z.file(n, b));
+  if (plan.conv) hwConvAdd(z, files.length, how === 'one');
+  return {
+    buf: await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }),
+    name: `${desc}_${tag}_${ym}`,
+    ext: '.zip',
+    suffix: `_${desc}(${tag})`
+  };
+}
+// ④ 끝난 뒤 상태 줄
+function hwOutDoneText(saved, plan, how, desc, nSig) {
+  const onceL = hwOnceLabels(plan.once);
+  return [
+    `「${saved}」(으)로 저장했습니다`,
+    `${plan.conv ? '한글(PDF 변환용)' : '한글'} ${desc} ${plan.rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}`,
+    HW_PARTS.filter(([k]) => plan.parts[k])
+      .map(x => x[1])
+      .join('·'),
+    plan.sigOn && `서명 ${nSig}명`,
+    onceL.length && `이번만 바꿈: ${onceL.join('·')}`,
+    plan.warn.length && `※ 확인 필요 ${plan.warn.length}건`,
+    plan.conv
+      ? `압축을 모두 푼 뒤 「${HW_CONV_BAT}」를 실행하면 한글이 PDF로 바꿔 「PDF」 폴더에 저장합니다`
+      : '한글에서 열어 내용을 꼭 확인해 주세요'
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+async function exportHwpOut(how) {
+  const plan = hwOutPlan();
+  if (!plan) return;
   const msg = $('msg'),
-    pdf = hwOutFmt() === 'pdf', // 바로 저장(화면에서 그림)
-    conv = hwOutFmt() === 'hpdf', // 한글 변환(한글 파일 + 변환 실행 파일)
     btn = $(how === 'one' ? 'hwOutOne' : 'hwOutEach'),
     btnTxt = btn ? btn.textContent : '';
   if (btn) busyBtn(btn);
   try {
     msg.style.color = '';
     msg.textContent = '개인별 지급신청서 만드는 중…';
-    const P = await hwTplPack(tpl.buf);
-    const ym = `${$('appYear').value.trim()}년${$('appMonth').value.trim()}월`,
-      desc = hwOutDesc();
-    const starts = hwSecStarts(P.secXml),
-      sigInfo = sigOn ? hwSigPrep(P, true) : null;
-    let nSig = 0;
-    const per = rows.map((p, k) => {
-      const v = hwOutValues(p);
-      hwOnceApply(v, once); // 이번만 바꿔 넣기
-      v.date = $('appDate').value; // 신청일 → 동의서 날짜
-      v.sigInfo = sigInfo;
-      v.sig = sigs[k] ? { ...sigs[k], id: `hsig${k + 1}` } : null;
-      const R = P.secXml.map((x, si) => hwFillSection(x, { ...v, secStart: starts[si] })).filter(r => !r.empty);
-      const put = R.some(r => r.sigN);
-      if (put) nSig++;
-      return { xmls: R.map(r => r.xml), bins: put ? [{ id: v.sig.id, url: v.sig.url }] : [] };
-    });
-    if (per.some(x => !x.xmls.length)) throw new Error('고른 서류가 양식에 없습니다');
-    let saved;
-    if (pdf) {
-      // PDF: 사람마다 쪽을 그려 그림으로 → 한 파일 또는 사람마다 파일(묶음)
-      const all = [],
-        z = new JSZip(),
-        used = new Map();
-      for (let k = 0; k < rows.length; k++) {
-        msg.textContent = `개인별 지급신청서 PDF 만드는 중… ${k + 1}/${rows.length}`;
-        const pgs = await hpRenderJpegs(P, per[k].xmls, per[k].bins);
-        if (how === 'one') all.push(...pgs);
-        else {
-          const nm = cleanFname(dn(rows[k].name)) || `신청서${k + 1}`;
-          const n = (used.get(nm) || 0) + 1;
-          used.set(nm, n);
-          z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.pdf`, hpPdf(pgs), { compression: 'STORE' });
-        }
-      }
-      if (how === 'one') saved = await downloadXlsx(hpPdf(all), `${desc}_${ym}`, '.pdf', `_${desc}(PDF)`);
-      else saved = await downloadXlsx(await z.generateAsync({ type: 'arraybuffer' }), `${desc}_PDF_${ym}`, '.zip', `_${desc}(PDF)`);
-    } else if (how === 'one') {
-      const all = per.flatMap((x, k) => x.xmls.map(s => hwRenumber(s, k)));
-      const buf = await hwBuild(
-        P,
-        all,
-        per.flatMap(x => x.bins)
-      );
-      if (conv) {
-        // 한글 변환용: 한 파일 + 변환 실행 파일을 묶음으로
-        const z = new JSZip();
-        z.file(`${cleanFname(desc) || '신청서'}_${ym}.hwpx`, buf);
-        z.file(HW_CONV_BAT, hwConvBat());
-        z.file(HW_CONV_TXT, hwConvReadme(1, true));
-        saved = await downloadXlsx(await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }), `${desc}_PDF변환용_${ym}`, '.zip', `_${desc}(PDF변환용)`);
-      } else saved = await downloadXlsx(buf, `${desc}_${ym}`, '.hwpx', `_${desc}(한글)`);
-    } else {
-      const z = new JSZip(),
-        used = new Map();
-      for (let k = 0; k < rows.length; k++) {
-        const nm = cleanFname(dn(rows[k].name)) || `신청서${k + 1}`;
-        const n = (used.get(nm) || 0) + 1;
-        used.set(nm, n);
-        z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k].xmls, per[k].bins));
-      }
-      if (conv) {
-        z.file(HW_CONV_BAT, hwConvBat());
-        z.file(HW_CONV_TXT, hwConvReadme(rows.length, false));
-      }
-      const buf = await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
-      saved = conv
-        ? await downloadXlsx(buf, `${desc}_PDF변환용_${ym}`, '.zip', `_${desc}(PDF변환용)`)
-        : await downloadXlsx(buf, `${desc}_한글_${ym}`, '.zip', `_${desc}(한글)`);
-    }
+    const P = await hwTplPack(plan.tpl.buf),
+      desc = hwOutDesc(),
+      ym = `${$('appYear').value.trim()}년${$('appMonth').value.trim()}월`;
+    const { per, nSig } = hwOutFill(P, plan);
+    const f = await hwOutPack(P, per, plan, how, desc, ym);
+    const saved = await downloadXlsx(f.buf, f.name, f.ext, f.suffix);
     if (!saved) {
       savedMsg(null);
       return;
     }
-    msg.style.color = warn.length ? '#dc2626' : '';
-    msg.textContent =
-      `「${saved}」(으)로 저장했습니다 · ${pdf ? 'PDF' : conv ? '한글(PDF 변환용)' : '한글'} ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
-      ` · ${HW_PARTS.filter(([k]) => parts[k])
-        .map(x => x[1])
-        .join('·')}` +
-      (sigOn ? ` · 서명 ${nSig}명` : '') +
-      (onceL.length ? ` · 이번만 바꿈: ${onceL.join('·')}` : '') +
-      (warn.length ? ` · ※ 확인 필요 ${warn.length}건` : '') +
-      (pdf
-        ? ' · PDF는 화면에서 그린 것이라 한글 인쇄와 줄 간격이 조금 다를 수 있습니다'
-        : conv
-          ? ` · 압축을 모두 푼 뒤 「${HW_CONV_BAT}」를 실행하면 한글이 PDF로 바꿔 「PDF」 폴더에 저장합니다`
-          : ' · 한글에서 열어 내용을 꼭 확인해 주세요');
+    msg.style.color = plan.warn.length ? '#dc2626' : '';
+    msg.textContent = hwOutDoneText(saved, plan, how, desc, nSig);
   } catch (err) {
     console.error(err);
     alert('개인별 지급신청서를 만들지 못했습니다.\n' + (err && err.message ? err.message : err));
