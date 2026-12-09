@@ -59,7 +59,7 @@ function gianYms(name) {
       .forEach(w => {
         const W = w.id === wsets.cur ? work : w.work;
         Object.entries((W && W.lessons) || {}).forEach(([k, L]) => {
-          if ((L || []).some(x => hasName(x.name))) S.add(k);
+          if ((L || []).some(lesHas)) S.add(k);
         });
       });
   return [...S].sort();
@@ -149,7 +149,7 @@ const syOf = ym => {
     m = +ym.slice(5);
   return m >= 3 ? y : y - 1;
 };
-const lesOf = k => (work.lessons[k] || []).filter(L => hasName(L.name));
+const lesOf = k => (work.lessons[k] || []).filter(lesHas);
 const lesTot = les =>
   les.reduce((a, L) => {
     const c = lesCalc(L);

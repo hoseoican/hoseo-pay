@@ -62,7 +62,7 @@ const BG_SOURCES = [
       return list.flatMap(({ name, W }) =>
         Object.entries((W && W.lessons) || {})
           .filter(([k]) => c.inR(k) && !c.hasSpec(k, name))
-          .map(([k, L]) => ({ name, ym: k, amt: lesTot((L || []).filter(x => hasName(x.name))) }))
+          .map(([k, L]) => ({ name, ym: k, amt: lesTot((L || []).filter(lesHas)) }))
       );
     }
   },

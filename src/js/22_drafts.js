@@ -185,11 +185,11 @@ function gianEntries() {
       meta = '';
     if (e.man) {
       const ks = Object.keys(e.man.work.lessons || {})
-        .filter(k => (e.man.work.lessons[k] || []).some(x => hasName(x.name)))
+        .filter(k => (e.man.work.lessons[k] || []).some(lesHas))
         .sort();
       if (ks.length) {
         ym = ks[ks.length - 1];
-        meta = `수업 ${(e.man.work.lessons[ym] || []).filter(x => hasName(x.name)).length}건`;
+        meta = `수업 ${(e.man.work.lessons[ym] || []).filter(lesHas).length}건`;
       }
     }
     try {
@@ -518,9 +518,10 @@ async function gianTidyInfo() {
         if (hasName(r.name)) o.ppl.add(exactName(r.name));
       });
       Object.entries(W.lessons || {}).forEach(([ym, L]) => {
-        if ((L || []).some(x => hasName(x.name))) o.yms.add(ym);
+        if ((L || []).some(lesHas)) o.yms.add(ym);
         (L || []).forEach(x => {
           if (hasName(x.name)) o.ppl.add(exactName(x.name));
+          if (hasName(x.sName)) o.ppl.add(exactName(x.sName));
         });
       });
     });
@@ -794,11 +795,11 @@ async function insXLoad(key) {
     };
     const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === nm) : null;
     const L = w ? ((w.work || {}).lessons || {})[ym] || [] : [];
-    if (L.some(x => hasName(x.name))) {
+    if (L.some(lesHas)) {
       L.forEach(x => {
-        if (!hasName(x.name)) return;
+        if (!lesHas(x)) return;
         const c = lesCalc(x);
-        add(x.name, c.tot);
+        if (hasName(x.name)) add(x.name, c.tot);
         if (c.hasSub) add(x.sName, c.sTot);
       });
       src = '수기';
@@ -904,9 +905,7 @@ $('insX').addEventListener('change', e => {
   lsSet('insXSel', JSON.stringify(insXSel));
   render();
   showMsg(
-    cur.size
-      ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭).`
-      : '다른 기안 합산을 껐습니다.'
+    cur.size ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭).` : '다른 기안 합산을 껐습니다.'
   );
 });
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
@@ -919,7 +918,7 @@ function rvMonthOfDraft(d) {
 function rvData(name, k) {
   const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === name) : null;
   const W = w ? (w.id === wsets.cur ? work : w.work) : null;
-  const les = W ? (W.lessons[k] || []).filter(L => hasName(L.name)) : [];
+  const les = W ? (W.lessons[k] || []).filter(lesHas) : [];
   const M = +k.slice(5),
     ex =
       drafts.filter(d => d.biz === biz && d.name === name && rvMonthOfDraft(d) === M).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0] ||
@@ -1242,11 +1241,13 @@ function srIndex() {
       });
       Object.entries(W.lessons || {}).forEach(([ym, L]) =>
         (L || []).forEach(x => {
-          if (!hasName(x.name)) return;
+          if (!lesHas(x)) return;
           const c = lesCalc(x);
-          const a = cell(P, nm(x.name), w.name);
-          a.man = true;
-          ymc(a, ym).mAmt += c.tot;
+          if (hasName(x.name)) {
+            const a = cell(P, nm(x.name), w.name);
+            a.man = true;
+            ymc(a, ym).mAmt += c.tot;
+          }
           if (c.hasSub) {
             const b = cell(P, nm(x.sName), w.name);
             b.man = true;

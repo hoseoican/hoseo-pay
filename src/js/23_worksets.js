@@ -7,7 +7,7 @@ var wsets = { cur: '', list: [] },
   wsReady = false,
   wsTimer = null;
 const wsetNow = () => wsets.list.find(x => x.id === wsets.cur) || null;
-const wsetHasLessons = it => !!(it && it.work && Object.values(it.work.lessons || {}).some(L => (L || []).some(x => hasName(x.name))));
+const wsetHasLessons = it => !!(it && it.work && Object.values(it.work.lessons || {}).some(L => (L || []).some(lesHas)));
 const wsNewWork = (proj, roster) => ({
   ym: (work && work.ym) || prevYM(),
   mainLabel: (work && work.mainLabel) || '주강사',
@@ -127,7 +127,7 @@ function wsetOpen(id, apply) {
   if (apply && !hasLessons()) {
     // 내역 검토에서 고른 수기 기안: 지금 달에 수업이 없으면 수업이 있는 마지막 달로
     const yms = Object.keys(work.lessons || {})
-      .filter(k => (work.lessons[k] || []).some(x => hasName(x.name)))
+      .filter(k => (work.lessons[k] || []).some(lesHas))
       .sort();
     if (yms.length) {
       work.ym = yms[yms.length - 1];
@@ -207,7 +207,7 @@ function wsetDelete(id, skipAsk) {
   const it = wsets.list.find(x => x.id === id);
   if (!it) return;
   const nR = (it.work.roster || []).length,
-    nL = Object.values(it.work.lessons || {}).reduce((a, L) => a + (L || []).filter(x => hasName(x.name)).length, 0);
+    nL = Object.values(it.work.lessons || {}).reduce((a, L) => a + (L || []).filter(lesHas).length, 0);
   if (
     !skipAsk &&
     !confirm(`수기 입력 기안 「${it.name}」을(를) 지울까요?\n강사 명단 ${nR}명과 수업 ${nL}건이 함께 지워집니다. (처리 현황의 기록은 그대로)`)
@@ -360,7 +360,7 @@ function revFlow() {
       nA = curApps().filter(a => !a.fee).length;
     } catch (e) {}
     try {
-      nL = curLessons().filter(L => hasName(L.name)).length;
+      nL = curLessons().filter(lesHas).length;
     } catch (e) {}
     let nR = 0;
     try {

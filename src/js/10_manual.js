@@ -36,6 +36,8 @@ const hasName = v => {
   const s = exactName(v);
   return s !== '' && s !== '-';
 };
+// 수업 줄이 있는가: 주강사나 보조강사 중 한 명이라도(보조강사만 있는 줄 — 주강사가 다른 대학 소속인 행사 등)
+const lesHas = L => !!L && (hasName(L.name) || hasName(L.sName));
 // 기본 단가: 금액 칸을 비우면 주강사 40,000 / 보조강사 20,000 (강사 열이 '보조강사'인 사업은 20,000)
 const DEF_MAIN = 40000,
   DEF_SUB = 20000;
@@ -55,7 +57,7 @@ function lesCalc(L) {
     sTot = hasSub ? sAmtOf(L) * sCha : 0;
   return { per, cha, tot, hasSub, sDates, sTime, sPer, sCha, sTot };
 }
-const hasLessons = () => curLessons().some(L => hasName(L.name));
+const hasLessons = () => curLessons().some(lesHas);
 let saveTimer = null;
 function saveWork() {
   clearTimeout(saveTimer);
@@ -193,9 +195,10 @@ function buildInternalWb() {
     anySub = false,
     n = 0;
   curLessons()
-    .filter(L => hasName(L.name))
+    .filter(lesHas)
     .forEach(L => {
-      const c = lesCalc(L);
+      const c = lesCalc(L),
+        hm = hasName(L.name); // 보조강사만 있는 줄은 주강사 칸(이름·일자·시간·금액·차수·총액)을 비움
       n++;
       cha += c.cha;
       tot += c.tot;
@@ -204,14 +207,14 @@ function buildInternalWb() {
       anySub = anySub || c.hasSub;
       days.push([
         String(n),
-        personKey(L.name, L.nid, RK),
+        hm ? personKey(L.name, L.nid, RK) : '',
         exactName(L.school),
         exactName(L.program),
-        exactName(L.dates),
-        exactName(L.time),
-        fmtN(amtOf(L)),
-        String(c.cha),
-        fmtN(c.tot),
+        hm ? exactName(L.dates) : '',
+        hm ? exactName(L.time) : '',
+        hm ? fmtN(amtOf(L)) : '',
+        hm ? String(c.cha) : '',
+        hm ? fmtN(c.tot) : '',
         ...(c.hasSub ? [personKey(L.sName, L.sid, RK), c.sDates, c.sTime, fmtN(sAmtOf(L)), String(c.sCha), fmtN(c.sTot)] : ['', '', '', '', '', ''])
       ]);
     });
@@ -277,7 +280,7 @@ function maybeApplyInternalJump() {
   if (!workLoaded || !(srcInternal || !wb)) return;
   if (!hasLessons()) {
     const yms = Object.keys(work.lessons || {})
-      .filter(k => (work.lessons[k] || []).some(x => hasName(x.name)))
+      .filter(k => (work.lessons[k] || []).some(lesHas))
       .sort();
     if (!yms.length) {
       try {
@@ -594,7 +597,7 @@ function updateEditCalc() {
   const stale = L.filter(r => r.stale).length;
   msg.style.color = missing.size || unpicked.size || dupNoJ ? '#dc2626' : '';
   msg.textContent =
-    `${y}년 ${m}월 · 수업 ${L.filter(r => hasName(r.name)).length}건 · 강사 ${claim.size}명 · 총액 ${fmtN(tot + sTot)}원 · 명부 ${work.roster.length}명` +
+    `${y}년 ${m}월 · 수업 ${L.filter(lesHas).length}건 · 강사 ${claim.size}명 · 총액 ${fmtN(tot + sTot)}원 · 명부 ${work.roster.length}명` +
     (wb && !srcInternal ? ' · ※ 업로드한 엑셀 자료 적용 중 — 이 자료를 쓰려면 [입력 자료 적용]' : ' · 적용 중') +
     (stale ? ` · 확인할 일자 ${stale}건` : '') +
     (missing.size ? ` · ※ 명부에 없는 강사: ${[...missing].join(', ')}` : '') +
@@ -657,7 +660,7 @@ onPaper('click', 'button[data-act]', b => {
   else if (a === 'addMissing') work.roster.push({ name: b.dataset.n, jumin: '', tel: '', bank: '', acct: '', addr: '' });
   else if (a === 'delLes') {
     const r = curLessons()[i];
-    if (hasName(r.name) && !confirm(`${i + 1}번 수업(${r.name} · ${r.school || ''})을 삭제할까요?`)) return;
+    if (lesHas(r) && !confirm(`${i + 1}번 수업(${hasName(r.name) ? r.name : '보조 ' + r.sName} · ${r.school || ''})을 삭제할까요?`)) return;
     curLessons().splice(i, 1);
   } else if (a === 'delRos') {
     const r = work.roster[i];
@@ -787,7 +790,7 @@ $('eWipeRos').addEventListener('click', () => {
 function copyMonthTo(src) {
   const [sy, sm] = src.split('-').map(Number),
     { y, m } = ymParts();
-  const les = (work.lessons[src] || []).filter(L => hasName(L.name));
+  const les = (work.lessons[src] || []).filter(lesHas);
   if (!les.length) {
     copySpecTo(src);
     return;

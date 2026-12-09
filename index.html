@@ -1165,7 +1165,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.09-3';
+const APP_VERSION = '2026.12.09-4';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -5311,6 +5311,8 @@ const hasName = v => {
   const s = exactName(v);
   return s !== '' && s !== '-';
 };
+// 수업 줄이 있는가: 주강사나 보조강사 중 한 명이라도(보조강사만 있는 줄 — 주강사가 다른 대학 소속인 행사 등)
+const lesHas = L => !!L && (hasName(L.name) || hasName(L.sName));
 // 기본 단가: 금액 칸을 비우면 주강사 40,000 / 보조강사 20,000 (강사 열이 '보조강사'인 사업은 20,000)
 const DEF_MAIN = 40000,
   DEF_SUB = 20000;
@@ -5330,7 +5332,7 @@ function lesCalc(L) {
     sTot = hasSub ? sAmtOf(L) * sCha : 0;
   return { per, cha, tot, hasSub, sDates, sTime, sPer, sCha, sTot };
 }
-const hasLessons = () => curLessons().some(L => hasName(L.name));
+const hasLessons = () => curLessons().some(lesHas);
 let saveTimer = null;
 function saveWork() {
   clearTimeout(saveTimer);
@@ -5468,9 +5470,10 @@ function buildInternalWb() {
     anySub = false,
     n = 0;
   curLessons()
-    .filter(L => hasName(L.name))
+    .filter(lesHas)
     .forEach(L => {
-      const c = lesCalc(L);
+      const c = lesCalc(L),
+        hm = hasName(L.name); // 보조강사만 있는 줄은 주강사 칸(이름·일자·시간·금액·차수·총액)을 비움
       n++;
       cha += c.cha;
       tot += c.tot;
@@ -5479,14 +5482,14 @@ function buildInternalWb() {
       anySub = anySub || c.hasSub;
       days.push([
         String(n),
-        personKey(L.name, L.nid, RK),
+        hm ? personKey(L.name, L.nid, RK) : '',
         exactName(L.school),
         exactName(L.program),
-        exactName(L.dates),
-        exactName(L.time),
-        fmtN(amtOf(L)),
-        String(c.cha),
-        fmtN(c.tot),
+        hm ? exactName(L.dates) : '',
+        hm ? exactName(L.time) : '',
+        hm ? fmtN(amtOf(L)) : '',
+        hm ? String(c.cha) : '',
+        hm ? fmtN(c.tot) : '',
         ...(c.hasSub ? [personKey(L.sName, L.sid, RK), c.sDates, c.sTime, fmtN(sAmtOf(L)), String(c.sCha), fmtN(c.sTot)] : ['', '', '', '', '', ''])
       ]);
     });
@@ -5552,7 +5555,7 @@ function maybeApplyInternalJump() {
   if (!workLoaded || !(srcInternal || !wb)) return;
   if (!hasLessons()) {
     const yms = Object.keys(work.lessons || {})
-      .filter(k => (work.lessons[k] || []).some(x => hasName(x.name)))
+      .filter(k => (work.lessons[k] || []).some(lesHas))
       .sort();
     if (!yms.length) {
       try {
@@ -5869,7 +5872,7 @@ function updateEditCalc() {
   const stale = L.filter(r => r.stale).length;
   msg.style.color = missing.size || unpicked.size || dupNoJ ? '#dc2626' : '';
   msg.textContent =
-    `${y}년 ${m}월 · 수업 ${L.filter(r => hasName(r.name)).length}건 · 강사 ${claim.size}명 · 총액 ${fmtN(tot + sTot)}원 · 명부 ${work.roster.length}명` +
+    `${y}년 ${m}월 · 수업 ${L.filter(lesHas).length}건 · 강사 ${claim.size}명 · 총액 ${fmtN(tot + sTot)}원 · 명부 ${work.roster.length}명` +
     (wb && !srcInternal ? ' · ※ 업로드한 엑셀 자료 적용 중 — 이 자료를 쓰려면 [입력 자료 적용]' : ' · 적용 중') +
     (stale ? ` · 확인할 일자 ${stale}건` : '') +
     (missing.size ? ` · ※ 명부에 없는 강사: ${[...missing].join(', ')}` : '') +
@@ -5932,7 +5935,7 @@ onPaper('click', 'button[data-act]', b => {
   else if (a === 'addMissing') work.roster.push({ name: b.dataset.n, jumin: '', tel: '', bank: '', acct: '', addr: '' });
   else if (a === 'delLes') {
     const r = curLessons()[i];
-    if (hasName(r.name) && !confirm(`${i + 1}번 수업(${r.name} · ${r.school || ''})을 삭제할까요?`)) return;
+    if (lesHas(r) && !confirm(`${i + 1}번 수업(${hasName(r.name) ? r.name : '보조 ' + r.sName} · ${r.school || ''})을 삭제할까요?`)) return;
     curLessons().splice(i, 1);
   } else if (a === 'delRos') {
     const r = work.roster[i];
@@ -6062,7 +6065,7 @@ $('eWipeRos').addEventListener('click', () => {
 function copyMonthTo(src) {
   const [sy, sm] = src.split('-').map(Number),
     { y, m } = ymParts();
-  const les = (work.lessons[src] || []).filter(L => hasName(L.name));
+  const les = (work.lessons[src] || []).filter(lesHas);
   if (!les.length) {
     copySpecTo(src);
     return;
@@ -6244,7 +6247,7 @@ function lesImpOpen(fname, buf) {
     });
     const ks = [...by.keys()].sort();
     if (!ks.includes(st.tab)) st.tab = ks[0];
-    const have = k => (work.lessons[k] || []).filter(x => hasName(x.name)).length;
+    const have = k => (work.lessons[k] || []).filter(lesHas).length;
     const otherHas = Object.keys(work.lessons || {}).some(k => !ks.includes(k) && have(k));
     const newR = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName).map(exactName)))].filter(
       n => !work.roster.some(r => exactName(r.name) === n)
@@ -6366,7 +6369,8 @@ function lesImpOpen(fname, buf) {
             tel: info.tel || '',
             bank: info.bank || '',
             acct: info.acct || '',
-            addr: info.addr || ''
+            addr: info.addr || '',
+            org: info.org || ''
           });
           nNew++;
         } else {
@@ -6625,7 +6629,7 @@ function gianYms(name) {
       .forEach(w => {
         const W = w.id === wsets.cur ? work : w.work;
         Object.entries((W && W.lessons) || {}).forEach(([k, L]) => {
-          if ((L || []).some(x => hasName(x.name))) S.add(k);
+          if ((L || []).some(lesHas)) S.add(k);
         });
       });
   return [...S].sort();
@@ -6715,7 +6719,7 @@ const syOf = ym => {
     m = +ym.slice(5);
   return m >= 3 ? y : y - 1;
 };
-const lesOf = k => (work.lessons[k] || []).filter(L => hasName(L.name));
+const lesOf = k => (work.lessons[k] || []).filter(lesHas);
 const lesTot = les =>
   les.reduce((a, L) => {
     const c = lesCalc(L);
@@ -12969,7 +12973,7 @@ const BG_SOURCES = [
       return list.flatMap(({ name, W }) =>
         Object.entries((W && W.lessons) || {})
           .filter(([k]) => c.inR(k) && !c.hasSpec(k, name))
-          .map(([k, L]) => ({ name, ym: k, amt: lesTot((L || []).filter(x => hasName(x.name))) }))
+          .map(([k, L]) => ({ name, ym: k, amt: lesTot((L || []).filter(lesHas)) }))
       );
     }
   },
@@ -14490,11 +14494,11 @@ function gianEntries() {
       meta = '';
     if (e.man) {
       const ks = Object.keys(e.man.work.lessons || {})
-        .filter(k => (e.man.work.lessons[k] || []).some(x => hasName(x.name)))
+        .filter(k => (e.man.work.lessons[k] || []).some(lesHas))
         .sort();
       if (ks.length) {
         ym = ks[ks.length - 1];
-        meta = `수업 ${(e.man.work.lessons[ym] || []).filter(x => hasName(x.name)).length}건`;
+        meta = `수업 ${(e.man.work.lessons[ym] || []).filter(lesHas).length}건`;
       }
     }
     try {
@@ -14823,9 +14827,10 @@ async function gianTidyInfo() {
         if (hasName(r.name)) o.ppl.add(exactName(r.name));
       });
       Object.entries(W.lessons || {}).forEach(([ym, L]) => {
-        if ((L || []).some(x => hasName(x.name))) o.yms.add(ym);
+        if ((L || []).some(lesHas)) o.yms.add(ym);
         (L || []).forEach(x => {
           if (hasName(x.name)) o.ppl.add(exactName(x.name));
+          if (hasName(x.sName)) o.ppl.add(exactName(x.sName));
         });
       });
     });
@@ -15099,11 +15104,11 @@ async function insXLoad(key) {
     };
     const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === nm) : null;
     const L = w ? ((w.work || {}).lessons || {})[ym] || [] : [];
-    if (L.some(x => hasName(x.name))) {
+    if (L.some(lesHas)) {
       L.forEach(x => {
-        if (!hasName(x.name)) return;
+        if (!lesHas(x)) return;
         const c = lesCalc(x);
-        add(x.name, c.tot);
+        if (hasName(x.name)) add(x.name, c.tot);
         if (c.hasSub) add(x.sName, c.sTot);
       });
       src = '수기';
@@ -15209,9 +15214,7 @@ $('insX').addEventListener('change', e => {
   lsSet('insXSel', JSON.stringify(insXSel));
   render();
   showMsg(
-    cur.size
-      ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭).`
-      : '다른 기안 합산을 껐습니다.'
+    cur.size ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭).` : '다른 기안 합산을 껐습니다.'
   );
 });
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
@@ -15224,7 +15227,7 @@ function rvMonthOfDraft(d) {
 function rvData(name, k) {
   const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === name) : null;
   const W = w ? (w.id === wsets.cur ? work : w.work) : null;
-  const les = W ? (W.lessons[k] || []).filter(L => hasName(L.name)) : [];
+  const les = W ? (W.lessons[k] || []).filter(lesHas) : [];
   const M = +k.slice(5),
     ex =
       drafts.filter(d => d.biz === biz && d.name === name && rvMonthOfDraft(d) === M).sort((a, b) => (b.at || '').localeCompare(a.at || ''))[0] ||
@@ -15547,11 +15550,13 @@ function srIndex() {
       });
       Object.entries(W.lessons || {}).forEach(([ym, L]) =>
         (L || []).forEach(x => {
-          if (!hasName(x.name)) return;
+          if (!lesHas(x)) return;
           const c = lesCalc(x);
-          const a = cell(P, nm(x.name), w.name);
-          a.man = true;
-          ymc(a, ym).mAmt += c.tot;
+          if (hasName(x.name)) {
+            const a = cell(P, nm(x.name), w.name);
+            a.man = true;
+            ymc(a, ym).mAmt += c.tot;
+          }
           if (c.hasSub) {
             const b = cell(P, nm(x.sName), w.name);
             b.man = true;
@@ -15812,7 +15817,7 @@ var wsets = { cur: '', list: [] },
   wsReady = false,
   wsTimer = null;
 const wsetNow = () => wsets.list.find(x => x.id === wsets.cur) || null;
-const wsetHasLessons = it => !!(it && it.work && Object.values(it.work.lessons || {}).some(L => (L || []).some(x => hasName(x.name))));
+const wsetHasLessons = it => !!(it && it.work && Object.values(it.work.lessons || {}).some(L => (L || []).some(lesHas)));
 const wsNewWork = (proj, roster) => ({
   ym: (work && work.ym) || prevYM(),
   mainLabel: (work && work.mainLabel) || '주강사',
@@ -15932,7 +15937,7 @@ function wsetOpen(id, apply) {
   if (apply && !hasLessons()) {
     // 내역 검토에서 고른 수기 기안: 지금 달에 수업이 없으면 수업이 있는 마지막 달로
     const yms = Object.keys(work.lessons || {})
-      .filter(k => (work.lessons[k] || []).some(x => hasName(x.name)))
+      .filter(k => (work.lessons[k] || []).some(lesHas))
       .sort();
     if (yms.length) {
       work.ym = yms[yms.length - 1];
@@ -16012,7 +16017,7 @@ function wsetDelete(id, skipAsk) {
   const it = wsets.list.find(x => x.id === id);
   if (!it) return;
   const nR = (it.work.roster || []).length,
-    nL = Object.values(it.work.lessons || {}).reduce((a, L) => a + (L || []).filter(x => hasName(x.name)).length, 0);
+    nL = Object.values(it.work.lessons || {}).reduce((a, L) => a + (L || []).filter(lesHas).length, 0);
   if (
     !skipAsk &&
     !confirm(`수기 입력 기안 「${it.name}」을(를) 지울까요?\n강사 명단 ${nR}명과 수업 ${nL}건이 함께 지워집니다. (처리 현황의 기록은 그대로)`)
@@ -16165,7 +16170,7 @@ function revFlow() {
       nA = curApps().filter(a => !a.fee).length;
     } catch (e) {}
     try {
-      nL = curLessons().filter(L => hasName(L.name)).length;
+      nL = curLessons().filter(lesHas).length;
     } catch (e) {}
     let nR = 0;
     try {

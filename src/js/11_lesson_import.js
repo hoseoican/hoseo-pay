@@ -145,7 +145,7 @@ function lesImpOpen(fname, buf) {
     });
     const ks = [...by.keys()].sort();
     if (!ks.includes(st.tab)) st.tab = ks[0];
-    const have = k => (work.lessons[k] || []).filter(x => hasName(x.name)).length;
+    const have = k => (work.lessons[k] || []).filter(lesHas).length;
     const otherHas = Object.keys(work.lessons || {}).some(k => !ks.includes(k) && have(k));
     const newR = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName).map(exactName)))].filter(
       n => !work.roster.some(r => exactName(r.name) === n)
@@ -267,7 +267,8 @@ function lesImpOpen(fname, buf) {
             tel: info.tel || '',
             bank: info.bank || '',
             acct: info.acct || '',
-            addr: info.addr || ''
+            addr: info.addr || '',
+            org: info.org || ''
           });
           nNew++;
         } else {
