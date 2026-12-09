@@ -175,9 +175,9 @@
       <button type="button" class="ghost" id="hwTplBtn">양식 등록</button>
       <button type="button" class="ghost" id="hwTplDel" style="display:none">양식 삭제</button>
       <input type="file" id="hwTplFile" accept=".hwpx" style="display:none">
-      <span class="hw-fmt" title="한글(HWPX): 한글에서 열어 고칠 수 있는 원본 / PDF: 같은 내용을 쪽마다 그림으로 찍은 PDF(한글 인쇄와 줄 간격이 조금 다를 수 있음)"><b>저장 형식</b><label><input type="radio" name="hwOutFmt" value="hwp" checked><span>한글(HWPX)</span></label><label><input type="radio" name="hwOutFmt" value="pdf"><span>PDF</span></label></span>
+      <span class="hw-act"><span class="hw-fmt"><b>저장 형식</b><label title="한글에서 열어 고칠 수 있는 원본"><input type="radio" name="hwOutFmt" value="hwp" checked><span>한글(HWPX)</span></label><label title="한글 인쇄와 같은 PDF: 한글 파일과 「PDF로 변환」 실행 파일을 묶음(ZIP)으로 저장 → 압축을 풀고 실행하면 PC의 한글이 PDF로 바꿉니다(윈도우 + 한글 필요)"><input type="radio" name="hwOutFmt" value="hpdf"><span>PDF · 한글 변환</span></label><label title="한글 없이 바로 PDF: 화면에서 그려 쪽마다 그림으로 찍습니다(한글 인쇄와 줄 간격이 조금 다를 수 있음)"><input type="radio" name="hwOutFmt" value="pdf"><span>PDF · 바로 저장</span></label></span>
       <button type="button" id="hwOutEach" onclick="exportHwpOut('each')" style="background:#2563eb">개인별 파일(ZIP)</button>
-      <button type="button" id="hwOutOne" onclick="exportHwpOut('one')" style="background:#2563eb">통합 파일</button>
+      <button type="button" id="hwOutOne" onclick="exportHwpOut('one')" style="background:#2563eb">통합 파일</button></span>
       <span class="hw-parts"><b>넣을 서류</b>
         <label><input type="checkbox" id="hwOutApp" checked> 인건비 지급 신청서</label>
         <label><input type="checkbox" id="hwOutCv" checked> 이력서</label>

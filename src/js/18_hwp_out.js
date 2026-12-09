@@ -683,7 +683,8 @@ async function exportHwpOut(how) {
   ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return;
   const msg = $('msg'),
-    pdf = hwOutFmt() === 'pdf',
+    pdf = hwOutFmt() === 'pdf', // 바로 저장(화면에서 그림)
+    conv = hwOutFmt() === 'hpdf', // 한글 변환(한글 파일 + 변환 실행 파일)
     btn = $(how === 'one' ? 'hwOutOne' : 'hwOutEach'),
     btnTxt = btn ? btn.textContent : '';
   if (btn) busyBtn(btn);
@@ -733,7 +734,14 @@ async function exportHwpOut(how) {
         all,
         per.flatMap(x => x.bins)
       );
-      saved = await downloadXlsx(buf, `${desc}_${ym}`, '.hwpx', `_${desc}(한글)`);
+      if (conv) {
+        // 한글 변환용: 한 파일 + 변환 실행 파일을 묶음으로
+        const z = new JSZip();
+        z.file(`${cleanFname(desc) || '신청서'}_${ym}.hwpx`, buf);
+        z.file(HW_CONV_BAT, hwConvBat());
+        z.file(HW_CONV_TXT, hwConvReadme(1, true));
+        saved = await downloadXlsx(await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }), `${desc}_PDF변환용_${ym}`, '.zip', `_${desc}(PDF변환용)`);
+      } else saved = await downloadXlsx(buf, `${desc}_${ym}`, '.hwpx', `_${desc}(한글)`);
     } else {
       const z = new JSZip(),
         used = new Map();
@@ -743,8 +751,14 @@ async function exportHwpOut(how) {
         used.set(nm, n);
         z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k].xmls, per[k].bins));
       }
+      if (conv) {
+        z.file(HW_CONV_BAT, hwConvBat());
+        z.file(HW_CONV_TXT, hwConvReadme(rows.length, false));
+      }
       const buf = await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
-      saved = await downloadXlsx(buf, `${desc}_한글_${ym}`, '.zip', `_${desc}(한글)`);
+      saved = conv
+        ? await downloadXlsx(buf, `${desc}_PDF변환용_${ym}`, '.zip', `_${desc}(PDF변환용)`)
+        : await downloadXlsx(buf, `${desc}_한글_${ym}`, '.zip', `_${desc}(한글)`);
     }
     if (!saved) {
       savedMsg(null);
@@ -752,13 +766,17 @@ async function exportHwpOut(how) {
     }
     msg.style.color = warn.length ? '#dc2626' : '';
     msg.textContent =
-      `「${saved}」(으)로 저장했습니다 · ${pdf ? 'PDF' : '한글'} ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
+      `「${saved}」(으)로 저장했습니다 · ${pdf ? 'PDF' : conv ? '한글(PDF 변환용)' : '한글'} ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
       ` · ${HW_PARTS.filter(([k]) => parts[k])
         .map(x => x[1])
         .join('·')}` +
       (sigOn ? ` · 서명 ${nSig}명` : '') +
       (warn.length ? ` · ※ 확인 필요 ${warn.length}건` : '') +
-      (pdf ? ' · PDF는 화면에서 그린 것이라 한글 인쇄와 줄 간격이 조금 다를 수 있습니다' : ' · 한글에서 열어 내용을 꼭 확인해 주세요');
+      (pdf
+        ? ' · PDF는 화면에서 그린 것이라 한글 인쇄와 줄 간격이 조금 다를 수 있습니다'
+        : conv
+          ? ` · 압축을 모두 푼 뒤 「${HW_CONV_BAT}」를 실행하면 한글이 PDF로 바꿔 「PDF」 폴더에 저장합니다`
+          : ' · 한글에서 열어 내용을 꼭 확인해 주세요');
   } catch (err) {
     console.error(err);
     alert('개인별 지급신청서를 만들지 못했습니다.\n' + (err && err.message ? err.message : err));

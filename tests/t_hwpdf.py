@@ -53,5 +53,23 @@ try:
     assert sum(x['sig'] for x in r) == 2 and any(x['date'] for x in r)
     for i in range(len(r)):
       pg.locator('#pdfhost > div').nth(i).screenshot(path=os.path.join(OUT, f'hwpdf_page{i+1}.png'))
+    # 「PDF · 한글 변환」: 한글 파일 + 변환 실행 파일(.bat) + 안내를 묶음으로
+    pg.click('.hw-fmt input[value="hpdf"] + span'); pg.wait_for_timeout(100)
+    assert pg.evaluate("hwOutFmt()") == 'hpdf' and pg.evaluate("localStorage.getItem('hwOutFmt')") == 'hpdf'
+    for how, nh in (('each', 2), ('one', 1)):
+      f, zb = get(how, '변환용_' + how)
+      zz = zipfile.ZipFile(io.BytesIO(zb)); names = zz.namelist(); print('  묶음:', names)
+      assert f.endswith('.zip') and sum(n.endswith('.hwpx') for n in names) == nh and 'PDF로 변환.bat' in names and '읽어 주세요.txt' in names, names
+      bat = zz.read('PDF로 변환.bat'); txt = zz.read('읽어 주세요.txt')
+      head, body = bat.split(b'#HP_BODY', 1)
+      assert not bat.startswith(b'\xef\xbb\xbf') and bat.count(b'#HP_BODY') == 1            # BOM 없음 · 표시는 본문 한 곳
+      assert all(c < 128 for c in head) and head.rstrip().endswith(b'exit /b')                    # 배치 머리는 영문만, exit /b 로 끝
+      assert bat.count(b'\n') == bat.count(b'\r\n') and b"IndexOf('#HP_'+'BODY')" in head         # 줄 끝 CRLF
+      ps = body.decode('utf-8')
+      assert ps.count('{') == ps.count('}') and ps.count('(') == ps.count(')') and ps.count("'") % 2 == 0 and '`' not in ps and '${' not in ps
+      for k in ("HWPFrame.HwpObject", "RegisterModule('FilePathCheckDLL', 'FilePathCheckerModule')", ".SaveAs($pdf, 'PDF', '')", "FileSaveAsPdf", ".Clear(1)", ".Quit()", "Convert-HwpxToPdf\r\n"): assert k in ps, k
+      assert txt.startswith(b'\xef\xbb\xbf') and ('한글 파일(.hwpx) %d개' % nh) in txt.decode('utf-8-sig')
+    open(os.path.join(OUT, 'PDF로 변환.bat'), 'wb').write(bat)
+    print('  변환 실행 파일:', len(bat), '바이트 · 머리', len(head.splitlines()), '줄 · 본문', len(ps.splitlines()), '줄')
     print('errors', errs); b.close()
 finally: srv.kill()

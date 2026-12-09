@@ -519,10 +519,11 @@ async function hpRenderJpegs(P, xmls, bins) {
     host.remove();
   }
 }
-// 저장 형식(한글/PDF) 고르기 — 이 브라우저에 기억
+// 저장 형식 고르기 — 이 브라우저에 기억: hwp 한글 / hpdf PDF·한글 변환(18d) / pdf PDF·바로 저장
 const hwOutFmt = () => (document.querySelector('input[name="hwOutFmt"]:checked') || { value: 'hwp' }).value;
 (function hwFmtInit() {
-  const v = lsGet('hwOutFmt') === 'pdf' ? 'pdf' : 'hwp';
+  const v0 = lsGet('hwOutFmt'),
+    v = v0 === 'pdf' || v0 === 'hpdf' ? v0 : 'hwp';
   document.querySelectorAll('input[name="hwOutFmt"]').forEach(r => {
     r.checked = r.value === v;
     r.addEventListener('change', () => lsSet('hwOutFmt', hwOutFmt()));

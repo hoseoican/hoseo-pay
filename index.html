@@ -785,13 +785,15 @@
 .hw-parts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .hw-parts label.na { color: #b8b0a6; cursor: not-allowed; text-decoration: line-through; }
 .hw-pn { font-size: 11.5px; color: #8a7a6a; } .hw-pn.bad { color: #dc2626; font-weight: 600; }
+.hw-act { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; white-space: nowrap; }
 .hw-fmt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .hw-fmt b { font-size: 12px; color: #6b5b4b; }
 .hw-fmt label { display: inline-flex; cursor: pointer; }
 .hw-fmt input { position: absolute; opacity: 0; width: 0; height: 0; }
 .hw-fmt label span { display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 11px; border: 1px solid #D9CCBB; background: #fff; color: #6b5b4b; font-size: 12.5px; }
 .hw-fmt label:first-of-type span { border-radius: 7px 0 0 7px; }
-.hw-fmt label:last-of-type span { border-radius: 0 7px 7px 0; border-left: none; }
+.hw-fmt label + label span { border-left: none; }
+.hw-fmt label:last-of-type span { border-radius: 0 7px 7px 0; }
 .hw-fmt input:checked + span { background: #4a3f36; border-color: #4a3f36; color: #fff; font-weight: 600; }
 .hw-fmt input:focus-visible + span { outline: 2px solid #93c5fd; outline-offset: 1px; }
 .hw-sig { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
@@ -996,9 +998,9 @@
       <button type="button" class="ghost" id="hwTplBtn">양식 등록</button>
       <button type="button" class="ghost" id="hwTplDel" style="display:none">양식 삭제</button>
       <input type="file" id="hwTplFile" accept=".hwpx" style="display:none">
-      <span class="hw-fmt" title="한글(HWPX): 한글에서 열어 고칠 수 있는 원본 / PDF: 같은 내용을 쪽마다 그림으로 찍은 PDF(한글 인쇄와 줄 간격이 조금 다를 수 있음)"><b>저장 형식</b><label><input type="radio" name="hwOutFmt" value="hwp" checked><span>한글(HWPX)</span></label><label><input type="radio" name="hwOutFmt" value="pdf"><span>PDF</span></label></span>
+      <span class="hw-act"><span class="hw-fmt"><b>저장 형식</b><label title="한글에서 열어 고칠 수 있는 원본"><input type="radio" name="hwOutFmt" value="hwp" checked><span>한글(HWPX)</span></label><label title="한글 인쇄와 같은 PDF: 한글 파일과 「PDF로 변환」 실행 파일을 묶음(ZIP)으로 저장 → 압축을 풀고 실행하면 PC의 한글이 PDF로 바꿉니다(윈도우 + 한글 필요)"><input type="radio" name="hwOutFmt" value="hpdf"><span>PDF · 한글 변환</span></label><label title="한글 없이 바로 PDF: 화면에서 그려 쪽마다 그림으로 찍습니다(한글 인쇄와 줄 간격이 조금 다를 수 있음)"><input type="radio" name="hwOutFmt" value="pdf"><span>PDF · 바로 저장</span></label></span>
       <button type="button" id="hwOutEach" onclick="exportHwpOut('each')" style="background:#2563eb">개인별 파일(ZIP)</button>
-      <button type="button" id="hwOutOne" onclick="exportHwpOut('one')" style="background:#2563eb">통합 파일</button>
+      <button type="button" id="hwOutOne" onclick="exportHwpOut('one')" style="background:#2563eb">통합 파일</button></span>
       <span class="hw-parts"><b>넣을 서류</b>
         <label><input type="checkbox" id="hwOutApp" checked> 인건비 지급 신청서</label>
         <label><input type="checkbox" id="hwOutCv" checked> 이력서</label>
@@ -1175,7 +1177,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.09-7';
+const APP_VERSION = '2026.12.09-8';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -11152,7 +11154,8 @@ async function exportHwpOut(how) {
   ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return;
   const msg = $('msg'),
-    pdf = hwOutFmt() === 'pdf',
+    pdf = hwOutFmt() === 'pdf', // 바로 저장(화면에서 그림)
+    conv = hwOutFmt() === 'hpdf', // 한글 변환(한글 파일 + 변환 실행 파일)
     btn = $(how === 'one' ? 'hwOutOne' : 'hwOutEach'),
     btnTxt = btn ? btn.textContent : '';
   if (btn) busyBtn(btn);
@@ -11202,7 +11205,14 @@ async function exportHwpOut(how) {
         all,
         per.flatMap(x => x.bins)
       );
-      saved = await downloadXlsx(buf, `${desc}_${ym}`, '.hwpx', `_${desc}(한글)`);
+      if (conv) {
+        // 한글 변환용: 한 파일 + 변환 실행 파일을 묶음으로
+        const z = new JSZip();
+        z.file(`${cleanFname(desc) || '신청서'}_${ym}.hwpx`, buf);
+        z.file(HW_CONV_BAT, hwConvBat());
+        z.file(HW_CONV_TXT, hwConvReadme(1, true));
+        saved = await downloadXlsx(await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' }), `${desc}_PDF변환용_${ym}`, '.zip', `_${desc}(PDF변환용)`);
+      } else saved = await downloadXlsx(buf, `${desc}_${ym}`, '.hwpx', `_${desc}(한글)`);
     } else {
       const z = new JSZip(),
         used = new Map();
@@ -11212,8 +11222,14 @@ async function exportHwpOut(how) {
         used.set(nm, n);
         z.file(`${nm}${n > 1 ? '_' + n : ''}_${desc}.hwpx`, await hwBuild(P, per[k].xmls, per[k].bins));
       }
+      if (conv) {
+        z.file(HW_CONV_BAT, hwConvBat());
+        z.file(HW_CONV_TXT, hwConvReadme(rows.length, false));
+      }
       const buf = await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
-      saved = await downloadXlsx(buf, `${desc}_한글_${ym}`, '.zip', `_${desc}(한글)`);
+      saved = conv
+        ? await downloadXlsx(buf, `${desc}_PDF변환용_${ym}`, '.zip', `_${desc}(PDF변환용)`)
+        : await downloadXlsx(buf, `${desc}_한글_${ym}`, '.zip', `_${desc}(한글)`);
     }
     if (!saved) {
       savedMsg(null);
@@ -11221,13 +11237,17 @@ async function exportHwpOut(how) {
     }
     msg.style.color = warn.length ? '#dc2626' : '';
     msg.textContent =
-      `「${saved}」(으)로 저장했습니다 · ${pdf ? 'PDF' : '한글'} ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
+      `「${saved}」(으)로 저장했습니다 · ${pdf ? 'PDF' : conv ? '한글(PDF 변환용)' : '한글'} ${desc} ${rows.length}${how === 'one' ? '명(한 파일)' : '개 파일(묶음)'}` +
       ` · ${HW_PARTS.filter(([k]) => parts[k])
         .map(x => x[1])
         .join('·')}` +
       (sigOn ? ` · 서명 ${nSig}명` : '') +
       (warn.length ? ` · ※ 확인 필요 ${warn.length}건` : '') +
-      (pdf ? ' · PDF는 화면에서 그린 것이라 한글 인쇄와 줄 간격이 조금 다를 수 있습니다' : ' · 한글에서 열어 내용을 꼭 확인해 주세요');
+      (pdf
+        ? ' · PDF는 화면에서 그린 것이라 한글 인쇄와 줄 간격이 조금 다를 수 있습니다'
+        : conv
+          ? ` · 압축을 모두 푼 뒤 「${HW_CONV_BAT}」를 실행하면 한글이 PDF로 바꿔 「PDF」 폴더에 저장합니다`
+          : ' · 한글에서 열어 내용을 꼭 확인해 주세요');
   } catch (err) {
     console.error(err);
     alert('개인별 지급신청서를 만들지 못했습니다.\n' + (err && err.message ? err.message : err));
@@ -12220,15 +12240,143 @@ async function hpRenderJpegs(P, xmls, bins) {
     host.remove();
   }
 }
-// 저장 형식(한글/PDF) 고르기 — 이 브라우저에 기억
+// 저장 형식 고르기 — 이 브라우저에 기억: hwp 한글 / hpdf PDF·한글 변환(18d) / pdf PDF·바로 저장
 const hwOutFmt = () => (document.querySelector('input[name="hwOutFmt"]:checked') || { value: 'hwp' }).value;
 (function hwFmtInit() {
-  const v = lsGet('hwOutFmt') === 'pdf' ? 'pdf' : 'hwp';
+  const v0 = lsGet('hwOutFmt'),
+    v = v0 === 'pdf' || v0 === 'hpdf' ? v0 : 'hwp';
   document.querySelectorAll('input[name="hwOutFmt"]').forEach(r => {
     r.checked = r.value === v;
     r.addEventListener('change', () => lsSet('hwOutFmt', hwOutFmt()));
   });
 })();
+/* =====================================================================
+   개인별 지급신청서 「PDF · 한글 변환」 — 묶음(ZIP)에 한글 파일과 함께 넣는 변환 실행 파일
+   - 「PDF로 변환.bat」: 같은 폴더의 .hwpx 를 PC에 설치된 한글 프로그램이 하나씩 열어 PDF로 저장(「PDF」 폴더)
+     → 한글이 직접 만든 PDF라 한글 인쇄와 같음. 윈도우 + 한글이 설치된 PC에서만 됨
+   - 파일 한 개(.bat)에 배치 머리 + 파워셸 본문을 함께 둠: 머리(영문만)는 자기 자신을 UTF-8로 읽어 표시(#HP_BODY) 뒤를 실행
+     배치 파일은 줄 끝이 CRLF여야 하고 BOM이 없어야 함. 머리에는 한글을 쓰지 않음(명령 창 글자 깨짐)
+   - 한글 자동화: HWPFrame.HwpObject → Open → SaveAs(…, "PDF") (안 되면 FileSaveAsPdf 동작) → Clear(1) → Quit
+     보안 모듈(FilePathCheckerModule)이 등록되지 않은 PC는 한글이 「접근 허용」 창을 띄움 → 「모두 허용」
+   ===================================================================== */
+const HW_CONV_BAT = 'PDF로 변환.bat',
+  HW_CONV_TXT = '읽어 주세요.txt';
+const HW_CONV_HEAD = String.raw`@echo off
+setlocal
+set "HP_SELF=%~f0"
+set "HP_DIR=%~dp0"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:HP_SELF,[Text.Encoding]::UTF8); $k=$t.IndexOf('#HP_'+'BODY'); Invoke-Expression $t.Substring($k)"
+echo.
+pause
+exit /b
+`;
+const HW_CONV_BODY = String.raw`#HP_BODY
+function Convert-HwpxToPdf {
+  $dir = $env:HP_DIR
+  if ($dir.Length -gt 3 -and $dir.EndsWith('\')) { $dir = $dir.Substring(0, $dir.Length - 1) }
+  Write-Host ''
+  Write-Host '개인별 지급신청서: 한글 파일(.hwpx)을 PDF로 바꿉니다.'
+  Write-Host ''
+  $files = @(Get-ChildItem -LiteralPath $dir -Filter '*.hwpx' | Where-Object { -not $_.PSIsContainer } | Sort-Object Name)
+  if ($files.Count -eq 0) {
+    Write-Host '이 폴더에 한글 파일(.hwpx)이 없습니다.'
+    Write-Host '압축 파일(ZIP)을 먼저 모두 풀고, 풀린 폴더 안에서 이 파일을 실행해 주세요.'
+    return
+  }
+  $out = Join-Path $dir 'PDF'
+  if (-not (Test-Path -LiteralPath $out)) { New-Item -ItemType Directory -Path $out | Out-Null }
+  $hwp = $null
+  try { $hwp = New-Object -ComObject HWPFrame.HwpObject } catch { $hwp = $null }
+  if ($null -eq $hwp) {
+    Write-Host '한글 프로그램을 실행하지 못했습니다.'
+    Write-Host '이 PC에 한컴오피스 한글이 설치되어 있어야 합니다.'
+    return
+  }
+  $reg = $false
+  try { $reg = [bool]$hwp.RegisterModule('FilePathCheckDLL', 'FilePathCheckerModule') } catch { $reg = $false }
+  if (-not $reg) {
+    Write-Host '한글이 「접근 허용」 창을 띄우면 [모두 허용]을 눌러 주세요.'
+    Write-Host ''
+  }
+  try { $hwp.XHwpWindows.Item(0).Visible = $true } catch { }
+  $ok = 0
+  $bad = @()
+  $n = 0
+  foreach ($f in $files) {
+    $n = $n + 1
+    $pdf = Join-Path $out ($f.BaseName + '.pdf')
+    Write-Host ('[{0}/{1}] {2}' -f $n, $files.Count, $f.Name)
+    $done = $false
+    try {
+      if (Test-Path -LiteralPath $pdf) { Remove-Item -LiteralPath $pdf -Force }
+      $opened = $false
+      try { $opened = [bool]$hwp.Open($f.FullName, '', '') } catch { $opened = $false }
+      if (-not $opened) {
+        try { $opened = [bool]$hwp.Open($f.FullName, 'HWPX', '') } catch { $opened = $false }
+      }
+      if ($opened) {
+        try { [void]$hwp.SaveAs($pdf, 'PDF', '') } catch { }
+        if (-not (Test-Path -LiteralPath $pdf)) {
+          try {
+            $act = $hwp.HAction
+            $set = $hwp.HParameterSet.HFileOpenSave
+            [void]$act.GetDefault('FileSaveAsPdf', $set.HSet)
+            $set.filename = $pdf
+            $set.Format = 'PDF'
+            [void]$act.Execute('FileSaveAsPdf', $set.HSet)
+          } catch { }
+        }
+        if (Test-Path -LiteralPath $pdf) {
+          if ((Get-Item -LiteralPath $pdf).Length -gt 0) { $done = $true }
+        }
+      }
+    } catch { $done = $false }
+    try { [void]$hwp.Clear(1) } catch { }
+    if ($done) { $ok = $ok + 1 } else { $bad += $f.Name; Write-Host '      -> 변환하지 못했습니다.' }
+  }
+  try { [void]$hwp.Quit() } catch { }
+  try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($hwp) } catch { }
+  Write-Host ''
+  Write-Host ('끝났습니다. PDF {0}개 / 한글 파일 {1}개' -f $ok, $files.Count)
+  if ($bad.Count -gt 0) {
+    Write-Host ('변환하지 못한 파일 {0}개:' -f $bad.Count)
+    foreach ($b in $bad) { Write-Host ('  ' + $b) }
+    Write-Host '한글에서 그 파일을 열어 [파일] - [PDF로 저장하기]로 저장해 주세요.'
+  }
+  if ($ok -gt 0) {
+    Write-Host ('저장한 곳: ' + $out)
+    try { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $out + '"') } catch { }
+  }
+}
+Convert-HwpxToPdf
+`;
+// 변환 실행 파일 내용(줄 끝 CRLF, BOM 없음)
+function hwConvBat() {
+  return (HW_CONV_HEAD + HW_CONV_BODY).replace(/\r?\n/g, '\r\n');
+}
+function hwConvReadme(n, one) {
+  return (
+    '﻿' +
+    [
+      '개인별 지급신청서 — PDF로 바꾸는 방법',
+      '',
+      `이 묶음에는 한글 파일(.hwpx) ${n}개${one ? '(모든 사람을 한 파일로)' : ''}와 「${HW_CONV_BAT}」가 들어 있습니다.`,
+      '',
+      '1. 이 압축 파일(ZIP)을 먼저 모두 풉니다. (압축 파일을 연 창 안에서 바로 실행하면 안 됩니다)',
+      `2. 풀린 폴더에서 「${HW_CONV_BAT}」를 두 번 눌러 실행합니다.`,
+      '   - 「Windows의 PC 보호」 창이 뜨면 [추가 정보] → [실행]을 누릅니다.',
+      '   - 한글이 「접근 허용」 창을 띄우면 [모두 허용]을 누릅니다.',
+      '3. 한글이 파일을 하나씩 열어 PDF로 저장합니다. 끝나면 「PDF」 폴더가 열립니다.',
+      '',
+      '· 한글 프로그램이 직접 만든 PDF라 한글에서 인쇄한 것과 같습니다.',
+      '· 윈도우 PC에 한컴오피스 한글이 설치되어 있어야 합니다.',
+      '· 변환하는 동안에는 한글 창을 닫거나 다른 한글 문서를 건드리지 마세요.',
+      '· 변환하지 못한 파일은 검은 창에 이름이 나옵니다. 그 파일은 한글에서 열어 [파일] - [PDF로 저장하기]로 저장하세요.',
+      '· 실행 파일이 막혀 있는 PC에서는 한글 파일을 열어 직접 PDF로 저장하거나, 저장 형식 「PDF · 바로 저장」을 쓰세요.',
+      ''
+    ].join('\r\n')
+  );
+}
 /* ---------- 컴팩트 안내 툴팁 (.hint.tip 의 .tipbody 내용을 띄움) ---------- */
 (() => {
   const pop = document.createElement('div');
