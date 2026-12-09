@@ -1165,7 +1165,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.09-4';
+const APP_VERSION = '2026.12.09-5';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -7651,16 +7651,21 @@ function cardParse(lines, title, fname) {
   // 연락처·이메일
   const tm = all.replace(/\d{6}\s*-\s*\d{7}/g, '').match(/(01[016789])[\s.-]*(\d{3,4})[\s.-]*(\d{4})(?!\d)/);
   if (tm) c.tel = `${tm[1]}-${tm[2]}-${tm[3]}`;
-  const em = all.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);
+  // 이메일: 글자마다 띄어 쓴 카드(「h o n g @ n a v e r . c o m」)는 띄어쓰기를 뺀 글자에서
+  const em = all.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || allN.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);
   if (em) c.email = em[0];
   // 소속(근무기관명)·주소(도로명 주소)
   c.org = val(lines.find(l => /기관명[:：]/.test(l.n))).replace(/^[-–\s]+/, '');
   c.addr = val(lines.find(l => /(도로명주소|자택주소)[:：]/.test(l.n))).replace(/^[-–\s]+/, '');
   // 은행·계좌·예금주
-  const bi = lines.findIndex(l => /은행명/.test(l.n));
+  // 「은행명」 칸 이름 자리에 은행을 적은 카드(「국민은행( , 계좌번호: …」)도 있음 → 계좌번호 줄에서 은행 이름
+  let bi = lines.findIndex(l => /은행명/.test(l.n));
+  if (bi < 0) bi = lines.findIndex(l => /계좌번호/.test(l.n));
   if (bi >= 0) {
     const bn = lines[bi].n + (lines[bi + 1] ? lines[bi + 1].n : '');
     c.bank = ((bn.match(/은행명[:：]?([^,，():：]+?)[,，)]/) || [])[1] || '').trim();
+    if (!c.bank)
+      c.bank = (bn.split('계좌번호')[0].match(/(?:필수\*?)?([가-힣]{1,8}(?:은행|뱅크)|농협|축협|수협|우체국|새마을금고|신협|산림조합)/) || [])[1] || '';
     c.acct = ((bn.match(/계좌번호[:：]?([\d-]{6,})/) || [])[1] || '').replace(/^-+|-+$/g, '');
     // 예금주: 「예금주 성명: 홍길동」 「예금주 성명 홍길동:」(쌍점이 뒤에) 「예금주 성(줄바꿈)입금계좌 명: 홍길동」(칸 이름이 두 줄에 걸침)
     const LAB = /입금|계좌|성명|^명|^성/;

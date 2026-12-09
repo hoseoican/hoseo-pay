@@ -119,5 +119,12 @@ try:
     # 7) 시간 두 구간 → 일일 차수 2
     print('일일 차수:', pg.evaluate("[derivePer('08:30~09:30, 16:30~17:30'), derivePer('13:50~15:30'), derivePer('09:00~09:40'), derivePer('')]"))
     assert pg.evaluate("derivePer('08:30~09:30, 16:30~17:30')") == 2
+    # 8) 은행명 칸 이름 자리에 은행을 적은 카드 · 글자마다 띄어 쓴 이메일 (가짜 줄)
+    r = pg.evaluate("""(()=>{ const mk=t=>({t, n:t.replace(/\\s+/g,'')});
+      const L=['홍길동 보조강사( )','E-mail:','h o n g 1 2 3 @ e x a m p l e . c o m 휴대전화','010-0000-1234',
+        '필수 * 국민은행( , 계좌번호: 123-45-678901 예금주 성명, : 홍길동 )','성 명: 홍길동 (인 서명)'].map(mk);
+      const c=cardParse(L,'',''); return [c.email,c.bank,c.acct,c.holder]; })()""")
+    print('은행 칸·띄어 쓴 이메일:', r)
+    assert r == ['hong123@example.com', '국민은행', '123-45-678901', '홍길동'], r
     print('errors', errs); b.close()
 finally: srv.kill()
