@@ -53,6 +53,7 @@ try:
     assert sum(x['sig'] for x in r) == 2 and any(x['date'] for x in r)
     for i in range(len(r)):
       pg.locator('#pdfhost > div').nth(i).screenshot(path=os.path.join(OUT, f'hwpdf_page{i+1}.png'))
+    pg.evaluate("document.getElementById('pdfhost').remove()")   # 시험용으로 화면에 그린 쪽 치우기
     # 「PDF · 한글 변환」: 한글 파일 + 변환 실행 파일(.bat) + 안내를 묶음으로
     pg.click('.hw-fmt input[value="hpdf"] + span'); pg.wait_for_timeout(100)
     assert pg.evaluate("hwOutFmt()") == 'hpdf' and pg.evaluate("localStorage.getItem('hwOutFmt')") == 'hpdf'
