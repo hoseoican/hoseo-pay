@@ -107,8 +107,38 @@ try:
       print(' ', n, '일시 칸:', rows[:9])
       if n.startswith('홍길동'):
         assert rows[:9] == ['(11월) 20, 21일', '08:30~09:30', '호서대학교 KTX캠퍼스 203호', '(11월) 20, 21일', '16:30~17:30', '호서대학교 KTX캠퍼스 203호', '(11월) 22일', '09:00~12:00', '호서대학교 KTX캠퍼스 203호'], rows
+    # 5-2) 이번만 바꿔 넣기: 기안명(내용 첫 줄) · 장소 · 산출근거 → 모든 사람 같은 문구, 만들기 전 확인, 모두 지우기(확인), 저장 안 함
+    def cellsOf(buf, who):
+      zz = zipfile.ZipFile(io.BytesIO(buf)); n = [x for x in zz.namelist() if x.startswith(who)][0]
+      x = zipfile.ZipFile(io.BytesIO(zz.read(n))).read('Contents/section0.xml').decode()
+      tt = lambda t: (t.text or '') + ''.join(('\n' if c.tag == HP + 'lineBreak' else '') + (c.tail or '') for c in t)   # 줄 바꿈(lineBreak) 포함
+      return ['\n'.join(''.join(tt(t) for t in pp.iter(HP + 't')) for pp in tc.iter(HP + 'p')) for tc in ET.fromstring(x).iter(HP + 'tc')]
+    val = lambda C, lab: C[C.index(lab) + 1]
+    pg.click('#hwOnceBtn'); pg.wait_for_timeout(100)
+    assert pg.evaluate("!$('hwOnceBox').hidden && $('hwOnceBadge').hidden && $('hwOnceGian').disabled")
+    pg.check('#hwOnceGianOn'); gian = pg.input_value('#hwOnceGian'); print('기안명 기본값:', gian, '| 표시:', pg.inner_text('#hwOnceBadge'))
+    assert gian == '11월 집합교육' and pg.inner_text('#hwOnceBadge') == '이번만 적용 중 · 기안명'
+    C = cellsOf(get('each', '이번만1'), '홍길동'); print('  내용:', repr(val(C, '내 용')), '| 확인 창:', [m for m in dlg if '이번만' in m][-1:])
+    assert val(C, '내 용').split('\n')[:2] == ['11월 집합교육', '앵커 초등돌봄·교육 주강사 업무'] and '가나다 과학 교실' in val(C, '내 용')
+    assert '이번만 바꿔 넣기' in dlg[-1] and '2명 모두' in dlg[-1]
+    pg.fill('#hwOncePlace', '호서대학교 가상관'); pg.fill('#hwOnceBasis', '시험 산출근거'); pg.fill('#hwOnceContent', '시험 내용 문구'); pg.fill('#hwOnceTime', '10:00~12:00')
+    print('표시:', pg.inner_text('#hwOnceBadge'))
+    zb = get('each', '이번만2')
+    for who in ('홍길동', '김철수'):
+      C = cellsOf(zb, who); i = C.index('일 시'); rows = [c for c in C[i + 1:i + 11] if c != '장 소']
+      print(' ', who, '| 내용:', repr(val(C, '내 용')), '| 산출근거:', val(C, '산출근거'), '| 일시 칸:', rows[:6])
+      assert val(C, '내 용') == '11월 집합교육\n시험 내용 문구' and val(C, '산출근거') == '시험 산출근거'
+      assert rows[1] == '10:00~12:00' and rows[2] == '호서대학교 가상관' and all(r in ('', '10:00~12:00', '호서대학교 가상관') or r.startswith('(11월)') for r in rows[:9])
+    assert '이번만 바꿈: 기안명·내용·장소·시간·산출근거' in pg.inner_text('#msg'), pg.inner_text('#msg')
+    pg.click('#hwOnceClear'); pg.wait_for_timeout(200)
+    print('지운 뒤:', pg.evaluate("JSON.stringify(hwOnceGet())"), '| 확인:', dlg[-1][:30], '| 표시 숨김:', pg.evaluate("$('hwOnceBadge').hidden"))
+    assert pg.evaluate("JSON.stringify(hwOnceGet())") == '{}' and '모두 지울까요' in dlg[-1]
+    C = cellsOf(get('each', '이번만3'), '홍길동'); assert val(C, '내 용').startswith('앵커 초등돌봄·교육 주강사 업무') and '호서대학교 KTX캠퍼스 203호' in C
+    pg.check('#hwOnceGianOn'); pg.fill('#hwOncePlace', '남는지 확인')
     # 6) 새로 고침 뒤 기억
     pg.reload(); pg.wait_for_timeout(1500)
     print('새로 고침 뒤:', pg.evaluate("HW_PARTS.map(([k,,id])=>k+':'+$(id).checked).join(' ')"), '| 서명:', pg.evaluate("$('hwOutSig').checked"))
+    print('이번만 바꿔 넣기(새로 고침 뒤):', pg.evaluate("JSON.stringify(hwOnceGet())"))
+    assert pg.evaluate("JSON.stringify(hwOnceGet())") == '{}'   # 저장하지 않음
     print('errors', errs); b.close()
 finally: srv.kill()

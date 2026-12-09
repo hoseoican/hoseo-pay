@@ -784,6 +784,18 @@
 .hw-fmt label:last-of-type span { border-radius: 0 7px 7px 0; }
 .hw-fmt input:checked + span { background: #4a3f36; border-color: #4a3f36; color: #fff; font-weight: 600; }
 .hw-fmt input:focus-visible + span { outline: 2px solid #93c5fd; outline-offset: 1px; }
+.hw-once-btn.open { background: #F1E9DD; }
+.hw-once-badge { font-size: 12px; font-weight: 600; color: #92400e; background: #FEF3C7; border: 1px solid #F5D78A; border-radius: 999px; padding: 3px 10px; }
+.hw-once { flex: 0 0 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 12px; background: #fff; border: 1px solid #E5DCCF; border-radius: 10px; }
+.hw-once[hidden] { display: none; }
+.hw-once-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
+.hw-once-h span { color: #8a7a6a; font-size: 12px; }
+.hw-once-h button { margin-left: auto; }
+.hw-once-g { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 10px; align-items: center; max-width: 760px; }
+.hw-once-g label { font-size: 13px; color: #6b5b4b; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.hw-once-g input[type="text"], .hw-once-g textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 9px; border: 1px solid #D9CCBB; border-radius: 7px; background: #fff; resize: vertical; }
+.hw-once-g input[type="text"].on, .hw-once-g textarea.on { border-color: #D97706; background: #FFFBEB; }
+.hw-once-g input[type="text"]:disabled { background: #F6F2EC; color: #a59a8d; }
 .hw-sig { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 
 /* 서명 창(강사 명부) */

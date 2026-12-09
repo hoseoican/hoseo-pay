@@ -150,6 +150,7 @@ function hwFillSection(xml, v) {
   const tcs = byLocalName(doc, 'tc'),
     done = new Set();
   const isLab = tc => !!hwOutLabels[hwNorm(tcText(tc))] || hwNorm(tcText(tc)) === '지급구분';
+  const head = v.contentHead ? v.contentHead + '\n' : ''; // 「이번만 바꿔 넣기」 기안명: 내용 칸 첫 줄
   for (let i = 0; i < tcs.length - 1; i++) {
     const lab = hwNorm(tcText(tcs[i]));
     if (lab === '지급구분') {
@@ -234,7 +235,8 @@ function hwFillSection(xml, v) {
       if (L && v.roleLines) {
         hwSetCell(
           tcs[i + 1],
-          v.roleLines
+          head +
+            v.roleLines
             .map(
               x =>
                 L.replace(/(주|보조)\s*강사/, x.role).replace(/\s*[:：]\s*$/, '') +
@@ -249,7 +251,7 @@ function hwFillSection(xml, v) {
         continue;
       }
       if (L && v.role) {
-        hwSetCell(tcs[i + 1], L.replace(/(주|보조)\s*강사/, v.role) + (v.program ? '\n' + v.program : ''));
+        hwSetCell(tcs[i + 1], head + L.replace(/(주|보조)\s*강사/, v.role) + (v.program ? '\n' + v.program : ''));
         done.add(k);
         filled.push(lab);
         i++;
@@ -257,7 +259,7 @@ function hwFillSection(xml, v) {
       }
     }
     if (v[k] === undefined) continue;
-    hwSetCell(tcs[i + 1], v[k]);
+    hwSetCell(tcs[i + 1], k === 'content' ? head + v[k] : v[k]);
     done.add(k);
     filled.push(lab);
     i++;
@@ -682,6 +684,14 @@ async function exportHwpOut(how) {
     ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : [])
   ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return;
+  // 이번만 바꿔 넣기: 모든 사람의 문서가 바뀌므로 한 번 더 확인
+  const once = hwOnceGet(),
+    onceL = hwOnceLabels(once);
+  if (onceL.length) {
+    const cut = t => (t.length > 40 ? t.slice(0, 40) + '…' : t).replace(/\n/g, ' / ');
+    const lines = [...(once.gian ? [`· 기안명(내용 첫 줄): ${cut(once.gian)}`] : []), ...HW_ONCE.filter(([k]) => once[k]).map(([k, lab]) => `· ${lab}: ${cut(once[k])}`)];
+    if (!confirm(`「이번만 바꿔 넣기」가 켜져 있습니다.\n${rows.length}명 모두에게 아래 문구를 넣습니다.\n\n${lines.join('\n')}\n\n이대로 만들까요?`)) return;
+  }
   const msg = $('msg'),
     pdf = hwOutFmt() === 'pdf', // 바로 저장(화면에서 그림)
     conv = hwOutFmt() === 'hpdf', // 한글 변환(한글 파일 + 변환 실행 파일)
@@ -699,6 +709,7 @@ async function exportHwpOut(how) {
     let nSig = 0;
     const per = rows.map((p, k) => {
       const v = hwOutValues(p);
+      hwOnceApply(v, once); // 이번만 바꿔 넣기
       v.date = $('appDate').value; // 신청일 → 동의서 날짜
       v.sigInfo = sigInfo;
       v.sig = sigs[k] ? { ...sigs[k], id: `hsig${k + 1}` } : null;
@@ -771,6 +782,7 @@ async function exportHwpOut(how) {
         .map(x => x[1])
         .join('·')}` +
       (sigOn ? ` · 서명 ${nSig}명` : '') +
+      (onceL.length ? ` · 이번만 바꿈: ${onceL.join('·')}` : '') +
       (warn.length ? ` · ※ 확인 필요 ${warn.length}건` : '') +
       (pdf
         ? ' · PDF는 화면에서 그린 것이라 한글 인쇄와 줄 간격이 조금 다를 수 있습니다'
