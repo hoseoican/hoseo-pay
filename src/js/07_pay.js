@@ -360,7 +360,8 @@ function renderPay() {
   const noDed2 = payTpl && !payColMap().C.ded2 && rows.some(p => p.ded2 > 0);
   const bankList = payTpl ? [...payTpl.banks.keys()] : [];
   const mj = j => showJumin(j, $('payMask').checked);
-  paper.innerHTML = `<datalist id="bankNames">${bankList.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
+  const skip = insSkipNow();
+  paper.innerHTML = `${skip ? insSkipBand('') : ''}<datalist id="bankNames">${bankList.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
     <table class="data m-pay">
     <colgroup><col style="width:3.5%"><col style="width:6%"><col style="width:9.5%"><col style="width:10.5%"><col style="width:10%"><col style="width:5.5%"><col style="width:6.5%"><col style="width:6%"><col style="width:6%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:7%"><col style="width:6.5%"><col style="width:10%"></colgroup>
     <thead><tr><th>순번</th><th>강사명</th><th>주민등록번호</th><th>지급은행명</th><th>지급계좌</th><th>예금주</th><th>청구액</th><th>기타공제1<br>(산재 원단위절삭)</th><th>기타공제2<br>(고용보험)</th><th class="vw">기타소득세<br>(소득+지방)</th><th class="vw">공제합계</th><th class="vw">실지급액</th><th>학급</th><th>청구내역</th></tr></thead>
@@ -379,7 +380,7 @@ function renderPay() {
       )
       .join('')}
       <tr class="sum"><td class="c" colspan="6">합계 (${rows.length}명)</td><td class="num">${vsum(p => p.amt)}</td><td class="num">${vsum(p => p.ded1)}</td><td class="num">${vsum(p => p.ded2)}</td><td class="num vw">${vsum(p => p.vw.it + p.vw.lt)}</td><td class="num vw">${vsum(p => p.vw.ded)}</td><td class="num vw">${vsum(p => p.amt - p.vw.ded)}</td><td colspan="2"></td></tr></tbody></table>
-    <div class="hint tip" tabindex="0" style="margin:4px 0 0">파란 칸은 <b>화면 확인용</b> (공제합계 = 기타소득세 + 산재 + 고용)<i class="ti">i</i><span class="tipbody">기타공제2(고용보험) = 보수액(청구액 − 필요경비율) 80만 원 미만 0원(빈칸), 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8%, 10원 미만 절사 (「보험료 집계」와 같은 기준).<br>공제합계 = 기타소득세 + 기타공제1(산재) + 기타공제2(고용). 파란 칸(기타소득세·공제합계·실지급액)은 <b>화면 확인용</b>이며 일괄등록 파일에는 들어가지 않습니다(연구행정 시스템에 올리면 계산됨). 기타소득세 = (청구액 − 필요경비 60%) × 20% + 지방소득세 10%, 10원 미만 절사, 기타소득금액 5만 원 이하 0원.</span>${insOn() ? '' : ' <b>· AISW(디지털새싹)는 산재·고용보험 공제 없음 — 기타공제 칸은 비워 둡니다</b>'}${noDed2 ? ` <b style="color:#dc2626">※ 교체한 양식에 「기타공제2」 열이 없어 고용보험이 들어가지 않습니다.</b>` : ''}</div>`;
+    <div class="hint tip" tabindex="0" style="margin:4px 0 0">파란 칸은 <b>화면 확인용</b> (공제합계 = ${skip ? '기타소득세 — 보험료 제외 기안' : '기타소득세 + 산재 + 고용'})<i class="ti">i</i><span class="tipbody">기타공제2(고용보험) = 보수액(청구액 − 필요경비율) 80만 원 미만 0원(빈칸), 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8%, 10원 미만 절사 (「보험료 집계」와 같은 기준).<br>공제합계 = 기타소득세 + 기타공제1(산재) + 기타공제2(고용). 파란 칸(기타소득세·공제합계·실지급액)은 <b>화면 확인용</b>이며 일괄등록 파일에는 들어가지 않습니다(연구행정 시스템에 올리면 계산됨). 기타소득세 = (청구액 − 필요경비 60%) × 20% + 지방소득세 10%, 10원 미만 절사, 기타소득금액 5만 원 이하 0원.</span>${insOn() ? '' : ' <b>· AISW(디지털새싹)는 산재·고용보험 공제 없음 — 기타공제 칸은 비워 둡니다</b>'}${noDed2 ? ` <b style="color:#dc2626">※ 교체한 양식에 「기타공제2」 열이 없어 고용보험이 들어가지 않습니다.</b>` : ''}</div>`;
   if ($('payPrev').checked) paper.insertAdjacentHTML('beforeend', payResultHtml(rows));
   paper.querySelectorAll('input[data-cls]').forEach(el =>
     el.addEventListener('change', () => {

@@ -830,6 +830,12 @@
 #tmDlg .sg-drop img { max-height: 90px; max-width: 80%; object-fit: contain; background: #fff; border: 1px dashed var(--line); border-radius: 4px; padding: 4px; }
 #tmDlg .sg-act { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 #tmDlg .sg-del { color: #dc2626; }
+/* 보험료 제외 기안 */
+.pay-noins span { color: #8a7a6a; font-weight: 400; }
+.ins-skip { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: #FEF3C7; border: 1px solid #F5D78A; color: #92400e; font-size: 13px; }
+.stat .st-na { display: inline-block; color: #92400e; background: #FEF3C7; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 600; }
+#revFlow button.skip .fs { color: #92400e; font-weight: 600; }
+@media print { .ins-skip { display: none !important; } }
 </style>
 </head>
 <body>
@@ -982,6 +988,7 @@
     <div class="row" style="margin:6px 0">
       <label><input type="checkbox" id="payPrev" checked> 업로드 시트 미리보기</label>
       <label><input type="checkbox" id="payMask"> 개인식별번호 마스킹</label>
+      <label class="pay-noins" title="이 기안만: 산재·고용보험을 공제하지 않고 기타소득세만 공제합니다. 기안마다 따로 기억하고, 바꿀 때 한 번 더 확인합니다"><input type="checkbox" id="payNoIns"> <b>보험료 제외</b> <span>(기타소득세만 공제)</span></label>
       <span class="hint tip" tabindex="0">체크 해제·0원은 제외, 차감 반영 · 은행명 자동 맞춤<i class="ti">i</i><span class="tipbody">강사정보 미리보기에서 체크를 해제한 사람과 0원이 된 사람은 빠지고, 월별 수업일수 해제분이 차감된 청구액이 들어갑니다. 은행명은 양식의 「2.은행코드」 시트와 맞춰 자동으로 고칩니다(국민 → 국민은행).</span></span>
     </div>
   </div>
@@ -1203,7 +1210,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.09-10';
+const APP_VERSION = '2026.12.10';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -2673,6 +2680,7 @@ function render() {
   if ((mode === 'info' || mode === 'days') && document.activeElement !== $('title')) $('title').value = curTitle();
   draftTrack();
   draftBar();
+  insSkipSync();
   revFlow();
   rvMonths();
   insXDraw();
@@ -2696,6 +2704,7 @@ function render() {
   }
   if (mode === 'ins') {
     renderIns();
+    insSkipNote();
     return;
   }
   if (mode === 'pay') {
@@ -2708,6 +2717,7 @@ function render() {
   }
   if (mode === 'acq') {
     renderAcq();
+    insSkipNote();
     return;
   }
   if (mode === 'reg') {
@@ -4132,7 +4142,8 @@ function renderPay() {
   const noDed2 = payTpl && !payColMap().C.ded2 && rows.some(p => p.ded2 > 0);
   const bankList = payTpl ? [...payTpl.banks.keys()] : [];
   const mj = j => showJumin(j, $('payMask').checked);
-  paper.innerHTML = `<datalist id="bankNames">${bankList.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
+  const skip = insSkipNow();
+  paper.innerHTML = `${skip ? insSkipBand('') : ''}<datalist id="bankNames">${bankList.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
     <table class="data m-pay">
     <colgroup><col style="width:3.5%"><col style="width:6%"><col style="width:9.5%"><col style="width:10.5%"><col style="width:10%"><col style="width:5.5%"><col style="width:6.5%"><col style="width:6%"><col style="width:6%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:7%"><col style="width:6.5%"><col style="width:10%"></colgroup>
     <thead><tr><th>순번</th><th>강사명</th><th>주민등록번호</th><th>지급은행명</th><th>지급계좌</th><th>예금주</th><th>청구액</th><th>기타공제1<br>(산재 원단위절삭)</th><th>기타공제2<br>(고용보험)</th><th class="vw">기타소득세<br>(소득+지방)</th><th class="vw">공제합계</th><th class="vw">실지급액</th><th>학급</th><th>청구내역</th></tr></thead>
@@ -4151,7 +4162,7 @@ function renderPay() {
       )
       .join('')}
       <tr class="sum"><td class="c" colspan="6">합계 (${rows.length}명)</td><td class="num">${vsum(p => p.amt)}</td><td class="num">${vsum(p => p.ded1)}</td><td class="num">${vsum(p => p.ded2)}</td><td class="num vw">${vsum(p => p.vw.it + p.vw.lt)}</td><td class="num vw">${vsum(p => p.vw.ded)}</td><td class="num vw">${vsum(p => p.amt - p.vw.ded)}</td><td colspan="2"></td></tr></tbody></table>
-    <div class="hint tip" tabindex="0" style="margin:4px 0 0">파란 칸은 <b>화면 확인용</b> (공제합계 = 기타소득세 + 산재 + 고용)<i class="ti">i</i><span class="tipbody">기타공제2(고용보험) = 보수액(청구액 − 필요경비율) 80만 원 미만 0원(빈칸), 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8%, 10원 미만 절사 (「보험료 집계」와 같은 기준).<br>공제합계 = 기타소득세 + 기타공제1(산재) + 기타공제2(고용). 파란 칸(기타소득세·공제합계·실지급액)은 <b>화면 확인용</b>이며 일괄등록 파일에는 들어가지 않습니다(연구행정 시스템에 올리면 계산됨). 기타소득세 = (청구액 − 필요경비 60%) × 20% + 지방소득세 10%, 10원 미만 절사, 기타소득금액 5만 원 이하 0원.</span>${insOn() ? '' : ' <b>· AISW(디지털새싹)는 산재·고용보험 공제 없음 — 기타공제 칸은 비워 둡니다</b>'}${noDed2 ? ` <b style="color:#dc2626">※ 교체한 양식에 「기타공제2」 열이 없어 고용보험이 들어가지 않습니다.</b>` : ''}</div>`;
+    <div class="hint tip" tabindex="0" style="margin:4px 0 0">파란 칸은 <b>화면 확인용</b> (공제합계 = ${skip ? '기타소득세 — 보험료 제외 기안' : '기타소득세 + 산재 + 고용'})<i class="ti">i</i><span class="tipbody">기타공제2(고용보험) = 보수액(청구액 − 필요경비율) 80만 원 미만 0원(빈칸), 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8%, 10원 미만 절사 (「보험료 집계」와 같은 기준).<br>공제합계 = 기타소득세 + 기타공제1(산재) + 기타공제2(고용). 파란 칸(기타소득세·공제합계·실지급액)은 <b>화면 확인용</b>이며 일괄등록 파일에는 들어가지 않습니다(연구행정 시스템에 올리면 계산됨). 기타소득세 = (청구액 − 필요경비 60%) × 20% + 지방소득세 10%, 10원 미만 절사, 기타소득금액 5만 원 이하 0원.</span>${insOn() ? '' : ' <b>· AISW(디지털새싹)는 산재·고용보험 공제 없음 — 기타공제 칸은 비워 둡니다</b>'}${noDed2 ? ` <b style="color:#dc2626">※ 교체한 양식에 「기타공제2」 열이 없어 고용보험이 들어가지 않습니다.</b>` : ''}</div>`;
   if ($('payPrev').checked) paper.insertAdjacentHTML('beforeend', payResultHtml(rows));
   paper.querySelectorAll('input[data-cls]').forEach(el =>
     el.addEventListener('change', () => {
@@ -9165,9 +9176,6 @@ function guideToCells(ws) {
 function bk(k) {
   return biz === 'aisw' ? k + '_aisw' : k;
 } // 사업별로 따로 기억하는 설정 이름
-function insOn() {
-  return biz !== 'aisw';
-} // AISW는 산재·고용보험 공제 없음
 function payFmtDef() {
   return biz === 'aisw' ? '{연도}년 디지털새싹 {월}월 외부강사료' : PAY_FMT_DEFAULT;
 }
@@ -12764,7 +12772,8 @@ const specRows = g => specList(g).flatMap(([, sp]) => sp.rows || []);
    합산 금액은 줄의 mix에 담아 따로 표시. 지출 완료 줄은 실제 지급한 금액이라 기록 그대로(mix만). 강사료이고 보험료가 있는 명세만 --- */
 function specMix(g) {
   const m = new Map(); // 이름 → [{ gk, amt }]
-  specList(g).forEach(([gk, sp]) =>
+  specList(g).forEach(([gk, sp]) => {
+    if (g.noIns && g.noIns[gk]) return; // 보험료 제외 기안은 합산하지 않음
     (sp.rows || []).forEach(r => {
       const k = exactName(r.name);
       if (!k) return;
@@ -12773,8 +12782,8 @@ function specMix(g) {
       if (e) e.amt += +r.amt || 0;
       else a.push({ gk, amt: +r.amt || 0 });
       m.set(k, a);
-    })
-  );
+    });
+  });
   return m;
 }
 function specView(g, gk, sp) {
@@ -12936,7 +12945,7 @@ function statSteps() {
       ['reg', '인력 등록', ['인력 등록']]
     ];
   const S = [['days', '인적사항·출강 내역', ['통합 저장', '월별 출강 내역', '강사 인적사항']]];
-  if (insOn()) S.push(['ins', '보험료 집계', ['보험료 집계', '통합 저장']]);
+  if (insBiz()) S.push(['ins', '보험료 집계', ['보험료 집계', '통합 저장']]);
   S.push(
     ['acq', '취득신고', ['피보험자격 취득신고', '통합 저장']],
     ['pay', '일괄등록', ['대량청구 일괄등록']],
@@ -13119,6 +13128,8 @@ function drawStat(H) {
     // 단계 칸: 이 프로그램에서 저장한 파일 날짜 > 직접 완료 표시(g.done[기안][단계]) > 그 달 사람이 모두 지출인 기안은 자동 「완료」(2026.12.04-17부터 기록 종류 상관없이) > – (누르면 완료 표시)
     const DN = (g && g.done) || {};
     const cell = (gk, s) => {
+      if ((s[0] === 'ins' || s[0] === 'acq') && part === 'lec' && insSkipOf(biz, ym, gk))
+        return '<td class="c"><span class="st-na" title="보험료 제외 기안 — 산재·고용보험을 공제하지 않아 이 단계가 없습니다">해당 없음</span></td>';
       const f = files.filter(x => (x.gian || '') === gk && s[2].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
       if (f) return `<td class="c" title="${eAttr(f.name + ' · ' + atText(f.at))}"><span class="ok">${mdText(f.at)}</span></td>`;
       const at = (DN[gk] || {})[s[0]],
@@ -13305,6 +13316,102 @@ $('paper').addEventListener(
   },
   true
 );
+/* =====================================================================
+   보험료 제외 기안 — 산재·고용보험을 공제하지 않고 기타소득세만 공제하는 기안(지급 청구 화면의 「보험료 제외」 체크)
+   - 기안마다·달마다 기억: payHist 그룹(사업|lec|연월)의 noIns[기안 이름] = 표시한 때 (직접 완료 표시 done과 같은 자리)
+   - insOn() 하나로 판단 → 일괄등록 표·저장 파일·인력 등록·처리 현황 기록이 모두 따라감
+   - 같은 달 다른 기안의 보험료 합산(보험료 집계 「합산」·처리 현황 명세)에서도 이 기안 금액은 뺌
+   ===================================================================== */
+const insBiz = () => biz !== 'aisw'; // 사업 자체가 산재·고용보험 공제 대상인가 (AISW는 아님)
+function insSkipOf(b, ym, gk) {
+  const g = HIST && HIST.groups && HIST.groups[histKey(b, 'lec', ym)];
+  return !!(g && g.noIns && g.noIns[gk || '']);
+}
+// 지금 보고 있는 기안·달이 보험료 제외인가
+function insSkipNow() {
+  try {
+    return insBiz() && histPart() === 'lec' && insSkipOf(biz, histYM(), histGian('lec'));
+  } catch (e) {
+    return false;
+  }
+}
+// 산재·고용보험을 공제하는가
+function insOn() {
+  return insBiz() && !insSkipNow();
+}
+async function insSkipSet(on) {
+  const H = await histLoad(),
+    ym = histYM(),
+    gk = histGian('lec'),
+    key = histKey(biz, 'lec', ym);
+  const g = H.groups[key] || (H.groups[key] = { biz, part: 'lec', ym, specs: {}, files: [] });
+  g.noIns = g.noIns || {};
+  if (on) g.noIns[gk] = new Date().toISOString();
+  else delete g.noIns[gk];
+  await histSave();
+  return { ym, gk, recorded: !!(g.specs[gk] && (g.specs[gk].rows || []).some(r => +r.ins1 || +r.ins2)) };
+}
+// 기안 이름 바꾸기·합치기 때 표시도 옮김 (done과 같은 규칙)
+function insSkipMove(g, from, to) {
+  if (!g.noIns || !g.noIns[from]) return;
+  if (!g.noIns[to]) g.noIns[to] = g.noIns[from];
+  delete g.noIns[from];
+}
+// 알림 띠 (지급 청구 · 보험료 집계 · 취득신고 화면)
+const insSkipBand = where =>
+  `<div class="ins-skip">이 기안은 <b>보험료 제외</b> — 산재·고용보험을 공제하지 않고 기타소득세만 공제합니다${where ? ` · ${where}` : ''}</div>`;
+// 보험료 집계·취득신고 화면: 제외 기안이면 맨 위에 알림 띠(인쇄에는 안 나옴)
+function insSkipNote() {
+  const paper = $('paper');
+  if (!insSkipNow() || !paper.firstElementChild || paper.querySelector('.ins-skip')) return;
+  paper.insertAdjacentHTML('afterbegin', insSkipBand('보험료 집계·취득신고는 하지 않습니다 (「지급 청구」 화면에서 풀 수 있습니다)'));
+}
+// 화면 맞춤: 체크 칸, 통합 저장의 보험료·취득신고 선택(제외 기안이 되거나 풀릴 때만 바꿈 — 그 밖에는 사용자가 고른 대로)
+let insSkipSeen = null;
+function insSkipSync() {
+  const on = insSkipNow(),
+    box = $('payNoIns');
+  if (box) {
+    box.checked = on;
+    box.closest('label').hidden = !insBiz() || isFee();
+  }
+  if (on === insSkipSeen) return;
+  const first = insSkipSeen === null;
+  insSkipSeen = on;
+  if (insBiz() && !(first && !on)) $('allIns').checked = $('allAcq').checked = !on;
+}
+(function insSkipInit() {
+  const box = $('payNoIns');
+  if (!box) return;
+  box.addEventListener('change', async () => {
+    const on = box.checked,
+      gk = gianLabel(histGian('lec')),
+      ymT = ymText(histYM());
+    const ask = on
+      ? `${ymT} 「${gk}」 기안을 보험료 제외로 바꿀까요?\n\n· 산재·고용보험을 공제하지 않고 기타소득세만 공제합니다(실지급액이 바뀝니다)\n· 이 기안은 보험료 집계·취득신고 단계를 하지 않습니다\n· 다른 기안에는 적용되지 않습니다`
+      : `${ymT} 「${gk}」 기안의 보험료 제외를 풀까요?\n\n다시 산재·고용보험을 공제합니다(실지급액이 바뀝니다).`;
+    if (!confirm(ask)) {
+      box.checked = !on;
+      return;
+    }
+    box.disabled = true;
+    showMsg('저장 중…');
+    try {
+      const r = await insSkipSet(on);
+      render();
+      showMsg(
+        `${ymT} 「${gk}」 기안: 보험료 제외 ${on ? '적용' : '해제'} — 저장했습니다` +
+          (r.recorded && on ? ' · 처리 현황에 이미 기록된 명세는 대량청구 일괄등록 파일을 다시 저장하면 바뀝니다' : '')
+      );
+    } catch (e) {
+      console.error(e);
+      box.checked = !on;
+      alert('보험료 제외 설정을 저장하지 못했습니다.\n' + (e && e.message ? e.message : e));
+    } finally {
+      box.disabled = false;
+    }
+  });
+})();
 /* =====================================================================
    예산 현황 (처리 현황 위쪽): 사업 · 강사료/자문료 · 학년도마다 예산 하나
    저장: IndexedDB payHist.budget[biz][part][학년도] = { amt, from, to, label, extra:[{id, name, ym, amt}], at }
@@ -15074,6 +15181,7 @@ async function histRenameGian(from, to) {
         g.done[to] = { ...g.done[from], ...(g.done[to] || {}) };
         delete g.done[from];
       }
+      insSkipMove(g, from, to);
     });
   const PB = H.period && H.period[biz];
   if (PB && PB[from]) {
@@ -15373,6 +15481,7 @@ async function gianTidyOpen(preset) {
             delete g.done[k];
           }
         });
+      if (g.noIns) pick.forEach(k => delete g.noIns[k]); // 합친 기안은 대상 기안의 설정을 따름
     });
     H.alias = H.alias || {};
     const AL = (H.alias[biz] = H.alias[biz] || {});
@@ -15490,6 +15599,7 @@ async function insXLoad(key) {
   }
   drafts.filter(d => d.biz === b && rvMonthOfDraft(d) === M).forEach(d => names.add(d.name));
   names.delete(cur);
+  [...names].forEach(n => insSkipOf(b, ym, n) && names.delete(n)); // 보험료 제외 기안은 합산하지 않음
   for (const nm of [...names].sort((x, y) => x.localeCompare(y, 'ko'))) {
     const amt = new Map();
     let src = '';
@@ -16595,9 +16705,11 @@ function revFlow() {
       if (gk || insFiles.length) g = HIST.groups[histKey(biz, 'lec', `${y}-${pad2(m)}`)];
     }
   } catch (e) {}
+  const skip = insSkipNow();
   el.innerHTML = REVIEW.map(([m, grp, name], i) => {
     const f = g && g.files.filter(x => (x.gian || '') === gk && REVIEW_KINDS[m].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
-    return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
+    const na = skip && (m === 'ins' || m === 'acq'); // 보험료 제외 기안은 하지 않는 단계
+    return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}${na ? ' skip' : ''}"${na ? ' title="보험료 제외 기안 — 이 단계는 하지 않습니다"' : ''}><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${na ? '제외' : f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
   }).join('');
 }
 $('revFlow').addEventListener('click', e => {
@@ -16622,7 +16734,7 @@ $('revFlow').addEventListener('click', e => {
   }
 });
 histLoad()
-  .then(() => revFlow())
+  .then(() => (insSkipNow() ? render() : revFlow())) // 보험료 제외 기안이면 금액을 다시 그림
   .catch(() => {});
 /* =====================================================================
    데이터 백업·복원 (IndexedDB 전체 + 이 프로그램의 설정)
@@ -17298,6 +17410,7 @@ async function bkRestore(f, keyText) {
                 c.done[k] = { ...d, ...(c.done[k] || {}) };
               });
             }
+            if (g.noIns) c.noIns = { ...g.noIns, ...(c.noIns || {}) }; // 보험료 제외 기안 표시
           });
           await idb.set(k, cur);
         } else if (k === 'workSets') {

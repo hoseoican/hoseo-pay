@@ -6,9 +6,6 @@
 function bk(k) {
   return biz === 'aisw' ? k + '_aisw' : k;
 } // 사업별로 따로 기억하는 설정 이름
-function insOn() {
-  return biz !== 'aisw';
-} // AISW는 산재·고용보험 공제 없음
 function payFmtDef() {
   return biz === 'aisw' ? '{연도}년 디지털새싹 {월}월 외부강사료' : PAY_FMT_DEFAULT;
 }

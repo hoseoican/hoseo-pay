@@ -369,6 +369,7 @@ async function histRenameGian(from, to) {
         g.done[to] = { ...g.done[from], ...(g.done[to] || {}) };
         delete g.done[from];
       }
+      insSkipMove(g, from, to);
     });
   const PB = H.period && H.period[biz];
   if (PB && PB[from]) {
@@ -668,6 +669,7 @@ async function gianTidyOpen(preset) {
             delete g.done[k];
           }
         });
+      if (g.noIns) pick.forEach(k => delete g.noIns[k]); // 합친 기안은 대상 기안의 설정을 따름
     });
     H.alias = H.alias || {};
     const AL = (H.alias[biz] = H.alias[biz] || {});
@@ -785,6 +787,7 @@ async function insXLoad(key) {
   }
   drafts.filter(d => d.biz === b && rvMonthOfDraft(d) === M).forEach(d => names.add(d.name));
   names.delete(cur);
+  [...names].forEach(n => insSkipOf(b, ym, n) && names.delete(n)); // 보험료 제외 기안은 합산하지 않음
   for (const nm of [...names].sort((x, y) => x.localeCompare(y, 'ko'))) {
     const amt = new Map();
     let src = '';

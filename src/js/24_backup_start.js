@@ -672,6 +672,7 @@ async function bkRestore(f, keyText) {
                 c.done[k] = { ...d, ...(c.done[k] || {}) };
               });
             }
+            if (g.noIns) c.noIns = { ...g.noIns, ...(c.noIns || {}) }; // 보험료 제외 기안 표시
           });
           await idb.set(k, cur);
         } else if (k === 'workSets') {

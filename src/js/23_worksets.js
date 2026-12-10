@@ -389,9 +389,11 @@ function revFlow() {
       if (gk || insFiles.length) g = HIST.groups[histKey(biz, 'lec', `${y}-${pad2(m)}`)];
     }
   } catch (e) {}
+  const skip = insSkipNow();
   el.innerHTML = REVIEW.map(([m, grp, name], i) => {
     const f = g && g.files.filter(x => (x.gian || '') === gk && REVIEW_KINDS[m].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
-    return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
+    const na = skip && (m === 'ins' || m === 'acq'); // 보험료 제외 기안은 하지 않는 단계
+    return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}${na ? ' skip' : ''}"${na ? ' title="보험료 제외 기안 — 이 단계는 하지 않습니다"' : ''}><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${na ? '제외' : f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
   }).join('');
 }
 $('revFlow').addEventListener('click', e => {
@@ -416,5 +418,5 @@ $('revFlow').addEventListener('click', e => {
   }
 });
 histLoad()
-  .then(() => revFlow())
+  .then(() => (insSkipNow() ? render() : revFlow())) // 보험료 제외 기안이면 금액을 다시 그림
   .catch(() => {});

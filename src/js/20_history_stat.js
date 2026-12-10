@@ -233,7 +233,8 @@ const specRows = g => specList(g).flatMap(([, sp]) => sp.rows || []);
    합산 금액은 줄의 mix에 담아 따로 표시. 지출 완료 줄은 실제 지급한 금액이라 기록 그대로(mix만). 강사료이고 보험료가 있는 명세만 --- */
 function specMix(g) {
   const m = new Map(); // 이름 → [{ gk, amt }]
-  specList(g).forEach(([gk, sp]) =>
+  specList(g).forEach(([gk, sp]) => {
+    if (g.noIns && g.noIns[gk]) return; // 보험료 제외 기안은 합산하지 않음
     (sp.rows || []).forEach(r => {
       const k = exactName(r.name);
       if (!k) return;
@@ -242,8 +243,8 @@ function specMix(g) {
       if (e) e.amt += +r.amt || 0;
       else a.push({ gk, amt: +r.amt || 0 });
       m.set(k, a);
-    })
-  );
+    });
+  });
   return m;
 }
 function specView(g, gk, sp) {
@@ -405,7 +406,7 @@ function statSteps() {
       ['reg', '인력 등록', ['인력 등록']]
     ];
   const S = [['days', '인적사항·출강 내역', ['통합 저장', '월별 출강 내역', '강사 인적사항']]];
-  if (insOn()) S.push(['ins', '보험료 집계', ['보험료 집계', '통합 저장']]);
+  if (insBiz()) S.push(['ins', '보험료 집계', ['보험료 집계', '통합 저장']]);
   S.push(
     ['acq', '취득신고', ['피보험자격 취득신고', '통합 저장']],
     ['pay', '일괄등록', ['대량청구 일괄등록']],
@@ -588,6 +589,8 @@ function drawStat(H) {
     // 단계 칸: 이 프로그램에서 저장한 파일 날짜 > 직접 완료 표시(g.done[기안][단계]) > 그 달 사람이 모두 지출인 기안은 자동 「완료」(2026.12.04-17부터 기록 종류 상관없이) > – (누르면 완료 표시)
     const DN = (g && g.done) || {};
     const cell = (gk, s) => {
+      if ((s[0] === 'ins' || s[0] === 'acq') && part === 'lec' && insSkipOf(biz, ym, gk))
+        return '<td class="c"><span class="st-na" title="보험료 제외 기안 — 산재·고용보험을 공제하지 않아 이 단계가 없습니다">해당 없음</span></td>';
       const f = files.filter(x => (x.gian || '') === gk && s[2].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
       if (f) return `<td class="c" title="${eAttr(f.name + ' · ' + atText(f.at))}"><span class="ok">${mdText(f.at)}</span></td>`;
       const at = (DN[gk] || {})[s[0]],

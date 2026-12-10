@@ -226,6 +226,7 @@ function render() {
   if ((mode === 'info' || mode === 'days') && document.activeElement !== $('title')) $('title').value = curTitle();
   draftTrack();
   draftBar();
+  insSkipSync();
   revFlow();
   rvMonths();
   insXDraw();
@@ -249,6 +250,7 @@ function render() {
   }
   if (mode === 'ins') {
     renderIns();
+    insSkipNote();
     return;
   }
   if (mode === 'pay') {
@@ -261,6 +263,7 @@ function render() {
   }
   if (mode === 'acq') {
     renderAcq();
+    insSkipNote();
     return;
   }
   if (mode === 'reg') {
