@@ -42,6 +42,7 @@
         <button id="btnPrint" onclick="window.print()">인쇄</button>
         <button id="btnXlsx" onclick="exportExcel()" style="display:none;background:#16a34a">출강 내역 저장</button>
         <button id="btnIns" onclick="exportIns()" style="display:none;background:#16a34a">보험료 산출서 저장</button>
+        <button data-modes="ins" type="button" id="btnInsPs" onclick="exportInsPerson()" title="강사마다 「강사보험료 사용 현황표」 한 장(PDF, 개인식별번호 포함)을 만들어 압축 파일 하나로 저장합니다">개인별 현황표 저장</button>
         <button data-modes="acq" type="button" onclick="exportAcq()" style="background:#16a34a">취득신고서 저장</button>
         <button data-modes="pay" type="button" onclick="exportPay()" style="background:#16a34a">일괄등록 파일 저장</button>
         <button data-modes="app" type="button" onclick="exportApp()" style="background:#16a34a">지급신청서 저장</button>

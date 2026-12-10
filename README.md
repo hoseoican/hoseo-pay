@@ -24,6 +24,7 @@ src/js/                  스크립트 — 번호 순서대로 하나로 합쳐�
   04_download.js           파일 내려받기·저장 위치·저장 확인, 강사정보 시트, 보험료 그룹
   05_pdf_render.js         통합 PDF·인쇄, 화면 그리기 render(탭별로 나눔) · renderSheet(인적사항·출강 내역 표)
   06_insurance.js          보험료 산출·취합
+  06b_ins_person.js        보험료 집계 › 개인별 현황표 저장(강사마다 PDF 한 장 → ZIP): 자료 → 확인 창 → 그리기 → PDF → 저장
   07_pay.js                대량청구 일괄등록(연구행정 시스템 양식)
   08_reg.js                인력 등록 파일
   09_app.js                지급신청서(증빙)
