@@ -585,7 +585,7 @@
   #insX label:hover { background: #FBF6F6; } #insX label.dis { color: var(--mute); cursor: default; } #insX label.dis:hover { background: none; }
   #insX .ix-ov { color: #89171A; font-weight: 600; } #insX .ix-src { color: var(--mute); font-size: 12px; }
   #insX .ix-none { font-size: 12.5px; color: var(--mute); }
-  .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; }
+  .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; white-space: normal; word-break: keep-all; line-height: 1.35; }
   .stat .st-mix { display: block; margin-top: 1px; font-size: 11px; font-weight: 600; color: #B54708; cursor: help; white-space: nowrap; }
   #tmDlg.per.insps { width: min(640px, 94vw); }
   dialog.insps .ip-t td:first-child { white-space: nowrap; }
@@ -599,7 +599,7 @@
   dialog.insps .pr-row label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
   dialog.insps .ip-miss { margin: 10px 0 0; padding: 8px 11px; border-radius: 8px; background: #FFFAEB; border: 1px solid #FEDF89; font-size: 12.5px; color: #7A2E0E; line-height: 1.6; }
   dialog.insps .ip-warn { margin: 10px 0 12px; font-size: 12.5px; color: #B42318; }
-  .insx-brk.insx-warn { color: #B54708; white-space: normal; word-break: keep-all; }
+  .insx-brk.insx-warn { color: #B54708; }
   .rv-rec { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 10px; font-size: 13px; color: #7A2E0E; }
   .rv-rec b { color: #B54708; } .rv-rec span { flex: 1; min-width: 280px; } .rv-rec em { font-style: normal; font-weight: 700; color: #B42318; }
   .rv-rec button { padding: 6px 12px; font-size: 12.5px; }
@@ -1100,6 +1100,12 @@
       <button type="button" class="ghost" id="rateReset">기본값 복원</button>
       <span class="hint tip" tabindex="0">매년 바뀌면 여기만 수정<i class="ti">i</i><span class="tipbody">매년 바뀌면 여기만 고치세요. 엑셀의 E9 칸과 머리글(필요경비○○), 미리보기 계산에 모두 반영됩니다. 입력값은 이 브라우저에 기억됩니다.</span></span>
     </div>
+    <div class="row" id="insViewRow" style="margin:8px 0 0">
+      <b>보기</b>
+      <label><input type="radio" name="insView" value="one"> 이 기안만</label>
+      <label><input type="radio" name="insView" value="all"> 이 달 전체 기안</label>
+      <span class="hint tip" tabindex="0">한 달의 모든 기안을 한 화면에<i class="ti">i</i><span class="tipbody"><b>이 달 전체 기안</b>: 같은 사업·같은 달에 자료가 있는 모든 기안을 기안별 묶음으로 모읍니다(수기 입력 수업 → 처리 현황 기록 → 불러온 엑셀 기안 파일 순으로 찾음). 여러 기안에 나온 강사는 한 줄로 합쳐 <b>합산 후 원단위 절삭</b>합니다. 「보험료 제외」로 표시한 기안은 빠집니다.<br>이 보기에서 「보험료 산출서 저장」·「개인별 현황표 저장」을 누르면 그 달 전체가 저장됩니다. 통합 저장은 보기와 상관없이 이 기안만 넣습니다.</span></span>
+    </div>
     <div id="flist"></div>
   </div>
 
@@ -1223,7 +1229,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.10-2';
+const APP_VERSION = '2026.12.10-3';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -2443,27 +2449,27 @@ function fillInfoSheet(wbx, d) {
 
 /* ---------- 여러 항목을 엑셀 한 파일(시트별)로 저장 ---------- */
 // 보험료 산출: 취합한 파일이 있으면 그것, 없으면 불러온 파일의 보험료 산출 양식 시트
+// 지금 기안 하나의 보험료 묶음(다른 기안 합산 전): 처리 현황 기록만 있는 달이면 그 기록, 아니면 지금 자료의 보험료 산출 양식 시트
+function insCurGroup() {
+  if (rvRecOn()) return rvRecGroup();
+  const res = wb && parseInsBook(wb);
+  if (!res || !res.people.length) return null;
+  const name = singleGroupName();
+  const people = adjustPeople(res.people, insAdjust())
+    .map(p => ({ name: p.name, amt: p.amt, from: [name] }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  return { name, people, src: srcInternal ? '입력 자료' : '불러온 파일' };
+}
+// 이 기안의 보험료 묶음들(통합 저장·보험료 집계 「이 기안만」): 취합 파일이 있으면 그것, 없으면 지금 기안 + 고른 다른 기안 합산
 function getInsGroups() {
-  if (!insFiles.length && rvRecOn()) return { groups: rvRecInsGroups(), src: '처리 현황 기록' }; // 기록만 있는 달
-  let groups = null,
-    src = '';
   if (insFiles.length) {
-    groups = buildIns();
-    src = '취합 파일';
-  } else if (wb) {
-    const res = parseInsBook(wb);
-    if (res && res.people.length) {
-      const gname = singleGroupName();
-      const people = adjustPeople(res.people, insAdjust())
-        .map(p => ({ name: p.name, amt: p.amt, from: [gname] }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-      insXApply(people, gname); // 다른 기안 강사료 합산(고른 기안에 같은 이름이 있으면 금액을 더함)
-      groups = [{ name: gname, people }];
-      src = srcInternal ? '입력 자료' : '불러온 파일';
-    }
+    const groups = buildIns();
+    return { groups: groups.length ? groups : null, src: '취합 파일' };
   }
-  groups = (groups || []).filter(g => g.people.length);
-  return { groups: groups.length ? groups : null, src };
+  const g = insCurGroup();
+  if (!g || !g.people.length) return { groups: null, src: g ? g.src : '' };
+  insXApply(g.people, g.name); // 다른 기안 강사료 합산(고른 기안에 같은 이름이 있으면 금액을 더함)
+  return { groups: [{ name: g.name, people: g.people }], src: g.src };
 }
 /* ---------- 여러 항목을 PDF 한 파일로 (인쇄 창의 「PDF로 저장」 사용) ---------- */
 let pdfMode = false,
@@ -2697,6 +2703,7 @@ function render() {
   revFlow();
   rvMonths();
   insXDraw();
+  insViewDraw();
   updCloseBtn();
   msg.style.color = '';
   lastDays = null;
@@ -3450,8 +3457,8 @@ function singleGroupName(nm) {
 function syncSingleGroupBox() {
   const box = $('flist');
   if (insFiles.length) return;
-  if (!wb) {
-    box.innerHTML = '';
+  if (!wb || insAllOn()) {
+    box.innerHTML = ''; // 이 달 전체 기안 보기에서는 묶음 이름이 기안 이름이라 그룹명 칸이 필요 없음
     return;
   }
   const key = singleKey(),
@@ -3480,28 +3487,32 @@ function syncSingleGroupBox() {
 }
 
 // 같은 이름은 처음 나온 그룹에 합산, 그룹 안에서는 가나다순
-function buildIns() {
-  const seen = new Map();
-  const groups = insFiles.map(f => ({ name: f.group.trim(), people: [] }));
-  // 불러온 파일과 같은 파일이면 체크 선택·차감을 반영
-  const adj = insFiles.some(f => f.fname === loadedFname) ? insAdjust() : null;
-  insFiles.forEach((f, gi) =>
-    adjustPeople(f.people, f.fname === loadedFname ? adj : null).forEach(p => {
-      const k = exactName(p.name); // 띄어쓰기까지 정확히 같은 이름만 합산 (앞뒤 공백만 무시)
-      const o = seen.get(k);
+// 여러 묶음에 나온 같은 이름(띄어쓰기까지 정확히 같은 이름)은 처음 나온 묶음의 한 사람으로 합침: 금액 합산, parts·from에 묶음별 금액
+function insMergeGroups(groups) {
+  const seen = new Map(),
+    out = groups.map(g => ({ name: g.name, people: [] }));
+  groups.forEach((g, gi) =>
+    g.people.forEach(p => {
+      const k = exactName(p.name),
+        o = seen.get(k);
       if (o) {
         o.amt += p.amt;
-        o.parts.push({ g: groups[gi].name, amt: p.amt });
-        if (!o.from.includes(groups[gi].name)) o.from.push(groups[gi].name);
+        o.parts.push({ g: g.name, amt: p.amt });
+        if (!o.from.includes(g.name)) o.from.push(g.name);
       } else {
-        const n = { name: p.name, amt: p.amt, from: [groups[gi].name], parts: [{ g: groups[gi].name, amt: p.amt }] };
+        const n = { ...p, from: [g.name], parts: [{ g: g.name, amt: p.amt }] };
         seen.set(k, n);
-        groups[gi].people.push(n);
+        out[gi].people.push(n);
       }
     })
   );
-  groups.forEach(g => g.people.sort((a, b) => a.name.localeCompare(b.name, 'ko')));
-  return groups.filter(g => g.people.length);
+  out.forEach(g => g.people.sort((a, b) => a.name.localeCompare(b.name, 'ko')));
+  return out.filter(g => g.people.length);
+}
+// 취합 파일들의 묶음. 불러온 파일과 같은 파일이면 체크 선택·차감을 반영
+function buildIns() {
+  const adj = insFiles.some(f => f.fname === loadedFname) ? insAdjust() : null;
+  return insMergeGroups(insFiles.map(f => ({ name: f.group.trim(), people: adjustPeople(f.people, f.fname === loadedFname ? adj : null) })));
 }
 
 // 양식 수식과 같은 계산 (엑셀에 미리 넣어 두는 결과값·화면 미리보기용)
@@ -3546,19 +3557,20 @@ function insOf(p) {
 function insBrkHtml(c) {
   if (!c.parts) return '';
   const one = x => `${x.self ? '이 기안' : esc(x.g)} ${fmtN(x.amt)} (산재 ${fmtN(x.c.i)}${x.c.g ? ` · 고용 ${fmtN(x.c.g)}` : ''})`;
-  return `<div class="insx-brk">${c.parts.map(one).join(' + ')} → 합산 후 절삭 산재 ${fmtN(c.i)}${c.g ? ` · 고용 ${fmtN(c.g)}` : ''}</div>`;
+  return `<div class="insx-brk">${c.parts.map(one).join('<br>+ ')}<br>→ 합산 후 절삭 산재 ${fmtN(c.i)}${c.g ? ` · 고용 ${fmtN(c.g)}` : ''}</div>`; // 묶음마다 한 줄
 }
 // 처리 현황 기록의 보험료(p.rec)와 이 기안 몫 계산이 다르면 알림
 function insRecHtml(p, c) {
   if (!p.rec) return '';
-  const own = c.parts ? c.parts.find(x => x.self).c : c;
+  const own = c.parts ? (c.parts.find(x => x.self) || c.parts[0]).c : c; // 이 달 전체 보기에서는 그 사람이 속한(처음 나온) 기안
   if (p.rec.i === own.i && p.rec.g === own.g) return '';
   const t = (r, k) => `산재 ${fmtN(r.i)}${r.g || own.g ? ` · 고용 ${fmtN(r.g)}` : ''}`;
   return `<div class="insx-brk insx-warn" title="처리 현황 기록의 보험료가 이 기안 계산과 다릅니다">기록 ${t(p.rec)}<br>계산 ${t(own)}</div>`;
 }
 const GROUP_FILL = ['FFD9E1F2', 'FFE2EFDA', 'FFDDEBF7', 'FFFFF2CC', 'FFFCE4D6', 'FFDFCFE7', 'FFCCFFCC', 'FFFFCCCC'];
 
-const insGroupsNow = () => (insFiles.length ? buildIns() : getInsGroups().groups || []);
+// 보험료 집계 화면에 보이는 묶음들: 취합 파일 → 이 달 전체 기안 보기 → 이 기안만
+const insGroupsNow = () => (insFiles.length ? buildIns() : insAllOn() ? insAllGroups() : getInsGroups().groups || []);
 function renderIns(gOverride, srcLabel) {
   const paper = $('paper'),
     msg = $('msg');
@@ -3618,7 +3630,7 @@ function renderIns(gOverride, srcLabel) {
     <tbody>${html}</tbody></table>`;
   const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1);
   msg.textContent =
-    `${insFiles.length ? insFiles.length + '개 파일 집계' : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
+    `${insFiles.length ? insFiles.length + '개 파일 집계' : insAllOn() ? insAllLabel() : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
     (merged.length
       ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 합산 후 원단위 절삭): ` +
         merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ')
@@ -3640,15 +3652,17 @@ async function exportIns() {
   const wbx = new ExcelJS.Workbook();
   wbx.calcProperties.fullCalcOnLoad = true; // 열 때 엑셀이 수식을 다시 계산
   const ws = fillInsSheet(wbx, groups);
-  const rec = !insFiles.length && rvRecOn(); // 기록만 있는 달: 그 달·기안 이름으로
-  savedMsg(
-    await saveWithGuide(
-      wbx,
-      ws,
-      rec ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)` : insFiles.length ? '보험료 산출 양식(취합)' : '보험료 산출 양식',
-      rec
-    )
-  );
+  // 파일 이름: 이 달 전체 보기·기록만 있는 달은 그 달(·기안) 이름으로 고정
+  const all = !insFiles.length && insAllOn(),
+    rec = !insFiles.length && rvRecOn();
+  const name = all
+    ? `${ymText(insAllYm())} 보험료 산출 양식(전체 기안)`
+    : rec
+      ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)`
+      : insFiles.length
+        ? '보험료 산출 양식(취합)'
+        : '보험료 산출 양식';
+  savedMsg(await saveWithGuide(wbx, ws, name, all || rec));
 }
 
 function fillInsSheet(wbx, groups) {
@@ -3866,12 +3880,14 @@ function insBookExtra(wbk) {
   });
   return { jumin, main, sub };
 }
-// 지금 보험료 집계 화면의 자료에서 번호·역할을 찾을 곳: 책(취합 파일들 또는 지금 자료) · 처리 현황 기록 줄 · 이 사업의 모든 강사 명부
+// 지금 보험료 집계 화면의 자료에서 번호·역할을 찾을 곳: 책(취합 파일들, 또는 지금 자료 + 이 달 전체 보기의 다른 기안들) · 처리 현황 기록 줄 · 이 사업의 모든 강사 명부
 function insPsSources() {
   const rec = !insFiles.length && rvRecOn();
   const works = typeof wsReady !== 'undefined' && wsReady ? wsBizList().map(w => (w.id === wsets.cur ? work : w.work)) : [work];
   return {
-    books: insFiles.length ? insFiles.map(f => f.extra).filter(Boolean) : wb && !rec ? [insBookExtra(wb)] : [],
+    books: insFiles.length
+      ? insFiles.map(f => f.extra).filter(Boolean)
+      : [...(wb && !rec ? [insBookExtra(wb)] : []), ...(insAllOn() ? (insAllOthers() || []).map(o => o.extra) : [])],
     recRows: rec ? (rvRecSpec() || {}).rows || [] : [],
     rosters: works.flatMap(W => (W && W.roster) || [])
   };
@@ -3879,7 +3895,7 @@ function insPsSources() {
 // 개인식별번호: 책의 강사 정보 → 없으면 명부에서 같은 이름(번호가 하나로 정해질 때만). 못 찾으면 { j:'', why }
 function insPsJumin(name, S) {
   const k = exactName(name),
-    b = S.books.find(x => x.jumin.has(k));
+    b = S.books.find(x => x.jumin.get(k)); // 동명이인이라 비워 둔 번호('')는 건너뜀
   if (b) return { j: b.jumin.get(k) };
   const found = insPsUniq(S.rosters.filter(r => exactName(r.name) === dn(k)).map(r => jkey(r.jumin))).filter(j => j.length === 13);
   return found.length === 1 ? { j: found[0] } : { j: '', why: found.length ? '동명이인' : '명부에 번호 없음' };
@@ -3994,7 +4010,7 @@ function exportInsPerson() {
     const btn = d.querySelector('#tmOk');
     busyBtn(btn);
     try {
-      const label = bundles.length === 1 ? opt.gian[bundles[0].name] : '취합';
+      const label = bundles.length === 1 ? opt.gian[bundles[0].name] : insAllOn() ? '전체 기안' : '취합';
       const name = await insPsSave(insPsPeople(groups, opt), `강사보험료 개인별 현황표_${y}년 ${m}월_${label}`, t => (btn.textContent = t));
       d.close();
       showMsg(`「${name}」(으)로 저장했습니다 · 강사 ${nAll}명${miss.length ? ` · 개인식별번호 빈칸 ${miss.length}명` : ''}`);
@@ -4141,6 +4157,43 @@ async function insPsSave(people, base, progress) {
   rememberSave(name, blob, 'dl');
   return name;
 }
+/* =====================================================================
+   보험료 집계 「이 달 전체 기안」 보기: 같은 사업·같은 달에 자료가 있는 모든 기안을 기안별 묶음으로 한 화면에
+   - 지금 기안은 화면 자료 그대로(insCurGroup), 다른 기안은 「다른 기안 강사료 합산」과 같은 자료(insXCache ← insGianLoad)
+   - 여러 기안에 나온 강사는 한 줄로 합쳐 합산 후 원단위 절삭(insMergeGroups → insOf)
+   - 보험료 제외로 표시한 기안은 뺌. 묶음은 기안 이름 순(어느 기안을 열어도 연번이 같게)
+   - 「보험료 산출서 저장」·「개인별 현황표 저장」은 화면의 묶음(insGroupsNow)을 그대로 씀. 통합 저장은 이 보기와 상관없이 이 기안만(getInsGroups)
+   설정: lsGet('insView') = 'all' | 'one'
+   ===================================================================== */
+var insView = lsGet('insView') === 'all' ? 'all' : 'one';
+const insAllOn = () => insView === 'all' && insXAvail();
+const insAllYm = () => insXKey().split('|')[1]; // 'YYYY-MM'
+// 같은 달 다른 기안들. 아직 읽기 전이면 읽기를 시작하고 null(다 읽으면 화면을 다시 그림)
+function insAllOthers() {
+  const key = insXKey();
+  if (!insXCache[key]) insXLoad(key);
+  return insXCache[key] || null;
+}
+const insAllLabel = () => `이 달 전체 기안${insXCache[insXKey()] ? '' : ' (다른 기안을 찾는 중…)'}`;
+function insAllGroups() {
+  const name = gianCurName(),
+    cur = insSkipOf(biz, insAllYm(), name) ? null : insCurGroup(),
+    others = (insAllOthers() || []).map(o => ({ name: o.name, people: [...o.amt].map(([n, amt]) => ({ name: n, amt })) }));
+  const groups = [...(cur ? [{ name, people: cur.people }] : []), ...others].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  return insMergeGroups(groups);
+}
+// 보기 고르는 줄(보험료 집계 옵션): 다른 기안을 볼 수 있을 때만
+function insViewDraw() {
+  const row = $('insViewRow');
+  row.style.display = insXAvail() ? '' : 'none';
+  row.querySelectorAll('[name=insView]').forEach(r => (r.checked = r.value === insView));
+}
+$('insViewRow').addEventListener('change', e => {
+  if (e.target.name !== 'insView') return;
+  insView = e.target.value === 'all' ? 'all' : 'one';
+  lsSet('insView', insView);
+  render(); // 상태 줄에는 보험료 집계 요약(이 달 전체 기안 · 묶음·강사 수·보험료 총액)이 나옴
+});
 /* =====================================================================
    대량청구 양식(산학): 「1.양식」 시트에 강사 정보를 채워 .xlsx로 저장 (매크로 제거)
    ===================================================================== */
@@ -15937,15 +15990,16 @@ function insXKey() {
     return '';
   }
 }
-function insXOn() {
-  return !isFee() && !insFiles.length && !!(typeof gianCurName === 'function' && gianCurName());
+// 같은 달 다른 기안을 볼 수 있는가(강사료 · 취합 파일 없음 · 지금 기안이 있음). 시작하는 중에는 false
+function insXAvail() {
+  try {
+    return !isFee() && !insFiles.length && !!gianCurName();
+  } catch (e) {
+    return false;
+  }
 }
-async function insXLoad(key) {
-  if (insXCache[key] || insXBusy === key) return;
-  insXBusy = key;
-  const [b, ym, cur] = key.split('|'),
-    M = +ym.slice(5),
-    out = [];
+// 그 달 자료가 있는 기안 이름들(수기 수업·처리 현황 기록·엑셀 기안 파일). cur와 보험료 제외 기안은 뺌
+async function insGianNames(b, ym, cur) {
   const names = new Set();
   try {
     const H = await histLoad();
@@ -15958,48 +16012,67 @@ async function insXLoad(key) {
       if (((w.work || {}).lessons || {})[ym]) names.add(w.name);
     });
   }
-  drafts.filter(d => d.biz === b && rvMonthOfDraft(d) === M).forEach(d => names.add(d.name));
+  drafts.filter(d => d.biz === b && rvMonthOfDraft(d) === +ym.slice(5)).forEach(d => names.add(d.name));
   names.delete(cur);
-  [...names].forEach(n => insSkipOf(b, ym, n) && names.delete(n)); // 보험료 제외 기안은 합산하지 않음
-  for (const nm of [...names].sort((x, y) => x.localeCompare(y, 'ko'))) {
-    const amt = new Map();
-    let src = '';
-    const add = (n, v) => {
-      const k = exactName(n);
-      if (!k || !v) return;
-      amt.set(k, (amt.get(k) || 0) + v);
-    };
-    const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === nm) : null;
-    const L = w ? ((w.work || {}).lessons || {})[ym] || [] : [];
-    if (L.some(lesHas)) {
-      L.forEach(x => {
-        if (!lesHas(x)) return;
-        const c = lesCalc(x);
-        if (hasName(x.name)) add(x.name, c.tot);
-        if (c.hasSub) add(x.sName, c.sTot);
-      });
-      src = '수기';
-    } else {
-      const g = HIST && HIST.groups[histKey(b, 'lec', ym)],
-        sp = g && g.specs ? g.specs[nm] : null;
-      if (sp && (sp.rows || []).length) {
-        sp.rows.forEach(r => add(r.name, +r.amt || 0));
-        src = '처리 현황 기록';
-      } else {
-        const d = drafts
-          .filter(x => x.biz === b && x.name === nm && rvMonthOfDraft(x) === M)
-          .sort((p, q) => (q.at || '').localeCompare(p.at || ''))[0];
-        if (d) {
-          try {
-            const buf = await idb.get('dbuf:' + d.id);
-            const res = buf && parseInsBook(XLSX.read(buf, { type: 'array' }));
-            (res ? res.people : []).forEach(p => add(p.name, p.amt));
-            src = '엑셀';
-          } catch (e) {}
-        }
-      }
-    }
-    if (amt.size) out.push({ name: nm, src, amt });
+  return [...names].filter(n => !insSkipOf(b, ym, n)).sort((x, y) => x.localeCompare(y, 'ko'));
+}
+// 그 달 기안 하나의 강사별 금액(amt)과 번호·역할(extra, insBookExtra와 같은 모양): 수기 기안 그 달 수업 → 처리 현황 기록 → 그 달 엑셀 기안 파일
+async function insGianLoad(b, ym, nm) {
+  const amt = new Map(),
+    extra = { jumin: new Map(), main: new Set(), sub: new Set() };
+  const add = (n, v, role) => {
+    const k = exactName(n);
+    if (!k || !v) return;
+    amt.set(k, (amt.get(k) || 0) + v);
+    if (role) extra[role].add(k);
+  };
+  const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === nm) : null,
+    L = w ? ((w.work || {}).lessons || {})[ym] || [] : [];
+  if (L.some(lesHas)) {
+    L.filter(lesHas).forEach(x => {
+      const c = lesCalc(x);
+      if (hasName(x.name)) add(x.name, c.tot, 'main');
+      if (c.hasSub) add(x.sName, c.sTot, 'sub');
+    });
+    ((w.work || {}).roster || []).forEach(r => {
+      const k = exactName(r.name),
+        j = jkey(r.jumin);
+      if (j.length === 13) extra.jumin.set(k, extra.jumin.has(k) && extra.jumin.get(k) !== j ? '' : j); // 동명이인은 비움
+    });
+    return { name: nm, src: '수기', amt, extra };
+  }
+  const g = HIST && HIST.groups[histKey(b, 'lec', ym)],
+    sp = g && g.specs ? g.specs[nm] : null;
+  if (sp && (sp.rows || []).length) {
+    sp.rows.forEach(r => {
+      const kind = r.kind || ''; // 기록의 역할: '주강사' · '보조강사' · '주강사·보조강사'
+      add(r.name, +r.amt || 0, /보조/.test(kind) ? 'sub' : 'main');
+      if (/보조/.test(kind) && /주강사/.test(kind)) extra.main.add(exactName(r.name));
+    });
+    return { name: nm, src: '처리 현황 기록', amt, extra };
+  }
+  const d = drafts
+    .filter(x => x.biz === b && x.name === nm && rvMonthOfDraft(x) === +ym.slice(5))
+    .sort((p, q) => (q.at || '').localeCompare(p.at || ''))[0];
+  try {
+    const buf = d && (await idb.get('dbuf:' + d.id)),
+      wbk = buf && XLSX.read(buf, { type: 'array' }),
+      res = wbk && parseInsBook(wbk);
+    (res ? res.people : []).forEach(p => add(p.name, p.amt));
+    return { name: nm, src: '엑셀', amt, extra: wbk ? insBookExtra(wbk) : extra };
+  } catch (e) {
+    return { name: nm, src: '', amt, extra };
+  }
+}
+// 같은 달 다른 기안들을 읽어 insXCache[key]에(「다른 기안 강사료 합산」과 「이 달 전체 기안」 보기가 함께 씀)
+async function insXLoad(key) {
+  if (insXCache[key] || insXBusy === key) return;
+  insXBusy = key;
+  const [b, ym, cur] = key.split('|'),
+    out = [];
+  for (const nm of await insGianNames(b, ym, cur)) {
+    const g = await insGianLoad(b, ym, nm);
+    if (g.amt.size) out.push(g);
   }
   insXCache[key] = out;
   insXBusy = '';
@@ -16007,7 +16080,7 @@ async function insXLoad(key) {
   else insXDraw();
 }
 function insXApply(people, gname) {
-  if (!insXOn()) return;
+  if (!insXAvail()) return;
   const key = insXKey(),
     sel = insXSel[key] || [],
     list = insXCache[key];
@@ -16031,16 +16104,7 @@ function insXDraw() {
   if (!el) return;
   if (mode === 'ins' && insXLastMode !== 'ins') insXCache = {}; // 보험료 탭에 들어올 때마다 다른 기안 금액을 새로 읽음
   insXLastMode = mode;
-  const show =
-    mode === 'ins' &&
-    !printing &&
-    (() => {
-      try {
-        return insXOn();
-      } catch (e) {
-        return false;
-      }
-    })();
+  const show = mode === 'ins' && !printing && insXAvail() && !insAllOn(); // 이 달 전체 기안 보기에서는 모든 기안이 이미 합쳐져 있음
   el.hidden = !show;
   if (!show) {
     el.innerHTML = '';
@@ -16158,8 +16222,8 @@ function rvRecSpec() {
   const g = HIST && HIST.groups[histKey(biz, 'lec', rvRec.ym)];
   return (g && g.specs && g.specs[rvRec.name]) || null;
 }
-// 보험료 집계용 사람 목록: 기록의 청구액(같은 이름은 합침), 기록에 보험료가 있으면 rec로 비교
-function rvRecInsGroups() {
+// 보험료 집계용 묶음(다른 기안 합산 전): 기록의 청구액(같은 이름은 합침), 기록에 보험료가 있으면 rec로 비교
+function rvRecGroup() {
   const sp = rvRecSpec(),
     rows = (sp && sp.rows) || [],
     hasIns = rows.some(r => +r.ins1 || +r.ins2),
@@ -16175,9 +16239,7 @@ function rvRecInsGroups() {
     }
     m.set(k, o);
   });
-  const people = [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  insXApply(people, rvRec.name);
-  return people.length ? [{ name: rvRec.name, people }] : [];
+  return { name: rvRec.name, src: '처리 현황 기록', people: [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
 }
 const RV_TAB = { info: '강사 정보', days: '월별 수업 일수', ins: '보험료 집계', acq: '취득신고' };
 function rvRecRender() {
@@ -16185,7 +16247,7 @@ function rvRecRender() {
   const btns = (ins = false) =>
     `${ins ? '<button type="button" data-rvact="ins">보험료 집계 보기</button>' : ''}<button type="button" class="ghost" data-rvact="les">수업 입력하기</button><button type="button" class="ghost" data-rvact="stat">처리 현황에서 보기</button>`;
   if (mode === 'ins') {
-    const groups = rvRecInsGroups(),
+    const groups = insGroupsNow(),
       people = groups.flatMap(g => g.people),
       nDiff = people.filter(p => insRecHtml(p, insOf(p))).length;
     if (groups.length) renderIns(groups, '처리 현황 기록');

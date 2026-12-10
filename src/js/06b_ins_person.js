@@ -64,12 +64,14 @@ function insBookExtra(wbk) {
   });
   return { jumin, main, sub };
 }
-// 지금 보험료 집계 화면의 자료에서 번호·역할을 찾을 곳: 책(취합 파일들 또는 지금 자료) · 처리 현황 기록 줄 · 이 사업의 모든 강사 명부
+// 지금 보험료 집계 화면의 자료에서 번호·역할을 찾을 곳: 책(취합 파일들, 또는 지금 자료 + 이 달 전체 보기의 다른 기안들) · 처리 현황 기록 줄 · 이 사업의 모든 강사 명부
 function insPsSources() {
   const rec = !insFiles.length && rvRecOn();
   const works = typeof wsReady !== 'undefined' && wsReady ? wsBizList().map(w => (w.id === wsets.cur ? work : w.work)) : [work];
   return {
-    books: insFiles.length ? insFiles.map(f => f.extra).filter(Boolean) : wb && !rec ? [insBookExtra(wb)] : [],
+    books: insFiles.length
+      ? insFiles.map(f => f.extra).filter(Boolean)
+      : [...(wb && !rec ? [insBookExtra(wb)] : []), ...(insAllOn() ? (insAllOthers() || []).map(o => o.extra) : [])],
     recRows: rec ? (rvRecSpec() || {}).rows || [] : [],
     rosters: works.flatMap(W => (W && W.roster) || [])
   };
@@ -77,7 +79,7 @@ function insPsSources() {
 // 개인식별번호: 책의 강사 정보 → 없으면 명부에서 같은 이름(번호가 하나로 정해질 때만). 못 찾으면 { j:'', why }
 function insPsJumin(name, S) {
   const k = exactName(name),
-    b = S.books.find(x => x.jumin.has(k));
+    b = S.books.find(x => x.jumin.get(k)); // 동명이인이라 비워 둔 번호('')는 건너뜀
   if (b) return { j: b.jumin.get(k) };
   const found = insPsUniq(S.rosters.filter(r => exactName(r.name) === dn(k)).map(r => jkey(r.jumin))).filter(j => j.length === 13);
   return found.length === 1 ? { j: found[0] } : { j: '', why: found.length ? '동명이인' : '명부에 번호 없음' };
@@ -192,7 +194,7 @@ function exportInsPerson() {
     const btn = d.querySelector('#tmOk');
     busyBtn(btn);
     try {
-      const label = bundles.length === 1 ? opt.gian[bundles[0].name] : '취합';
+      const label = bundles.length === 1 ? opt.gian[bundles[0].name] : insAllOn() ? '전체 기안' : '취합';
       const name = await insPsSave(insPsPeople(groups, opt), `강사보험료 개인별 현황표_${y}년 ${m}월_${label}`, t => (btn.textContent = t));
       d.close();
       showMsg(`「${name}」(으)로 저장했습니다 · 강사 ${nAll}명${miss.length ? ` · 개인식별번호 빈칸 ${miss.length}명` : ''}`);

@@ -16,7 +16,7 @@ try:
     print('집계 가: 합산 후 절삭', r[0], '| 기안별', r[1], '| 나 고용(합산):', r[2])
     pg.evaluate(f"setMode('ins'); renderIns([{{name:'집합', people:[{A},{B},{C}]}}])")
     t = pg.inner_text('#paper')
-    print('brk:', '이 기안 400,000 (산재 1,060) + 아산 240,000 (산재 630) → 합산 후 절삭 산재 1,700' in t, '| no warn:', '합산하면 고용보험' not in t)
+    print('brk:', '이 기안 400,000 (산재 1,060)\n+ 아산 240,000 (산재 630)\n→ 합산 후 절삭 산재 1,700' in t, '| no warn:', '합산하면 고용보험' not in t)
     print('row 가:', pg.evaluate("document.querySelector('#paper table.m-ins tbody tr').children[7].innerText"))
     x = pg.evaluate(f"""(()=>{{const w=new ExcelJS.Workbook(); const ws=fillInsSheet(w,[{{name:'집합', people:[{A},{B},{C}]}}]);
       const v=k=>ws.getCell(k).value; return [v('I10').result, v('I10').formula, v('G11').result, v('I13').result]}})()""")

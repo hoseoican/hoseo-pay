@@ -196,25 +196,25 @@ function fillInfoSheet(wbx, d) {
 
 /* ---------- 여러 항목을 엑셀 한 파일(시트별)로 저장 ---------- */
 // 보험료 산출: 취합한 파일이 있으면 그것, 없으면 불러온 파일의 보험료 산출 양식 시트
+// 지금 기안 하나의 보험료 묶음(다른 기안 합산 전): 처리 현황 기록만 있는 달이면 그 기록, 아니면 지금 자료의 보험료 산출 양식 시트
+function insCurGroup() {
+  if (rvRecOn()) return rvRecGroup();
+  const res = wb && parseInsBook(wb);
+  if (!res || !res.people.length) return null;
+  const name = singleGroupName();
+  const people = adjustPeople(res.people, insAdjust())
+    .map(p => ({ name: p.name, amt: p.amt, from: [name] }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  return { name, people, src: srcInternal ? '입력 자료' : '불러온 파일' };
+}
+// 이 기안의 보험료 묶음들(통합 저장·보험료 집계 「이 기안만」): 취합 파일이 있으면 그것, 없으면 지금 기안 + 고른 다른 기안 합산
 function getInsGroups() {
-  if (!insFiles.length && rvRecOn()) return { groups: rvRecInsGroups(), src: '처리 현황 기록' }; // 기록만 있는 달
-  let groups = null,
-    src = '';
   if (insFiles.length) {
-    groups = buildIns();
-    src = '취합 파일';
-  } else if (wb) {
-    const res = parseInsBook(wb);
-    if (res && res.people.length) {
-      const gname = singleGroupName();
-      const people = adjustPeople(res.people, insAdjust())
-        .map(p => ({ name: p.name, amt: p.amt, from: [gname] }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-      insXApply(people, gname); // 다른 기안 강사료 합산(고른 기안에 같은 이름이 있으면 금액을 더함)
-      groups = [{ name: gname, people }];
-      src = srcInternal ? '입력 자료' : '불러온 파일';
-    }
+    const groups = buildIns();
+    return { groups: groups.length ? groups : null, src: '취합 파일' };
   }
-  groups = (groups || []).filter(g => g.people.length);
-  return { groups: groups.length ? groups : null, src };
+  const g = insCurGroup();
+  if (!g || !g.people.length) return { groups: null, src: g ? g.src : '' };
+  insXApply(g.people, g.name); // 다른 기안 강사료 합산(고른 기안에 같은 이름이 있으면 금액을 더함)
+  return { groups: [{ name: g.name, people: g.people }], src: g.src };
 }

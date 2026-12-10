@@ -764,15 +764,16 @@ function insXKey() {
     return '';
   }
 }
-function insXOn() {
-  return !isFee() && !insFiles.length && !!(typeof gianCurName === 'function' && gianCurName());
+// 같은 달 다른 기안을 볼 수 있는가(강사료 · 취합 파일 없음 · 지금 기안이 있음). 시작하는 중에는 false
+function insXAvail() {
+  try {
+    return !isFee() && !insFiles.length && !!gianCurName();
+  } catch (e) {
+    return false;
+  }
 }
-async function insXLoad(key) {
-  if (insXCache[key] || insXBusy === key) return;
-  insXBusy = key;
-  const [b, ym, cur] = key.split('|'),
-    M = +ym.slice(5),
-    out = [];
+// 그 달 자료가 있는 기안 이름들(수기 수업·처리 현황 기록·엑셀 기안 파일). cur와 보험료 제외 기안은 뺌
+async function insGianNames(b, ym, cur) {
   const names = new Set();
   try {
     const H = await histLoad();
@@ -785,48 +786,67 @@ async function insXLoad(key) {
       if (((w.work || {}).lessons || {})[ym]) names.add(w.name);
     });
   }
-  drafts.filter(d => d.biz === b && rvMonthOfDraft(d) === M).forEach(d => names.add(d.name));
+  drafts.filter(d => d.biz === b && rvMonthOfDraft(d) === +ym.slice(5)).forEach(d => names.add(d.name));
   names.delete(cur);
-  [...names].forEach(n => insSkipOf(b, ym, n) && names.delete(n)); // 보험료 제외 기안은 합산하지 않음
-  for (const nm of [...names].sort((x, y) => x.localeCompare(y, 'ko'))) {
-    const amt = new Map();
-    let src = '';
-    const add = (n, v) => {
-      const k = exactName(n);
-      if (!k || !v) return;
-      amt.set(k, (amt.get(k) || 0) + v);
-    };
-    const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === nm) : null;
-    const L = w ? ((w.work || {}).lessons || {})[ym] || [] : [];
-    if (L.some(lesHas)) {
-      L.forEach(x => {
-        if (!lesHas(x)) return;
-        const c = lesCalc(x);
-        if (hasName(x.name)) add(x.name, c.tot);
-        if (c.hasSub) add(x.sName, c.sTot);
-      });
-      src = '수기';
-    } else {
-      const g = HIST && HIST.groups[histKey(b, 'lec', ym)],
-        sp = g && g.specs ? g.specs[nm] : null;
-      if (sp && (sp.rows || []).length) {
-        sp.rows.forEach(r => add(r.name, +r.amt || 0));
-        src = '처리 현황 기록';
-      } else {
-        const d = drafts
-          .filter(x => x.biz === b && x.name === nm && rvMonthOfDraft(x) === M)
-          .sort((p, q) => (q.at || '').localeCompare(p.at || ''))[0];
-        if (d) {
-          try {
-            const buf = await idb.get('dbuf:' + d.id);
-            const res = buf && parseInsBook(XLSX.read(buf, { type: 'array' }));
-            (res ? res.people : []).forEach(p => add(p.name, p.amt));
-            src = '엑셀';
-          } catch (e) {}
-        }
-      }
-    }
-    if (amt.size) out.push({ name: nm, src, amt });
+  return [...names].filter(n => !insSkipOf(b, ym, n)).sort((x, y) => x.localeCompare(y, 'ko'));
+}
+// 그 달 기안 하나의 강사별 금액(amt)과 번호·역할(extra, insBookExtra와 같은 모양): 수기 기안 그 달 수업 → 처리 현황 기록 → 그 달 엑셀 기안 파일
+async function insGianLoad(b, ym, nm) {
+  const amt = new Map(),
+    extra = { jumin: new Map(), main: new Set(), sub: new Set() };
+  const add = (n, v, role) => {
+    const k = exactName(n);
+    if (!k || !v) return;
+    amt.set(k, (amt.get(k) || 0) + v);
+    if (role) extra[role].add(k);
+  };
+  const w = typeof wsReady !== 'undefined' && wsReady ? wsBizList().find(x => x.name === nm) : null,
+    L = w ? ((w.work || {}).lessons || {})[ym] || [] : [];
+  if (L.some(lesHas)) {
+    L.filter(lesHas).forEach(x => {
+      const c = lesCalc(x);
+      if (hasName(x.name)) add(x.name, c.tot, 'main');
+      if (c.hasSub) add(x.sName, c.sTot, 'sub');
+    });
+    ((w.work || {}).roster || []).forEach(r => {
+      const k = exactName(r.name),
+        j = jkey(r.jumin);
+      if (j.length === 13) extra.jumin.set(k, extra.jumin.has(k) && extra.jumin.get(k) !== j ? '' : j); // 동명이인은 비움
+    });
+    return { name: nm, src: '수기', amt, extra };
+  }
+  const g = HIST && HIST.groups[histKey(b, 'lec', ym)],
+    sp = g && g.specs ? g.specs[nm] : null;
+  if (sp && (sp.rows || []).length) {
+    sp.rows.forEach(r => {
+      const kind = r.kind || ''; // 기록의 역할: '주강사' · '보조강사' · '주강사·보조강사'
+      add(r.name, +r.amt || 0, /보조/.test(kind) ? 'sub' : 'main');
+      if (/보조/.test(kind) && /주강사/.test(kind)) extra.main.add(exactName(r.name));
+    });
+    return { name: nm, src: '처리 현황 기록', amt, extra };
+  }
+  const d = drafts
+    .filter(x => x.biz === b && x.name === nm && rvMonthOfDraft(x) === +ym.slice(5))
+    .sort((p, q) => (q.at || '').localeCompare(p.at || ''))[0];
+  try {
+    const buf = d && (await idb.get('dbuf:' + d.id)),
+      wbk = buf && XLSX.read(buf, { type: 'array' }),
+      res = wbk && parseInsBook(wbk);
+    (res ? res.people : []).forEach(p => add(p.name, p.amt));
+    return { name: nm, src: '엑셀', amt, extra: wbk ? insBookExtra(wbk) : extra };
+  } catch (e) {
+    return { name: nm, src: '', amt, extra };
+  }
+}
+// 같은 달 다른 기안들을 읽어 insXCache[key]에(「다른 기안 강사료 합산」과 「이 달 전체 기안」 보기가 함께 씀)
+async function insXLoad(key) {
+  if (insXCache[key] || insXBusy === key) return;
+  insXBusy = key;
+  const [b, ym, cur] = key.split('|'),
+    out = [];
+  for (const nm of await insGianNames(b, ym, cur)) {
+    const g = await insGianLoad(b, ym, nm);
+    if (g.amt.size) out.push(g);
   }
   insXCache[key] = out;
   insXBusy = '';
@@ -834,7 +854,7 @@ async function insXLoad(key) {
   else insXDraw();
 }
 function insXApply(people, gname) {
-  if (!insXOn()) return;
+  if (!insXAvail()) return;
   const key = insXKey(),
     sel = insXSel[key] || [],
     list = insXCache[key];
@@ -858,16 +878,7 @@ function insXDraw() {
   if (!el) return;
   if (mode === 'ins' && insXLastMode !== 'ins') insXCache = {}; // 보험료 탭에 들어올 때마다 다른 기안 금액을 새로 읽음
   insXLastMode = mode;
-  const show =
-    mode === 'ins' &&
-    !printing &&
-    (() => {
-      try {
-        return insXOn();
-      } catch (e) {
-        return false;
-      }
-    })();
+  const show = mode === 'ins' && !printing && insXAvail() && !insAllOn(); // 이 달 전체 기안 보기에서는 모든 기안이 이미 합쳐져 있음
   el.hidden = !show;
   if (!show) {
     el.innerHTML = '';
@@ -985,8 +996,8 @@ function rvRecSpec() {
   const g = HIST && HIST.groups[histKey(biz, 'lec', rvRec.ym)];
   return (g && g.specs && g.specs[rvRec.name]) || null;
 }
-// 보험료 집계용 사람 목록: 기록의 청구액(같은 이름은 합침), 기록에 보험료가 있으면 rec로 비교
-function rvRecInsGroups() {
+// 보험료 집계용 묶음(다른 기안 합산 전): 기록의 청구액(같은 이름은 합침), 기록에 보험료가 있으면 rec로 비교
+function rvRecGroup() {
   const sp = rvRecSpec(),
     rows = (sp && sp.rows) || [],
     hasIns = rows.some(r => +r.ins1 || +r.ins2),
@@ -1002,9 +1013,7 @@ function rvRecInsGroups() {
     }
     m.set(k, o);
   });
-  const people = [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  insXApply(people, rvRec.name);
-  return people.length ? [{ name: rvRec.name, people }] : [];
+  return { name: rvRec.name, src: '처리 현황 기록', people: [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
 }
 const RV_TAB = { info: '강사 정보', days: '월별 수업 일수', ins: '보험료 집계', acq: '취득신고' };
 function rvRecRender() {
@@ -1012,7 +1021,7 @@ function rvRecRender() {
   const btns = (ins = false) =>
     `${ins ? '<button type="button" data-rvact="ins">보험료 집계 보기</button>' : ''}<button type="button" class="ghost" data-rvact="les">수업 입력하기</button><button type="button" class="ghost" data-rvact="stat">처리 현황에서 보기</button>`;
   if (mode === 'ins') {
-    const groups = rvRecInsGroups(),
+    const groups = insGroupsNow(),
       people = groups.flatMap(g => g.people),
       nDiff = people.filter(p => insRecHtml(p, insOf(p))).length;
     if (groups.length) renderIns(groups, '처리 현황 기록');

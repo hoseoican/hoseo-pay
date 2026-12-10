@@ -573,7 +573,7 @@
   #insX label:hover { background: #FBF6F6; } #insX label.dis { color: var(--mute); cursor: default; } #insX label.dis:hover { background: none; }
   #insX .ix-ov { color: #89171A; font-weight: 600; } #insX .ix-src { color: var(--mute); font-size: 12px; }
   #insX .ix-none { font-size: 12.5px; color: var(--mute); }
-  .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; }
+  .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; white-space: normal; word-break: keep-all; line-height: 1.35; }
   .stat .st-mix { display: block; margin-top: 1px; font-size: 11px; font-weight: 600; color: #B54708; cursor: help; white-space: nowrap; }
   #tmDlg.per.insps { width: min(640px, 94vw); }
   dialog.insps .ip-t td:first-child { white-space: nowrap; }
@@ -587,7 +587,7 @@
   dialog.insps .pr-row label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
   dialog.insps .ip-miss { margin: 10px 0 0; padding: 8px 11px; border-radius: 8px; background: #FFFAEB; border: 1px solid #FEDF89; font-size: 12.5px; color: #7A2E0E; line-height: 1.6; }
   dialog.insps .ip-warn { margin: 10px 0 12px; font-size: 12.5px; color: #B42318; }
-  .insx-brk.insx-warn { color: #B54708; white-space: normal; word-break: keep-all; }
+  .insx-brk.insx-warn { color: #B54708; }
   .rv-rec { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 10px; font-size: 13px; color: #7A2E0E; }
   .rv-rec b { color: #B54708; } .rv-rec span { flex: 1; min-width: 280px; } .rv-rec em { font-style: normal; font-weight: 700; color: #B42318; }
   .rv-rec button { padding: 6px 12px; font-size: 12.5px; }
