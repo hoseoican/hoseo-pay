@@ -230,7 +230,6 @@ function render() {
   revFlow();
   rvMonths();
   insXDraw();
-  insViewDraw();
   updCloseBtn();
   msg.style.color = '';
   lastDays = null;

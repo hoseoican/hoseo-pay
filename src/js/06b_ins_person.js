@@ -64,14 +64,14 @@ function insBookExtra(wbk) {
   });
   return { jumin, main, sub };
 }
-// 지금 보험료 집계 화면의 자료에서 번호·역할을 찾을 곳: 책(취합 파일들, 또는 지금 자료 + 이 달 전체 보기의 다른 기안들) · 처리 현황 기록 줄 · 이 사업의 모든 강사 명부
+// 지금 보험료 집계 화면의 자료에서 번호·역할을 찾을 곳: 책(취합 파일들, 또는 지금 자료 + 고른 다른 기안들) · 처리 현황 기록 줄 · 이 사업의 모든 강사 명부
 function insPsSources() {
   const rec = !insFiles.length && rvRecOn();
   const works = typeof wsReady !== 'undefined' && wsReady ? wsBizList().map(w => (w.id === wsets.cur ? work : w.work)) : [work];
   return {
     books: insFiles.length
       ? insFiles.map(f => f.extra).filter(Boolean)
-      : [...(wb && !rec ? [insBookExtra(wb)] : []), ...(insAllOn() ? (insAllOthers() || []).map(o => o.extra) : [])],
+      : [...(wb && !rec ? [insBookExtra(wb)] : []), ...insXPicked().map(o => o.extra)],
     recRows: rec ? (rvRecSpec() || {}).rows || [] : [],
     rosters: works.flatMap(W => (W && W.roster) || [])
   };

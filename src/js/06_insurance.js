@@ -196,7 +196,7 @@ function syncSingleGroupBox() {
   const box = $('flist');
   if (insFiles.length) return;
   if (!wb || insAllOn()) {
-    box.innerHTML = ''; // 이 달 전체 기안 보기에서는 묶음 이름이 기안 이름이라 그룹명 칸이 필요 없음
+    box.innerHTML = ''; // 이 달 전체 기안(다른 기안 모두 선택)에서는 묶음 이름이 기안 이름이라 그룹명 칸이 필요 없음
     return;
   }
   const key = singleKey(),
@@ -300,15 +300,15 @@ function insBrkHtml(c) {
 // 처리 현황 기록의 보험료(p.rec)와 이 기안 몫 계산이 다르면 알림
 function insRecHtml(p, c) {
   if (!p.rec) return '';
-  const own = c.parts ? (c.parts.find(x => x.self) || c.parts[0]).c : c; // 이 달 전체 보기에서는 그 사람이 속한(처음 나온) 기안
+  const own = c.parts ? (c.parts.find(x => x.self) || c.parts[0]).c : c; // 여러 기안 묶음에서는 그 사람이 속한(처음 나온) 기안
   if (p.rec.i === own.i && p.rec.g === own.g) return '';
   const t = (r, k) => `산재 ${fmtN(r.i)}${r.g || own.g ? ` · 고용 ${fmtN(r.g)}` : ''}`;
   return `<div class="insx-brk insx-warn" title="처리 현황 기록의 보험료가 이 기안 계산과 다릅니다">기록 ${t(p.rec)}<br>계산 ${t(own)}</div>`;
 }
 const GROUP_FILL = ['FFD9E1F2', 'FFE2EFDA', 'FFDDEBF7', 'FFFFF2CC', 'FFFCE4D6', 'FFDFCFE7', 'FFCCFFCC', 'FFFFCCCC'];
 
-// 보험료 집계 화면에 보이는 묶음들: 취합 파일 → 이 달 전체 기안 보기 → 이 기안만
-const insGroupsNow = () => (insFiles.length ? buildIns() : insAllOn() ? insAllGroups() : getInsGroups().groups || []);
+// 보험료 집계 화면에 보이는 묶음들: 취합 파일 → 이 기안 + 고른 다른 기안 → 이 기안만
+const insGroupsNow = () => (insFiles.length ? buildIns() : insSelOn() ? insSelGroups() : getInsGroups().groups || []);
 function renderIns(gOverride, srcLabel) {
   const paper = $('paper'),
     msg = $('msg');
@@ -368,7 +368,7 @@ function renderIns(gOverride, srcLabel) {
     <tbody>${html}</tbody></table>`;
   const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1);
   msg.textContent =
-    `${insFiles.length ? insFiles.length + '개 파일 집계' : insAllOn() ? insAllLabel() : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
+    `${insFiles.length ? insFiles.length + '개 파일 집계' : insSelOn() ? insSelLabel() : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
     (merged.length
       ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 합산 후 원단위 절삭): ` +
         merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ')
@@ -390,7 +390,7 @@ async function exportIns() {
   const wbx = new ExcelJS.Workbook();
   wbx.calcProperties.fullCalcOnLoad = true; // 열 때 엑셀이 수식을 다시 계산
   const ws = fillInsSheet(wbx, groups);
-  // 파일 이름: 이 달 전체 보기·기록만 있는 달은 그 달(·기안) 이름으로 고정
+  // 파일 이름: 이 달 전체 기안(모두 선택)·기록만 있는 달은 그 달(·기안) 이름으로 고정
   const all = !insFiles.length && insAllOn(),
     rec = !insFiles.length && rvRecOn();
   const name = all

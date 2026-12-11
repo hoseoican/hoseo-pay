@@ -838,7 +838,7 @@ async function insGianLoad(b, ym, nm) {
     return { name: nm, src: '', amt, extra };
   }
 }
-// 같은 달 다른 기안들을 읽어 insXCache[key]에(「다른 기안 강사료 합산」과 「이 달 전체 기안」 보기가 함께 씀)
+// 같은 달 다른 기안들을 읽어 insXCache[key]에(「다른 기안 강사료 합산」 목록과 보험료 집계 묶음이 함께 씀)
 async function insXLoad(key) {
   if (insXCache[key] || insXBusy === key) return;
   insXBusy = key;
@@ -873,12 +873,15 @@ function insXApply(people, gname) {
   });
 }
 var insXLastMode = '';
+// 목록 안내(ⓘ)
+const insXTip = `<span class="hint tip" tabindex="0">고른 기안은 보험료 집계에 함께<i class="ti">i</i><span class="tipbody">고른 기안의 강사가 보험료 집계에 <b>기안 이름 묶음</b>으로 함께 나옵니다. 여러 기안에 나온 강사는 한 줄로 합쳐 <b>합산 후 원단위 절삭</b>하고, 이름 아래에 기안별 금액을 보여 줍니다.<br><b>모두 선택</b>하면 이 달 전체 기안을 기안 이름 순으로 모읍니다(어느 기안에서 열어도 같은 순서).<br>「보험료 산출서 저장」·「개인별 현황표 저장」은 화면 그대로 저장합니다. 통합 저장은 이 기안 강사만 넣고, 겹치는 강사는 합산 금액으로 넣습니다.<br>다른 기안 자료는 수기 입력 수업 → 처리 현황 기록 → 불러온 엑셀 기안 파일 순으로 찾습니다. 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다. 고른 기안은 기안·달마다 기억합니다.</span></span>`;
+// 「다른 기안 강사료 합산」 목록: 같은 달 다른 기안을 고르면 보험료 집계에 기안별 묶음으로 함께 나옴(insSelGroups). 모두 고르면 이 달 전체 기안
 function insXDraw() {
   const el = $('insX');
   if (!el) return;
   if (mode === 'ins' && insXLastMode !== 'ins') insXCache = {}; // 보험료 탭에 들어올 때마다 다른 기안 금액을 새로 읽음
   insXLastMode = mode;
-  const show = mode === 'ins' && !printing && insXAvail() && !insAllOn(); // 이 달 전체 기안 보기에서는 모든 기안이 이미 합쳐져 있음
+  const show = mode === 'ins' && !printing && insXAvail();
   el.hidden = !show;
   if (!show) {
     el.innerHTML = '';
@@ -888,8 +891,10 @@ function insXDraw() {
     list = insXCache[key],
     sel = insXSel[key] || [],
     [, ym] = key.split('|');
+  const head = (note, btns) =>
+    `<div class="ix-h"><b>다른 기안 강사료 합산</b>${btns ? insXTip : ''}<span>${note}</span>${btns ? `<span class="ix-btns"><button type="button" class="ghost" data-ixall="1">모두 선택</button><button type="button" class="ghost" data-ixall="0">모두 해제</button></span>` : ''}</div>`;
   if (!list) {
-    el.innerHTML = `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>같은 달 다른 기안을 찾는 중…</span></div>`;
+    el.innerHTML = head('같은 달 다른 기안을 찾는 중…');
     insXLoad(key);
     return;
   }
@@ -898,29 +903,49 @@ function insXDraw() {
     const res = rvRecOn() ? { people: (rvRecSpec() || {}).rows || [] } : wb && parseInsBook(wb);
     (res ? res.people : []).forEach(p => mine.add(exactName(p.name)));
   } catch (e) {}
-  const rows = list.map(o => {
-    const ov = [...o.amt.keys()].filter(k => mine.has(k)).length;
-    return { o, ov };
-  });
-  el.innerHTML =
-    `<div class="ix-h"><b>다른 기안 강사료 합산</b><span>${ymText(ym)} · 같은 강사가 다른 기안에도 있으면 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭)</span></div>` +
-    (rows.length
-      ? `<div class="ix-l">${rows.map(({ o, ov }) => `<label class="${ov ? '' : 'dis'}"><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) && ov ? ' checked' : ''}${ov ? '' : ' disabled'}>${esc(o.name)} ${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : '<span>· 겹치는 강사 없음</span>'}<span class="ix-src">· ${esc(o.src)}</span></label>`).join('')}</div>`
-      : `<div class="ix-none">같은 달에 다른 기안 자료가 없습니다.</div>`);
+  const picked = list.filter(o => sel.includes(o.name)).length,
+    state = !picked ? '' : picked === list.length ? ' · <b class="ix-ov">모두 선택: 이 달 전체 기안</b>' : ` · <b class="ix-ov">${picked}개 선택</b>`;
+  el.innerHTML = list.length
+    ? head(`${ymText(ym)}${state}`, true) +
+      `<div class="ix-l">${list
+        .map(o => {
+          const ov = [...o.amt.keys()].filter(k => mine.has(k)).length;
+          return `<label><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) ? ' checked' : ''}>${esc(o.name)}<span class="ix-src">강사 ${o.amt.size}명</span>${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : ''}<span class="ix-src">${esc(o.src)}</span></label>`;
+        })
+        .join('')}</div>`
+    : head(ymText(ym)) + `<div class="ix-none">같은 달에 다른 기안 자료가 없습니다.</div>`;
+}
+function insXSetSel(names) {
+  const key = insXKey();
+  insXSel[key] = names;
+  lsSet('insXSel', JSON.stringify(insXSel));
+  render();
+  const n = insXPicked().length;
+  showMsg(
+    !n
+      ? '다른 기안 합산을 껐습니다. 이 기안 강사만 보입니다.'
+      : insAllOn()
+        ? `이 달 전체 기안 ${n + 1}개를 기안 이름 순으로 모았습니다. 같은 강사는 합산 후 원단위 절삭합니다.`
+        : `${names.map(x => `「${x}」`).join(', ')} 강사를 함께 보여 줍니다. 같은 강사는 합산 후 원단위 절삭합니다.`
+  );
 }
 $('insX').addEventListener('change', e => {
   const x = e.target.closest('[data-ix]');
   if (!x) return;
-  const key = insXKey(),
-    cur = new Set(insXSel[key] || []);
+  const cur = new Set(insXSel[insXKey()] || []);
   if (x.checked) cur.add(x.dataset.ix);
   else cur.delete(x.dataset.ix);
-  insXSel[key] = [...cur];
-  lsSet('insXSel', JSON.stringify(insXSel));
-  render();
-  showMsg(
-    cur.size ? `${[...cur].map(n => `「${n}」`).join(', ')} 강사료를 합해 보험료를 산정합니다(합산 후 원단위 절삭).` : '다른 기안 합산을 껐습니다.'
-  );
+  insXSetSel([...cur]);
+});
+$('insX').addEventListener('click', e => {
+  const btn = e.target.closest('[data-ixall]');
+  if (!btn) return;
+  const list = insXCache[insXKey()] || [];
+  if (btn.dataset.ixall === '1') return insXSetSel(list.map(o => o.name));
+  const n = insXPicked().length;
+  if (!n) return;
+  if (n > 1 && !confirm(`고른 기안 ${n}개를 모두 해제할까요?\n보험료 집계에 이 기안 강사만 남습니다.`)) return;
+  insXSetSel([]);
 });
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
    수기 기안 = 그 달 수업(work.ym), 엑셀 기안 = 같은 이름으로 불러온 그 달 파일(파일 이름의 ○월), 기록만 있는 달 = 처리 현황 그 달 */

@@ -566,12 +566,14 @@
   .flow[hidden] { display: none; }
   @media print { .flow, #gianBar, #rvMonths, #insX { display: none !important; } }
   #insX { margin: 0 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
-  #insX .ix-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-  #insX .ix-h b { font-size: 14px; color: var(--hs-d); } #insX .ix-h span { font-size: 12.5px; color: var(--mute); }
+  #insX .ix-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  #insX .ix-h > b { font-size: 14px; color: var(--hs-d); } #insX .ix-h > span { font-size: 12.5px; color: var(--mute); }
   #insX .ix-l { display: flex; flex-direction: column; gap: 4px; }
   #insX label { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
-  #insX label:hover { background: #FBF6F6; } #insX label.dis { color: var(--mute); cursor: default; } #insX label.dis:hover { background: none; }
+  #insX label:hover { background: #FBF6F6; }
+  #insX label > span::before { content: '·'; margin-right: 6px; color: var(--line); }
   #insX .ix-ov { color: #89171A; font-weight: 600; } #insX .ix-src { color: var(--mute); font-size: 12px; }
+  #insX .ix-btns { margin-left: auto; display: flex; gap: 6px; } #insX .ix-btns button { padding: 3px 10px; font-size: 12px; }
   #insX .ix-none { font-size: 12.5px; color: var(--mute); }
   .insx-brk { font-size: 11px; color: var(--mute); font-weight: 400; margin-top: 1px; white-space: normal; word-break: keep-all; line-height: 1.35; }
   .stat .st-mix { display: block; margin-top: 1px; font-size: 11px; font-weight: 600; color: #B54708; cursor: help; white-space: nowrap; }
