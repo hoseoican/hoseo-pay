@@ -1225,7 +1225,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.11';
+const APP_VERSION = '2026.12.14';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -1673,6 +1673,11 @@ let linkedOff = new Set(); // 강사정보 해제에 따라 자동으로 해제�
 let forcedOn = new Set(); // 0원이 되어 자동 제외됐지만 직접 다시 체크한 강사정보 행
 let loadedFname = '';
 const exactName = v => String(v ?? '').trim(); // 띄어쓰기까지 정확히 비교 (앞뒤 공백만 제거)
+// 같은 사람인지 볼 때(여러 기안 보험료 합산): 겉보기에 같은 이름이면 같게 — 글자 조합 방식(PDF·맥에서 온 자모 분리 등)을 맞추고 띄어쓰기·보이지 않는 글자를 뺌
+const sameName = v =>
+  String(v ?? '')
+    .normalize('NFC')
+    .replace(/[\s\u00a0\u200b-\u200f\u2060\ufeff]/g, '');
 
 /* 강사별 수업일수 = 월별 수업 일수 시트에서 그 강사(주강사·보조강사)의 서로 다른 수업 날짜 수 (체크 해제한 수업 제외) */
 function dayCountMap() {
@@ -3452,8 +3457,8 @@ function singleGroupName(nm) {
 function syncSingleGroupBox() {
   const box = $('flist');
   if (insFiles.length) return;
-  if (!wb || insAllOn()) {
-    box.innerHTML = ''; // 이 달 전체 기안(다른 기안 모두 선택)에서는 묶음 이름이 기안 이름이라 그룹명 칸이 필요 없음
+  if (!wb) {
+    box.innerHTML = '';
     return;
   }
   const key = singleKey(),
@@ -3488,9 +3493,10 @@ function insMergeGroups(groups) {
     out = groups.map(g => ({ name: g.name, people: [] }));
   groups.forEach((g, gi) =>
     g.people.forEach(p => {
-      const k = exactName(p.name),
+      const k = sameName(p.name),
         o = seen.get(k);
       if (o) {
+        if (exactName(o.name) !== k && exactName(p.name) === k) o.name = p.name; // 보이는 이름은 깨끗한 쪽(보이지 않는 글자·띄어쓰기 없는 것)으로
         o.amt += p.amt;
         o.parts.push({ g: g.name, amt: p.amt });
         if (!o.from.includes(g.name)) o.from.push(g.name);
@@ -3564,8 +3570,8 @@ function insRecHtml(p, c) {
 }
 const GROUP_FILL = ['FFD9E1F2', 'FFE2EFDA', 'FFDDEBF7', 'FFFFF2CC', 'FFFCE4D6', 'FFDFCFE7', 'FFCCFFCC', 'FFFFCCCC'];
 
-// 보험료 집계 화면에 보이는 묶음들: 취합 파일 → 이 기안 + 고른 다른 기안 → 이 기안만
-const insGroupsNow = () => (insFiles.length ? buildIns() : insSelOn() ? insSelGroups() : getInsGroups().groups || []);
+// 보험료 집계 화면·산출서의 묶음: 취합 파일 → 이 기안(고른 다른 기안에 같은 강사가 있으면 합산, 이름 아래 기안별 세부내역)
+const insGroupsNow = () => (insFiles.length ? buildIns() : getInsGroups().groups || []);
 function renderIns(gOverride, srcLabel) {
   const paper = $('paper'),
     msg = $('msg');
@@ -3625,7 +3631,7 @@ function renderIns(gOverride, srcLabel) {
     <tbody>${html}</tbody></table>`;
   const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1);
   msg.textContent =
-    `${insFiles.length ? insFiles.length + '개 파일 집계' : insSelOn() ? insSelLabel() : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
+    `${insFiles.length ? insFiles.length + '개 파일 집계' : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
     (merged.length
       ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 합산 후 원단위 절삭): ` +
         merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ')
@@ -3647,17 +3653,14 @@ async function exportIns() {
   const wbx = new ExcelJS.Workbook();
   wbx.calcProperties.fullCalcOnLoad = true; // 열 때 엑셀이 수식을 다시 계산
   const ws = fillInsSheet(wbx, groups);
-  // 파일 이름: 이 달 전체 기안(모두 선택)·기록만 있는 달은 그 달(·기안) 이름으로 고정
-  const all = !insFiles.length && insAllOn(),
-    rec = !insFiles.length && rvRecOn();
-  const name = all
-    ? `${ymText(insAllYm())} 보험료 산출 양식(전체 기안)`
-    : rec
-      ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)`
-      : insFiles.length
-        ? '보험료 산출 양식(취합)'
-        : '보험료 산출 양식';
-  savedMsg(await saveWithGuide(wbx, ws, name, all || rec));
+  // 파일 이름: 기록만 있는 달은 그 달·기안 이름으로 고정
+  const rec = !insFiles.length && rvRecOn();
+  const name = rec
+    ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)`
+    : insFiles.length
+      ? '보험료 산출 양식(취합)'
+      : '보험료 산출 양식';
+  savedMsg(await saveWithGuide(wbx, ws, name, rec));
 }
 
 function fillInsSheet(wbx, groups) {
@@ -3946,7 +3949,7 @@ function insPsYm() {
 
 /* --- 확인 창 --- */
 function exportInsPerson() {
-  const groups = insGroupsNow();
+  const groups = insPsGroups();
   if (!groups.length) return alert('보험료를 계산할 자료가 없습니다.');
   if (noZip()) return;
   const { y, m } = insPsYm(),
@@ -4153,15 +4156,14 @@ async function insPsSave(people, base, progress) {
   return name;
 }
 /* =====================================================================
-   보험료 집계 「다른 기안 강사료 합산」에서 고른 기안을 기안별 묶음으로 한 화면에
+   「다른 기안 강사료 합산」에서 고른 기안 → 개인별 현황표 묶음
    - 고르는 곳: 보험료 집계 위 「다른 기안 강사료 합산」 목록(insXDraw, 고른 것 insXSel[기안·달])
-   - 지금 기안은 화면 자료 그대로(insCurGroup), 다른 기안은 insXCache ← insGianLoad(수기 → 처리 현황 기록 → 엑셀)
-   - 여러 기안에 나온 강사는 한 줄로 합쳐 합산 후 원단위 절삭(insMergeGroups → insOf)
-   - 묶음 순서: 일부만 고르면 지금 기안이 맨 앞(겹치는 강사도 지금 기안 묶음에) + 고른 기안 이름 순
+   - 보험료 집계 화면·산출서는 이 기안만(getInsGroups: 고른 기안에 같은 강사가 있으면 합산 + 기안별 세부내역 insXApply)
+   - 개인별 현황표(insPsGroups)는 지금 기안(insCurGroup) + 고른 기안(insXCache ← insGianLoad)을 기안별 묶음으로
+     여러 기안에 나온 강사는 한 줄로 합쳐 합산 후 원단위 절삭(insMergeGroups — 같은 사람은 sameName으로 비교)
+   - 묶음 순서: 일부만 고르면 지금 기안이 맨 앞 + 고른 기안 이름 순
                모두 고르면 「이 달 전체 기안」: 모든 묶음을 기안 이름 순(어느 기안을 열어도 연번·파일이 같게)
    - 보험료 제외로 표시한 기안은 뺌(목록에도 안 나옴, 지금 기안이면 묶음에서 뺌)
-   - 「보험료 산출서 저장」·「개인별 현황표 저장」은 화면의 묶음(insGroupsNow)을 그대로 씀
-     통합 저장은 고른 것과 상관없이 이 기안 강사만(getInsGroups: 겹치는 강사 금액만 더함)
    ===================================================================== */
 const insAllYm = () => insXKey().split('|')[1]; // 'YYYY-MM'
 // 고른 다른 기안들(읽은 자료 중 고른 것만). 아직 읽기 전이면 읽기를 시작하고 [](다 읽으면 화면을 다시 그림)
@@ -4179,7 +4181,6 @@ const insAllOn = () => {
   const n = insXPicked().length;
   return n > 0 && n === (insXCache[insXKey()] || []).length;
 };
-const insSelLabel = () => (insAllOn() ? '이 달 전체 기안' : `이 기안 + 다른 기안 ${insXPicked().length}개`);
 function insSelGroups() {
   const all = insAllOn(),
     name = gianCurName(),
@@ -4189,6 +4190,8 @@ function insSelGroups() {
   const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
   return insMergeGroups(all ? [...cur, ...others].sort(byName) : [...cur, ...others.sort(byName)]);
 }
+// 개인별 현황표의 묶음: 취합 파일 → 이 기안 + 고른 다른 기안 → 이 기안만(보험료 집계와 같음)
+const insPsGroups = () => (insFiles.length ? buildIns() : insSelOn() ? insSelGroups() : insGroupsNow());
 lsDel('insView'); // 예전 「보기」 설정(이 기안만/이 달 전체 기안) → 목록의 [모두 선택]으로 바뀜
 /* =====================================================================
    대량청구 양식(산학): 「1.양식」 시트에 강사 정보를 채워 .xlsx로 저장 (매크로 제거)
@@ -13185,7 +13188,7 @@ function specMix(g) {
   specList(g).forEach(([gk, sp]) => {
     if (g.noIns && g.noIns[gk]) return; // 보험료 제외 기안은 합산하지 않음
     (sp.rows || []).forEach(r => {
-      const k = exactName(r.name);
+      const k = sameName(r.name);
       if (!k) return;
       const a = m.get(k) || [],
         e = a.find(x => x.gk === gk);
@@ -13202,7 +13205,7 @@ function specView(g, gk, sp) {
   return {
     ...sp,
     rows: sp.rows.map(r => {
-      const a = M.get(exactName(r.name));
+      const a = M.get(sameName(r.name));
       if (!a || a.length < 2) return r;
       const tot = sumOf(a, x => x.amt),
         C = insCalc(tot),
@@ -16068,13 +16071,20 @@ async function insXLoad(key) {
     out = [];
   for (const nm of await insGianNames(b, ym, cur)) {
     const g = await insGianLoad(b, ym, nm);
-    if (g.amt.size) out.push(g);
+    if (g.amt.size) out.push({ ...g, byKey: insByKey(g.amt) });
   }
   insXCache[key] = out;
   insXBusy = '';
   if (mode === 'ins') render();
   else insXDraw();
 }
+// 같은 사람 열쇠(sameName) → 금액(한 기안 안에서 겉보기 같은 이름은 더함)
+function insByKey(amt) {
+  const m = new Map();
+  amt.forEach((v, n) => m.set(sameName(n), (m.get(sameName(n)) || 0) + v));
+  return m;
+}
+// 보험료 집계(이 기안): 고른 다른 기안에 같은 강사가 있으면 금액을 더하고 기안별 세부내역(parts)을 남김
 function insXApply(people, gname) {
   if (!insXAvail()) return;
   const key = insXKey(),
@@ -16082,12 +16092,12 @@ function insXApply(people, gname) {
     list = insXCache[key];
   if (!sel.length || !list) return;
   people.forEach(p => {
-    const k = exactName(p.name);
+    const k = sameName(p.name);
     p.parts = [{ g: gname, amt: p.amt, self: true }];
     list
-      .filter(o => sel.includes(o.name) && o.amt.has(k))
+      .filter(o => sel.includes(o.name) && o.byKey.has(k))
       .forEach(o => {
-        const v = o.amt.get(k);
+        const v = o.byKey.get(k);
         p.amt += v;
         p.parts.push({ g: o.name, amt: v });
         if (!p.from.includes(o.name)) p.from.push(o.name);
@@ -16096,8 +16106,8 @@ function insXApply(people, gname) {
 }
 var insXLastMode = '';
 // 목록 안내(ⓘ)
-const insXTip = `<span class="hint tip" tabindex="0">고른 기안은 보험료 집계에 함께<i class="ti">i</i><span class="tipbody">고른 기안의 강사가 보험료 집계에 <b>기안 이름 묶음</b>으로 함께 나옵니다. 여러 기안에 나온 강사는 한 줄로 합쳐 <b>합산 후 원단위 절삭</b>하고, 이름 아래에 기안별 금액을 보여 줍니다.<br><b>모두 선택</b>하면 이 달 전체 기안을 기안 이름 순으로 모읍니다(어느 기안에서 열어도 같은 순서).<br>「보험료 산출서 저장」·「개인별 현황표 저장」은 화면 그대로 저장합니다. 통합 저장은 이 기안 강사만 넣고, 겹치는 강사는 합산 금액으로 넣습니다.<br>다른 기안 자료는 수기 입력 수업 → 처리 현황 기록 → 불러온 엑셀 기안 파일 순으로 찾습니다. 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다. 고른 기안은 기안·달마다 기억합니다.</span></span>`;
-// 「다른 기안 강사료 합산」 목록: 같은 달 다른 기안을 고르면 보험료 집계에 기안별 묶음으로 함께 나옴(insSelGroups). 모두 고르면 이 달 전체 기안
+const insXTip = `<span class="hint tip" tabindex="0">고른 기안에 같은 강사가 있으면 합산<i class="ti">i</i><span class="tipbody"><b>보험료 집계·보험료 산출서</b>: 이 기안 강사만 나옵니다. 고른 기안에 같은 강사가 있으면 강사료를 합해 한 줄로 <b>합산 후 원단위 절삭</b>하고, 이름 아래에 기안별 세부내역을 보여 줍니다. 이름은 띄어쓰기·보이지 않는 글자 차이를 무시하고 비교합니다.<br><b>개인별 현황표 저장</b>: 고른 기안의 강사까지 기안 이름 묶음으로 모두 넣습니다. <b>모두 선택</b>하면 이 달 전체 기안(기안 이름 순).<br><b>통합 저장</b>: 이 기안 강사만, 겹치는 강사는 합산 금액으로.<br>다른 기안 자료는 수기 입력 수업 → 처리 현황 기록 → 불러온 엑셀 기안 파일 순으로 찾습니다. 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다. 고른 기안은 기안·달마다 기억합니다.</span></span>`;
+// 「다른 기안 강사료 합산」 목록: 같은 달 다른 기안을 고르면 보험료 집계는 겹치는 강사 합산(insXApply), 개인별 현황표는 기안별 묶음으로 함께(insPsGroups). 모두 고르면 이 달 전체 기안
 function insXDraw() {
   const el = $('insX');
   if (!el) return;
@@ -16123,7 +16133,7 @@ function insXDraw() {
   const mine = new Set();
   try {
     const res = rvRecOn() ? { people: (rvRecSpec() || {}).rows || [] } : wb && parseInsBook(wb);
-    (res ? res.people : []).forEach(p => mine.add(exactName(p.name)));
+    (res ? res.people : []).forEach(p => mine.add(sameName(p.name)));
   } catch (e) {}
   const picked = list.filter(o => sel.includes(o.name)).length,
     state = !picked ? '' : picked === list.length ? ' · <b class="ix-ov">모두 선택: 이 달 전체 기안</b>' : ` · <b class="ix-ov">${picked}개 선택</b>`;
@@ -16131,7 +16141,7 @@ function insXDraw() {
     ? head(`${ymText(ym)}${state}`, true) +
       `<div class="ix-l">${list
         .map(o => {
-          const ov = [...o.amt.keys()].filter(k => mine.has(k)).length;
+          const ov = [...o.byKey.keys()].filter(k => mine.has(k)).length;
           return `<label><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) ? ' checked' : ''}>${esc(o.name)}<span class="ix-src">강사 ${o.amt.size}명</span>${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : ''}<span class="ix-src">${esc(o.src)}</span></label>`;
         })
         .join('')}</div>`
@@ -16142,13 +16152,12 @@ function insXSetSel(names) {
   insXSel[key] = names;
   lsSet('insXSel', JSON.stringify(insXSel));
   render();
-  const n = insXPicked().length;
+  const n = insXPicked().length,
+    merged = n ? (getInsGroups().groups || []).flatMap(g => g.people).filter(p => p.from.length > 1).length : 0;
   showMsg(
     !n
-      ? '다른 기안 합산을 껐습니다. 이 기안 강사만 보입니다.'
-      : insAllOn()
-        ? `이 달 전체 기안 ${n + 1}개를 기안 이름 순으로 모았습니다. 같은 강사는 합산 후 원단위 절삭합니다.`
-        : `${names.map(x => `「${x}」`).join(', ')} 강사를 함께 보여 줍니다. 같은 강사는 합산 후 원단위 절삭합니다.`
+      ? '다른 기안 합산을 껐습니다. 이 기안 강사만 계산합니다.'
+      : `다른 기안 ${n}개${insAllOn() ? '(이 달 전체 기안)' : ''}를 골랐습니다 · 보험료 집계에서 겹치는 강사 ${merged}명을 합산 후 원단위 절삭(이름 아래 기안별 세부내역) · 고른 기안의 강사까지 모두는 「개인별 현황표 저장」에 들어갑니다.`
   );
 }
 $('insX').addEventListener('change', e => {

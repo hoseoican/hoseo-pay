@@ -236,7 +236,7 @@ function specMix(g) {
   specList(g).forEach(([gk, sp]) => {
     if (g.noIns && g.noIns[gk]) return; // 보험료 제외 기안은 합산하지 않음
     (sp.rows || []).forEach(r => {
-      const k = exactName(r.name);
+      const k = sameName(r.name);
       if (!k) return;
       const a = m.get(k) || [],
         e = a.find(x => x.gk === gk);
@@ -253,7 +253,7 @@ function specView(g, gk, sp) {
   return {
     ...sp,
     rows: sp.rows.map(r => {
-      const a = M.get(exactName(r.name));
+      const a = M.get(sameName(r.name));
       if (!a || a.length < 2) return r;
       const tot = sumOf(a, x => x.amt),
         C = insCalc(tot),

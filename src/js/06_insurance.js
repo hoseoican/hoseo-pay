@@ -195,8 +195,8 @@ function singleGroupName(nm) {
 function syncSingleGroupBox() {
   const box = $('flist');
   if (insFiles.length) return;
-  if (!wb || insAllOn()) {
-    box.innerHTML = ''; // 이 달 전체 기안(다른 기안 모두 선택)에서는 묶음 이름이 기안 이름이라 그룹명 칸이 필요 없음
+  if (!wb) {
+    box.innerHTML = '';
     return;
   }
   const key = singleKey(),
@@ -231,9 +231,10 @@ function insMergeGroups(groups) {
     out = groups.map(g => ({ name: g.name, people: [] }));
   groups.forEach((g, gi) =>
     g.people.forEach(p => {
-      const k = exactName(p.name),
+      const k = sameName(p.name),
         o = seen.get(k);
       if (o) {
+        if (exactName(o.name) !== k && exactName(p.name) === k) o.name = p.name; // 보이는 이름은 깨끗한 쪽(보이지 않는 글자·띄어쓰기 없는 것)으로
         o.amt += p.amt;
         o.parts.push({ g: g.name, amt: p.amt });
         if (!o.from.includes(g.name)) o.from.push(g.name);
@@ -307,8 +308,8 @@ function insRecHtml(p, c) {
 }
 const GROUP_FILL = ['FFD9E1F2', 'FFE2EFDA', 'FFDDEBF7', 'FFFFF2CC', 'FFFCE4D6', 'FFDFCFE7', 'FFCCFFCC', 'FFFFCCCC'];
 
-// 보험료 집계 화면에 보이는 묶음들: 취합 파일 → 이 기안 + 고른 다른 기안 → 이 기안만
-const insGroupsNow = () => (insFiles.length ? buildIns() : insSelOn() ? insSelGroups() : getInsGroups().groups || []);
+// 보험료 집계 화면·산출서의 묶음: 취합 파일 → 이 기안(고른 다른 기안에 같은 강사가 있으면 합산, 이름 아래 기안별 세부내역)
+const insGroupsNow = () => (insFiles.length ? buildIns() : getInsGroups().groups || []);
 function renderIns(gOverride, srcLabel) {
   const paper = $('paper'),
     msg = $('msg');
@@ -368,7 +369,7 @@ function renderIns(gOverride, srcLabel) {
     <tbody>${html}</tbody></table>`;
   const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1);
   msg.textContent =
-    `${insFiles.length ? insFiles.length + '개 파일 집계' : insSelOn() ? insSelLabel() : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
+    `${insFiles.length ? insFiles.length + '개 파일 집계' : srcLabel ? srcLabel : srcHwp ? '지급신청서 자료' : srcInternal ? '프로그램에 입력한 자료' : '불러온 엑셀 파일'} · ${groups.length}개 그룹 · 강사 ${no}명 · 총 지급액 ${fmt(tot.d)}원 · 보험료 총액 ${fmt(tot.g * 2 + tot.i * 2)}원` +
     (merged.length
       ? ` · 여러 기안에 나와 합산한 강사 ${merged.length}명(보험료는 합산 후 원단위 절삭): ` +
         merged.map(p => `${p.name}(${p.from.join('+')})`).join(', ')
@@ -390,17 +391,14 @@ async function exportIns() {
   const wbx = new ExcelJS.Workbook();
   wbx.calcProperties.fullCalcOnLoad = true; // 열 때 엑셀이 수식을 다시 계산
   const ws = fillInsSheet(wbx, groups);
-  // 파일 이름: 이 달 전체 기안(모두 선택)·기록만 있는 달은 그 달(·기안) 이름으로 고정
-  const all = !insFiles.length && insAllOn(),
-    rec = !insFiles.length && rvRecOn();
-  const name = all
-    ? `${ymText(insAllYm())} 보험료 산출 양식(전체 기안)`
-    : rec
-      ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)`
-      : insFiles.length
-        ? '보험료 산출 양식(취합)'
-        : '보험료 산출 양식';
-  savedMsg(await saveWithGuide(wbx, ws, name, all || rec));
+  // 파일 이름: 기록만 있는 달은 그 달·기안 이름으로 고정
+  const rec = !insFiles.length && rvRecOn();
+  const name = rec
+    ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)`
+    : insFiles.length
+      ? '보험료 산출 양식(취합)'
+      : '보험료 산출 양식';
+  savedMsg(await saveWithGuide(wbx, ws, name, rec));
 }
 
 function fillInsSheet(wbx, groups) {

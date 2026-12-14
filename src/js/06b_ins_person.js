@@ -135,7 +135,7 @@ function insPsYm() {
 
 /* --- 확인 창 --- */
 function exportInsPerson() {
-  const groups = insGroupsNow();
+  const groups = insPsGroups();
   if (!groups.length) return alert('보험료를 계산할 자료가 없습니다.');
   if (noZip()) return;
   const { y, m } = insPsYm(),

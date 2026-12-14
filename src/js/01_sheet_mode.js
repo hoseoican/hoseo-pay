@@ -253,6 +253,11 @@ let linkedOff = new Set(); // 강사정보 해제에 따라 자동으로 해제�
 let forcedOn = new Set(); // 0원이 되어 자동 제외됐지만 직접 다시 체크한 강사정보 행
 let loadedFname = '';
 const exactName = v => String(v ?? '').trim(); // 띄어쓰기까지 정확히 비교 (앞뒤 공백만 제거)
+// 같은 사람인지 볼 때(여러 기안 보험료 합산): 겉보기에 같은 이름이면 같게 — 글자 조합 방식(PDF·맥에서 온 자모 분리 등)을 맞추고 띄어쓰기·보이지 않는 글자를 뺌
+const sameName = v =>
+  String(v ?? '')
+    .normalize('NFC')
+    .replace(/[\s\u00a0\u200b-\u200f\u2060\ufeff]/g, '');
 
 /* 강사별 수업일수 = 월별 수업 일수 시트에서 그 강사(주강사·보조강사)의 서로 다른 수업 날짜 수 (체크 해제한 수업 제외) */
 function dayCountMap() {
