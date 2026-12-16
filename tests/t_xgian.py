@@ -38,6 +38,9 @@ try:
     for r in rows: print('  출강', r)
     print('  합계(주+보조):', pg.evaluate("lastDays.parts.map(p=>p.cha+'차수 '+p.tot).join(' + ')"), '| daysLines(사용 현황표, 이 기안만) 그대로:', pg.evaluate("JSON.stringify(daysLines())") == lines0, '| 상태 줄:', re.sub(r'.*(다른 기안 같은 강사 수업[^·]*).*', r'\1', pg.inner_text('#msg')).strip())
     pg.screenshot(path=os.path.join(OUT, 'xgian_days.png'), full_page=True)
+    # 지급신청서: 산출근거·일시에 다른 기안 수업도(수업 내역이 있는 기안만)
+    app = pg.evaluate("(()=>{const b=buildAppRows(); const wp=appWhenPlace(); render(); return b.rows.map(p=>p.name+' '+p.amt+' | '+String(p.basis).replace(/\\n/g,' ')+' | 확인:'+(p.notes||[]).filter(n=>/산출근거/.test(n)).join()+' | 일시:'+(wp.get(p.name)||[]).map(x=>x.when+'@'+x.place).join(' / '))})()")
+    for r in app: print('  지급신청서', r)
     # 피보험자격 취득신고: 같은 강사의 다른 기안 수업이 목록 안에(날짜 ○ 포함), 합계 포함
     pg.click('#revFlow [data-rev="acq"]'); pg.wait_for_timeout(900)
     print('취득신고 목록:', pg.is_visible('#insX'))

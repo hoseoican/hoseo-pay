@@ -151,6 +151,18 @@ const xgLinesOf = o =>
           noLes: true
         }
       ];
+// 지급신청서(산출근거·일시·장소)용: 이 기안 강사 이름들 → 고른 다른 기안의 그 강사 수업 줄(수업 내역이 있는 것만). Map(이 기안 이름 → lines)
+function xgLessonsFor(names) {
+  const byKey = new Map(names.map(n => [sameName(n), n])),
+    out = new Map();
+  xgOthers(new Set([...byKey.keys()].filter(Boolean))).forEach((arr, k) =>
+    out.set(
+      byKey.get(k),
+      arr.flatMap(o => o.les)
+    )
+  );
+  return out;
+}
 // 합계 아래 한 줄: tally = Map(기안 → {n, amt})
 const xgFootText = tally => `다른 기안 같은 강사 수업 포함: ${[...tally].map(([g, t]) => `「${g}」 ${t.n}건 · ${fmtN(t.amt)}`).join(', ')}`;
 const xgTally = (tally, g, amt) => {

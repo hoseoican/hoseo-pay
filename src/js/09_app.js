@@ -259,7 +259,16 @@ function buildAppRows() {
       return '';
     }
   };
-  const seg = appSegments();
+  const seg = appSegments(),
+    xgRows = info.xgRows || [],
+    xgLes = xgLessonsFor(raw.filter((r, i) => xgRows[i]).map(r => String(r[iN] ?? '').trim())); // 다른 기안과 한 달 합산하는 강사의 그 기안 수업(22b)
+  const xgSegs = name =>
+    (xgLes.get(name) || [])
+      .filter(l => l.unit && l.hrs)
+      .map(l => {
+        const nd = dateList(l.dates).length || 1;
+        return { amt: l.unit, per: l.hrs / nd, days: nd, label: l.role === '보조강사' ? '보조강사' : '주강사' };
+      });
   const month = $('appMonth').value.trim(),
     fmt = $('appFmt').value || APP_DEF.fmt,
     org = $('appOrg').value.trim();
@@ -274,7 +283,7 @@ function buildAppRows() {
       // 산출근거: 같은 단가·차수끼리 일수를 합침
       const g = new Map(),
         labels = new Set();
-      (seg.get(name) || []).forEach(x => {
+      [...(seg.get(name) || []), ...xgSegs(name)].forEach(x => {
         labels.add(x.label);
         const k = x.amt + '|' + x.per;
         const o = g.get(k) || { amt: x.amt, per: x.per, days: 0 };

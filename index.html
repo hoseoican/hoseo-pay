@@ -1237,7 +1237,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.16-4';
+const APP_VERSION = '2026.12.16-5';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -5368,7 +5368,16 @@ function buildAppRows() {
       return '';
     }
   };
-  const seg = appSegments();
+  const seg = appSegments(),
+    xgRows = info.xgRows || [],
+    xgLes = xgLessonsFor(raw.filter((r, i) => xgRows[i]).map(r => String(r[iN] ?? '').trim())); // 다른 기안과 한 달 합산하는 강사의 그 기안 수업(22b)
+  const xgSegs = name =>
+    (xgLes.get(name) || [])
+      .filter(l => l.unit && l.hrs)
+      .map(l => {
+        const nd = dateList(l.dates).length || 1;
+        return { amt: l.unit, per: l.hrs / nd, days: nd, label: l.role === '보조강사' ? '보조강사' : '주강사' };
+      });
   const month = $('appMonth').value.trim(),
     fmt = $('appFmt').value || APP_DEF.fmt,
     org = $('appOrg').value.trim();
@@ -5383,7 +5392,7 @@ function buildAppRows() {
       // 산출근거: 같은 단가·차수끼리 일수를 합침
       const g = new Map(),
         labels = new Set();
-      (seg.get(name) || []).forEach(x => {
+      [...(seg.get(name) || []), ...xgSegs(name)].forEach(x => {
         labels.add(x.label);
         const k = x.amt + '|' + x.per;
         const o = g.get(k) || { amt: x.amt, per: x.per, days: 0 };
@@ -11442,6 +11451,17 @@ function appWhenPlace() {
   const res = new Map();
   if (!wb) return res;
   const M = $('appMonth').value.trim();
+  const addLes = (nm, ds, place, pg, timeRaw) => {
+    if (!ds.length) return;
+    if (!res.has(nm)) res.set(nm, new Map());
+    const g = res.get(nm);
+    hwTimeSlots(timeRaw).forEach(time => {
+      const key = place + '|' + time;
+      if (!g.has(key)) g.set(key, { place, time, ds: new Set(), pg: new Set() });
+      ds.forEach(d => g.get(key).ds.add(+d));
+      if (pg) g.get(key).pg.add(pg);
+    });
+  };
   wb.SheetNames.forEach(sn => {
     const rows = sheetRows(sn),
       hi = findDaysHeader(rows);
@@ -11475,17 +11495,14 @@ function appWhenPlace() {
         if (!ds.length) return;
         const place = iPl >= 0 ? exactName(r[iPl]) : '',
           pg = iPg >= 0 ? exactName(r[iPg]) : '';
-        if (!res.has(nm)) res.set(nm, new Map());
-        const g = res.get(nm);
-        hwTimeSlots(pt.iT >= 0 ? r[pt.iT] : '').forEach(time => {
-          const key = place + '|' + time;
-          if (!g.has(key)) g.set(key, { place, time, ds: new Set(), pg: new Set() });
-          ds.forEach(d => g.get(key).ds.add(+d));
-          if (pg) g.get(key).pg.add(pg);
-        });
+        addLes(nm, ds, place, pg, pt.iT >= 0 ? r[pt.iT] : '');
       });
     }
   });
+  // 다른 기안과 한 달 합산하는 강사: 그 기안 수업의 일시·장소도(22b)
+  xgLessonsFor([...res.keys()]).forEach((lines, nm) =>
+    lines.forEach(l => addLes(nm, dateList(l.dates), exactName(l.school), exactName(l.prog), l.time))
+  );
   const out = new Map();
   res.forEach((g, nm) =>
     out.set(
@@ -16966,6 +16983,18 @@ const xgLinesOf = o =>
           noLes: true
         }
       ];
+// 지급신청서(산출근거·일시·장소)용: 이 기안 강사 이름들 → 고른 다른 기안의 그 강사 수업 줄(수업 내역이 있는 것만). Map(이 기안 이름 → lines)
+function xgLessonsFor(names) {
+  const byKey = new Map(names.map(n => [sameName(n), n])),
+    out = new Map();
+  xgOthers(new Set([...byKey.keys()].filter(Boolean))).forEach((arr, k) =>
+    out.set(
+      byKey.get(k),
+      arr.flatMap(o => o.les)
+    )
+  );
+  return out;
+}
 // 합계 아래 한 줄: tally = Map(기안 → {n, amt})
 const xgFootText = tally => `다른 기안 같은 강사 수업 포함: ${[...tally].map(([g, t]) => `「${g}」 ${t.n}건 · ${fmtN(t.amt)}`).join(', ')}`;
 const xgTally = (tally, g, amt) => {

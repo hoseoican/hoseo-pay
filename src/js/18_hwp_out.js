@@ -465,6 +465,17 @@ function appWhenPlace() {
   const res = new Map();
   if (!wb) return res;
   const M = $('appMonth').value.trim();
+  const addLes = (nm, ds, place, pg, timeRaw) => {
+    if (!ds.length) return;
+    if (!res.has(nm)) res.set(nm, new Map());
+    const g = res.get(nm);
+    hwTimeSlots(timeRaw).forEach(time => {
+      const key = place + '|' + time;
+      if (!g.has(key)) g.set(key, { place, time, ds: new Set(), pg: new Set() });
+      ds.forEach(d => g.get(key).ds.add(+d));
+      if (pg) g.get(key).pg.add(pg);
+    });
+  };
   wb.SheetNames.forEach(sn => {
     const rows = sheetRows(sn),
       hi = findDaysHeader(rows);
@@ -498,17 +509,14 @@ function appWhenPlace() {
         if (!ds.length) return;
         const place = iPl >= 0 ? exactName(r[iPl]) : '',
           pg = iPg >= 0 ? exactName(r[iPg]) : '';
-        if (!res.has(nm)) res.set(nm, new Map());
-        const g = res.get(nm);
-        hwTimeSlots(pt.iT >= 0 ? r[pt.iT] : '').forEach(time => {
-          const key = place + '|' + time;
-          if (!g.has(key)) g.set(key, { place, time, ds: new Set(), pg: new Set() });
-          ds.forEach(d => g.get(key).ds.add(+d));
-          if (pg) g.get(key).pg.add(pg);
-        });
+        addLes(nm, ds, place, pg, pt.iT >= 0 ? r[pt.iT] : '');
       });
     }
   });
+  // 다른 기안과 한 달 합산하는 강사: 그 기안 수업의 일시·장소도(22b)
+  xgLessonsFor([...res.keys()]).forEach((lines, nm) =>
+    lines.forEach(l => addLes(nm, dateList(l.dates), exactName(l.school), exactName(l.prog), l.time))
+  );
   const out = new Map();
   res.forEach((g, nm) =>
     out.set(
