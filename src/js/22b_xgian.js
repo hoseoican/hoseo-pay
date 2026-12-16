@@ -8,7 +8,7 @@
      먼저 지급 청구를 저장한 기안이 합산 지급 → 그 기록의 줄에 jointPaid(기안별 몫), 처리 현황 기록은 기안별 몫으로 나눔
      나중 기안은 그 강사를 지급 파일에서 뺌(captureInfoRows → xgPayInfo), 저장하면 그 기안 기록에 몫 줄(jointBy)을 넣음
      다른 기안에 따로 「지출 완료」한 기록이 있으면 합치지 않음(xgPairOk). 지급 청구만 저장한(미지출) 기록은 합산 지급 때 몫 줄로 바꿈
-     출강 내역: 합계 아래 「다른 기안 출강 내역」(이 표의 주강사 열에 맞춤) + 「강사별 월 합산」
+     출강 내역: 같은 강사의 다른 기안 수업을 목록 안(그 강사 줄 바로 아래)에 끼워 넣고 합계에 포함(xgDaysMerge)
    - 자료 → 화면(HTML) → 엑셀 → 지급·기록 순. renderSheet(05)·fillInfoSheet(04)·fillDaysSheet(03)·captureInfoRows(07)·histAdd(20)이 부름
    ===================================================================== */
 
@@ -92,7 +92,8 @@ function xgOthers(keys) {
       if (!keys.has(k)) return;
       if (!xgPairOk(o.name, k)) return m.blocked.push({ k, g: o.name, amt });
       if (!m.has(k)) m.set(k, []);
-      m.get(k).push({ g: o.name, src: o.src, amt, les: (o.les || []).filter(l => sameName(l.name) === k) });
+      const has = set => [...((o.extra || {})[set] || [])].some(n => sameName(n) === k);
+      m.get(k).push({ g: o.name, src: o.src, amt, sub: has('sub') && !has('main'), les: (o.les || []).filter(l => sameName(l.name) === k) }); // sub: 그 기안에서 보조강사로만
     })
   );
   return m;
@@ -133,112 +134,94 @@ function xgInfoNotes(data) {
   return notes.size ? notes : null;
 }
 
-// 월별 출강 내역: 덧붙일 줄들 {rows: [{gian} | {cells}], sums: [{name, text, tot}], iT 총액 열}. 칸은 이 표의 주강사 열에 맞춤
-function xgDaysBlock(cols, parts, data) {
-  const p0 = parts[0];
+// 월별 출강 내역: 고른 다른 기안의 같은 강사 수업을 이 목록에 끼워 넣음(같은 강사 줄 바로 아래, 합계에 포함)
+// 칸은 이 표에 맞춤: 주강사 수업 → 주강사 칸, 보조강사 수업 → 보조강사 칸(이 표에 없으면 주강사 칸에 「(보조)」)
+// 줄에는 _k = 'xg…'(체크 없음, 늘 포함), _xg = 기안 이름, _xgKey = 같은 사람 열쇠, _xgNoLes = 수업 내역 없음(금액만)
+// 돌려줌: {n 끼운 줄 수, foot 합계 아래 한 줄} — renderSheet(05)가 calcSums 전에 부름
+function xgDaysMerge(cols, parts, data) {
+  const p0 = parts[0],
+    p1 = parts[1];
   if (!p0 || p0.iName < 0) return null;
-  const self = new Map(); // 이 기안 강사별 총액(주강사·보조강사 합)
-  data.forEach(r =>
-    parts.forEach(p => {
-      const nm = exactName(r[p.iName]),
-        k = sameName(nm);
-      if (!k || nm === '-') return;
-      const s = self.get(k) || { name: nm, amt: 0 };
-      s.amt += toNum(r[p.iTot]);
-      self.set(k, s);
-    })
-  );
-  const ot = xgOthers(new Set(self.keys()));
+  const keysOf = r => (r._xgKey ? [r._xgKey] : parts.map(p => sameName(r[p.iName])).filter(k => k && k !== '-'));
+  const ot = xgOthers(new Set(data.flatMap(keysOf)));
   if (!ot.size) return null;
-  const end = p0.iTot,
-    at = re => cols.findIndex((c, k) => k <= end && re.test(c));
-  const I = {
-    no: at(/^연번$/),
-    n: p0.iName,
-    sch: at(/학교|기관|장소/),
-    prog: at(/^프로그램$/),
-    d: at(/^일자$/),
-    tm: at(/^시간$/),
-    daily: at(/^일일차시$/),
-    a: p0.iAmt,
-    c: p0.iCha,
-    t: end
+  const at = (re, a, b) => cols.findIndex((c, k) => k >= a && k <= b && re.test(c));
+  const slot = (p, a) => ({
+    n: p.iName,
+    d: at(/^일자$/, a, p.iTot),
+    tm: at(/^시간$/, a, p.iTot),
+    daily: at(/^일일차시$/, a, p.iTot),
+    a: p.iAmt,
+    c: p.iCha,
+    t: p.iTot
+  });
+  const S0 = slot(p0, 0),
+    S1 = p1 ? slot(p1, p1.iName) : null,
+    I = { no: at(/^연번$/, 0, p0.iTot), sch: at(/학교|기관|장소/, 0, p0.iTot), prog: at(/^프로그램$/, 0, p0.iTot) };
+  const nameOf = k => {
+    const r = data.find(x => keysOf(x).includes(k)),
+      p = r && parts.find(q => sameName(r[q.iName]) === k);
+    return p ? exactName(r[p.iName]) : k;
   };
-  const byG = new Map();
-  ot.forEach((arr, k) => arr.forEach(o => byG.set(o.g, [...(byG.get(o.g) || []), { ...o, name: self.get(k).name }])));
-  const rows = [];
-  let no = 0;
-  [...byG.keys()]
-    .sort((x, y) => x.localeCompare(y, 'ko'))
-    .forEach(g => {
-      rows.push({ gian: g });
-      byG.get(g).forEach(o => {
-        const lines = o.les.length
+  const tally = new Map();
+  let n = 0;
+  ot.forEach((arr, k) =>
+    arr.forEach(o => {
+      const name = nameOf(k),
+        lines = o.les.length
           ? o.les
           : [
               {
-                role: '',
-                school: o.src === '처리 현황 기록' ? '수업 내역 없음(처리 현황 기록)' : '수업 내역 없음',
+                role: o.sub ? '보조강사' : '',
+                school: `수업 내역 없음${o.src === '처리 현황 기록' ? '(처리 현황 기록)' : ''}`,
                 prog: '',
                 dates: '',
                 time: '',
                 unit: 0,
                 hrs: 0,
-                amt: o.amt
+                amt: o.amt,
+                noLes: true
               }
             ];
-        lines.forEach(l => {
-          const c = cols.map(() => ''),
-            set = (i, v) => i >= 0 && (c[i] = v),
-            nd = dateList(l.dates).length;
-          set(I.no, String(++no));
-          set(I.n, o.name + (l.role === '보조강사' ? ' (보조)' : ''));
-          set(I.sch, l.school);
-          set(I.prog, l.prog);
-          set(I.d, l.dates);
-          set(I.tm, l.time);
-          set(I.daily, nd && l.hrs ? String(Math.round((l.hrs / nd) * 10) / 10) : '');
-          set(I.a, l.unit ? fmtN(l.unit) : '');
-          set(I.c, l.hrs ? String(l.hrs) : '');
-          set(I.t, fmtN(l.amt));
-          rows.push({ cells: c });
-        });
+      lines.forEach(l => {
+        const sub = l.role === '보조강사',
+          S = sub && S1 ? S1 : S0,
+          c = cols.map(() => ''),
+          set = (i, v) => i >= 0 && (c[i] = v),
+          nd = dateList(l.dates).length;
+        set(I.no, '1'); // 연번은 renderSheet가 다시 매김
+        set(I.sch, l.school);
+        set(I.prog, l.prog);
+        set(S.n, name + (sub && !S1 ? ' (보조)' : ''));
+        set(S.d, l.dates);
+        set(S.tm, l.time);
+        set(S.daily, nd && l.hrs ? String(Math.round((l.hrs / nd) * 10) / 10) : '');
+        set(S.a, l.unit ? fmtN(l.unit) : '');
+        set(S.c, l.hrs ? String(l.hrs) : '');
+        set(S.t, fmtN(l.amt));
+        Object.assign(c, { _k: 'xg' + n++, _xg: o.g, _xgKey: k, _xgNoLes: !!l.noLes });
+        let pos = -1;
+        data.forEach((r, i) => keysOf(r).includes(k) && (pos = i));
+        data.splice(pos + 1, 0, c);
+        const t = tally.get(o.g) || { n: 0, amt: 0 };
+        t.n++;
+        t.amt += l.amt;
+        tally.set(o.g, t);
       });
-    });
-  const sums = [...ot.entries()]
-    .map(([k, o]) => {
-      const s = self.get(k);
-      return { name: s.name, text: `${s.name} · ${xgPartsText(s.amt, o)}`, tot: xgTotal(s.amt, o) };
     })
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  return { rows, sums, iT: I.t, nLines: no, numCols: [I.no, I.daily, I.a, I.c, I.t].filter(i => i >= 0) };
+  );
+  const foot = `다른 기안 같은 강사 수업 포함: ${[...tally].map(([g, t]) => `「${g}」 ${t.n}건 · ${fmtN(t.amt)}`).join(', ')}`;
+  return { n, foot };
 }
-const xgDaysRowCount = B => (B ? B.rows.length + B.sums.length + 2 : 0); // 줄 수(제목 2줄 포함) — 한 쪽 맞춤 계산용
 
 /* ---------- 화면(HTML) ---------- */
-const XG_TITLE = '다른 기안 출강 내역 · 같은 강사만 (지출증빙용 · 위 합계에 포함하지 않음)',
-  XG_SUM_TITLE = '강사별 월 합산 (이 기안 + 다른 기안)',
-  XG_INFO_TITLE = '같은 달 다른 기안 같은 강사 · 한 달 합산 내역 (청구액·취득신고는 합산 금액)';
+const XG_INFO_TITLE = '같은 달 다른 기안 같은 강사 · 한 달 합산 내역 (청구액·취득신고는 합산 금액)';
 // n: 표 칸 수(날인 칸 포함), lead: 왼쪽 체크 칸(화면), h: 행 높이(mm)
 function xgInfoNoteHtml(note, n, lead, h) {
   return `<tr class="xg-note" style="height:${h}mm">${lead}<td colspan="${n}">${esc(note.text)}</td></tr>`;
 }
-function xgDaysHtml(B, n, lead, h) {
-  const line = (cls, inner) => `<tr class="${cls}" style="height:${h}mm">${lead}${inner}</tr>`,
-    span = (k, t, cls = '') => (k > 0 ? `<td colspan="${k}"${cls ? ` class="${cls}"` : ''}>${t}</td>` : '');
-  return (
-    line('xg-h', span(n, esc(XG_TITLE))) +
-    B.rows
-      .map(r =>
-        r.gian
-          ? line('xg-g', span(n, `「${esc(r.gian)}」`))
-          : line('xg-r', r.cells.map(v => `<td>${esc(v)}</td>`).join('') + span(n - r.cells.length, ''))
-      )
-      .join('') +
-    line('xg-h', span(n, esc(XG_SUM_TITLE))) +
-    B.sums.map(s => line('xg-s', span(B.iT, esc(s.text), 'l') + `<td class="num">${fmtN(s.tot)}</td>` + span(n - B.iT - 1, ''))).join('')
-  );
-}
+// 출강 내역 합계 아래 한 줄(어느 기안 수업이 몇 건 들어갔는지)
+const xgDaysFootHtml = (foot, n, lead, h) => `<tr class="xg-foot" style="height:${h}mm">${lead}<td colspan="${n}">${esc(foot)}</td></tr>`;
 
 /* ---------- 엑셀 ---------- */
 // r: 쓸 첫 행(빈 줄 하나 띄움) → 다음 행 번호를 돌려줌
@@ -258,48 +241,6 @@ function xgInfoXlsx(ws, r, notes, nC, font) {
   notes.forEach(o => (r = xgXlsxText(ws, r, nC, `${o.name} ${fmtN(o.tot)} = ${o.text}`, font)));
   return r;
 }
-function xgDaysXlsx(ws, r, B, nC, font, border) {
-  if (!B) return r;
-  const center = { horizontal: 'center', vertical: 'middle', wrapText: true },
-    numLike = /^[\d,]+(\.\d+)?$/;
-  r = xgXlsxText(ws, r + 1, nC, XG_TITLE, { ...font, bold: true }, 'FFF6EDED');
-  B.rows.forEach(row => {
-    if (row.gian) {
-      r = xgXlsxText(ws, r, nC, `「${row.gian}」`, { ...font, bold: true }, 'FFFBF6F6');
-      return;
-    }
-    row.cells.forEach((v, i) => {
-      const c = ws.getCell(r, i + 1),
-        s = String(v ?? '');
-      const num = B.numCols.includes(i) && numLike.test(s);
-      c.value = num ? Number(s.replace(/,/g, '')) : s;
-      if (num) c.numFmt = i === B.iT || /,/.test(s) ? '#,##0' : 'General';
-      c.font = font;
-      c.alignment = center;
-      c.border = border;
-    });
-    ws.getRow(r).height = 18;
-    r++;
-  });
-  r = xgXlsxText(ws, r, nC, XG_SUM_TITLE, { ...font, bold: true }, 'FFF6EDED');
-  B.sums.forEach(s => {
-    if (B.iT > 1) ws.mergeCells(r, 1, r, B.iT);
-    const a = ws.getCell(r, 1),
-      t = ws.getCell(r, B.iT + 1);
-    a.value = s.text;
-    a.font = font;
-    a.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
-    t.value = s.tot;
-    t.numFmt = '#,##0';
-    t.font = { ...font, bold: true };
-    t.alignment = center;
-    [a, t].forEach(c => (c.border = border));
-    ws.getRow(r).height = 18;
-    r++;
-  });
-  return r;
-}
-
 /* ---------- 함께 지급: 지급 파일·처리 현황 기록 ---------- */
 const xgGroup = () => {
   try {

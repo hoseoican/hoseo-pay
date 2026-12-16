@@ -124,7 +124,7 @@ function fillDaysSheet(wbx, d) {
     });
     // 각 행 총액: 금액 × 차수 (주강사·보조강사 각각, 보조강사가 없는 행은 비워 둠)
     d.parts.forEach((p, pi) => {
-      if (p.iAmt < 0 || p.iCha < 0) return;
+      if (p.iAmt < 0 || p.iCha < 0 || row._xgNoLes) return; // 수업 내역 없는 다른 기안 줄은 금액 그대로
       const amt = toNum(row[p.iAmt]),
         cha = toNum(row[p.iCha]);
       if (!amt && !cha && (pi > 0 || !hasName(row[p.iName]))) return;
@@ -143,7 +143,10 @@ function fillDaysSheet(wbx, d) {
   // 합계 수식의 캐시 값도 각 행 총액(금액×차수)의 합과 맞춘다
   const xs = d.parts.map(p => ({
     ...p,
-    tot: p.iAmt >= 0 && p.iCha >= 0 ? d.data.reduce((a, row) => a + toNum(row[p.iAmt]) * toNum(row[p.iCha]), 0) : p.tot
+    tot:
+      p.iAmt >= 0 && p.iCha >= 0
+        ? d.data.reduce((a, row) => a + (row._xgNoLes ? toNum(row[p.iTot]) : toNum(row[p.iAmt]) * toNum(row[p.iCha])), 0)
+        : p.tot
   }));
 
   const writeSumRow = (rr, segs) => {
@@ -192,7 +195,7 @@ function fillDaysSheet(wbx, d) {
     ]);
     r++;
   }
-  r = xgDaysXlsx(ws, r, d.xg, nC, baseFont, box); // 다른 기안 같은 강사 출강 내역(22b) — 합계 아래
+  if (d.xg) r = xgXlsxText(ws, r, nC, d.xg.foot, baseFont); // 다른 기안 같은 강사 수업 포함 안내(22b)
 
   ws.pageSetup.printTitlesRow = `1:${headR}`;
 

@@ -1,6 +1,6 @@
 """강사 인적사항·월별 출강 내역: 고른 다른 기안(「다른 기안 강사료 합산」)에 같은 강사가 있으면 지출증빙용으로 덧붙임(22b, 12-16)
-인적사항 = 청구액·취득신고·합계를 한 달 합산(12-16 함께 지급) + 그 줄 아래 기안별 금액, 출강 내역 = 합계 아래 다른 기안 수업(수기는 일자·시간까지,
-처리 현황 기록만 있는 기안은 금액만) + 강사별 월 합산, 통합 엑셀 저장에도(표 아래 따로), 선택 해제하면 그대로, daysLines(사용 현황표) 그대로"""
+인적사항 = 청구액·취득신고·합계를 한 달 합산(12-16 함께 지급) + 그 줄 아래 기안별 금액, 출강 내역 = 같은 강사의 다른 기안 수업을 목록 안(그 강사 줄 아래)에 넣고 합계에 포함(수기는 일자·시간까지,
+처리 현황 기록만 있는 기안은 금액만, 보조는 보조강사 칸) + 합계 아래 안내 한 줄, 통합 엑셀 저장에도(표 아래 따로), 선택 해제하면 그대로, daysLines(사용 현황표) 그대로"""
 import sys, os, re; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve import start, route, target, OUT
 from playwright.sync_api import sync_playwright
@@ -34,18 +34,20 @@ try:
     for n in notes: print('  인적사항', n)
     print('  합계:', sum0.replace('\t',' ').strip(), '→', pg.inner_text('#paper tr.sum').replace('\t',' ').strip(), '| 대량청구용 원본 줄 수:', pg.evaluate("lastInfo.raw.length"), '| 상태 줄:', re.sub(r'.*(다른 기안 같은[^·]*).*', r'\1', pg.inner_text('#msg')).strip())
     pg.click('#revFlow [data-rev="days"]'); pg.wait_for_timeout(900)
-    rows = pg.evaluate("[...document.querySelectorAll('#paper tr[class^=xg]')].map(t=>t.className+' | '+[...t.children].filter(c=>!c.classList.contains('chk')).map(c=>c.innerText.trim()).filter(Boolean).join(' / '))")
+    rows = pg.evaluate("[...document.querySelectorAll('#paper table.m-days tbody tr')].map(t=>(t.className||'-')+' | '+[...t.children].filter(c=>!c.classList.contains('chk')).map(c=>c.innerText.trim()).filter(Boolean).join(' / ')+(t.querySelector('input.rowchk')?'':' [체크 없음]'))")
     for r in rows: print('  출강', r)
-    print('  이 기안 합계 그대로:', pg.evaluate("lastDays.parts.map(p=>p.tot).join('+')"), '| daysLines 그대로:', pg.evaluate("JSON.stringify(daysLines())") == lines0)
+    print('  합계(주+보조):', pg.evaluate("lastDays.parts.map(p=>p.cha+'차수 '+p.tot).join(' + ')"), '| daysLines(사용 현황표, 이 기안만) 그대로:', pg.evaluate("JSON.stringify(daysLines())") == lines0, '| 상태 줄:', re.sub(r'.*(다른 기안 같은 강사 수업[^·]*).*', r'\1', pg.inner_text('#msg')).strip())
     pg.screenshot(path=os.path.join(OUT, 'xgian_days.png'), full_page=True)
     # 통합 엑셀 저장
     with pg.expect_download(timeout=60000) as d: pg.evaluate("exportAll()")
     fp = os.path.join(OUT, 'xgian_all.xlsx'); d.value.save_as(fp)
     wbk = openpyxl.load_workbook(fp)
-    for sn in ['강사정보', '월별 수업일수']:
-        ws = wbk[sn]; vals = [[c for c in r if c not in (None, '')] for r in ws.iter_rows(values_only=True)]
-        i = next(k for k, r in enumerate(vals) if r and str(r[0]).startswith(('같은 달', '다른 기안')))
-        print('엑셀', sn, ':'); [print('   ', r) for r in vals[i:] if r]
+    ws = wbk['강사정보']; vals = [[c for c in r if c not in (None, '')] for r in ws.iter_rows(values_only=True)]
+    i = next(k for k, r in enumerate(vals) if r and str(r[0]).startswith('같은 달'))
+    print('엑셀 강사정보:', [r for r in vals[i:] if r])
+    ws = wbk['월별 수업일수']; vals = [[c for c in r if c not in (None, '')] for r in ws.iter_rows(values_only=True)]
+    print('엑셀 월별 수업일수:'); [print('   ', r) for r in vals[2:] if r]
+    print('  총액 칸 수식:', [ws.cell(r, 10).value for r in range(4, 8)])
     # 다시 읽어도 표가 끊기지 않음(덧붙임은 합계 아래)
     pg.click('#insX [data-ixall="0"]'); pg.wait_for_timeout(700)
     print('해제:', pg.evaluate("document.querySelectorAll('#paper tr[class^=xg]').length"), '| 확인 창:', DLG['asked'])

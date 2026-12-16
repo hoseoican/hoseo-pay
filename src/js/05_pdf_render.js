@@ -302,7 +302,8 @@ function renderSheet(paper, msg, mg, fsz) {
   let cols = [],
     keep = [];
   const data = []; // 일반 행
-  let xgInfo = null; // 다른 기안 같은 강사 합산 결과(22b)
+  let xgInfo = null, // 다른 기안 같은 강사 합산 결과(22b)
+    xgDays = null; // 출강 내역에 끼운 다른 기안 수업(22b)
   const sumsInfo = []; // 강사정보 시트의 합계 행
   const dedList = []; // 차감 내역 (안내 문구용)
   let warn = '';
@@ -457,6 +458,7 @@ function renderSheet(paper, msg, mg, fsz) {
         iTot: pos[subEnd]
       });
     }
+    xgDays = xgDaysMerge(cols, parts, data); // 고른 다른 기안의 같은 강사 수업을 목록 안에(22b, 합계에 포함)
     // 합계는 표에 나오는 행을 직접 더해서 계산 (표와 항상 일치)
     calcSums();
 
@@ -499,6 +501,7 @@ function renderSheet(paper, msg, mg, fsz) {
       });
       if (bad.length) warn = ` ※ 시트에 적힌 값(${bad.join(', ')})이 계산 값과 다릅니다. 확인하세요.`;
     }
+    if (xgDays) warn = ''; // 다른 기안 수업을 넣었으면 시트 합계와 비교하지 않음
   }
 
   /* ---------- 이름 검색 필터 ---------- */
@@ -603,8 +606,7 @@ function renderSheet(paper, msg, mg, fsz) {
   const nSum = mode === 'days' ? (hasSub ? 2 : 1) : 1;
   // 고른 다른 기안에 같은 강사(22b, 지출증빙용): 인적사항은 그 줄 아래 합산 문구, 출강 내역은 합계 아래 덧붙임
   const xgNotes = mode === 'info' ? xgInfoNotes(data) : null,
-    xgB = mode === 'days' ? xgDaysBlock(cols, parts, data) : null,
-    xgN = (xgNotes ? xgNotes.size : 0) + xgDaysRowCount(xgB);
+    xgN = (xgNotes ? xgNotes.size : 0) + (xgDays ? 1 : 0);
   let rh = parseFloat($('rowH').value) || 10,
     rhView = rh;
   if ($('fitH').checked && (data.length || viewRows.length)) {
@@ -655,15 +657,17 @@ function renderSheet(paper, msg, mg, fsz) {
   const iNm = mode === 'info' ? cols.indexOf('강사명') : -1;
   const nmAttr = r => (iNm >= 0 ? ` data-n="${esc(r[iNm]).replace(/"/g, '&quot;')}"` : '');
   const chkTd = r =>
-    showChk
-      ? `<td class="chk"><input type="checkbox" class="rowchk" data-k="${r._k}"${nmAttr(r)}${r._zero ? ' data-z="1"' : ''}${isOn(r) ? ' checked' : ''} title="${r._zero ? '월별 출강 내역에서 모두 해제되어 0원 → 자동 제외. 직접 체크하면 0원으로 남깁니다' : '체크 해제하면 인쇄·저장에서 빠집니다'}"></td>`
-      : '';
+    r._xg
+      ? chkBlank // 다른 기안 수업(늘 포함, 체크 없음)
+      : showChk
+        ? `<td class="chk"><input type="checkbox" class="rowchk" data-k="${r._k}"${nmAttr(r)}${r._zero ? ' data-z="1"' : ''}${isOn(r) ? ' checked' : ''} title="${r._zero ? '월별 출강 내역에서 모두 해제되어 0원 → 자동 제외. 직접 체크하면 0원으로 남깁니다' : '체크 해제하면 인쇄·저장에서 빠집니다'}"></td>`
+        : '';
   const dedTd = (r, i) => (r._orig && i in r._orig ? ` ded" title="원래 ${fmtW(r._orig[i])}원 − 월별 출강 내역 해제분 ${fmtW(r._ded)}원` : '');
   const tdCls = i => [isNum(i) ? 'num' : '', i === subStart ? 'sub-start' : ''].filter(Boolean).join(' ');
   const dataHtml = (printing ? data : viewRows)
     .map(
       r =>
-        `<tr${isOn(r) ? '' : ' class="off"'} style="height:${printing ? rh : rhView}mm">${chkTd(r)}${r.map((v, i) => `<td class="${tdCls(i)}${dedTd(r, i)}">${cell(v, i)}</td>`).join('')}${stampTd}</tr>` +
+        `<tr${r._xg ? ` class="xg-in" title="${eAttr(`「${r._xg}」 수업 — 같은 강사 한 달 합산(합계에 포함)`)}"` : isOn(r) ? '' : ' class="off"'} style="height:${printing ? rh : rhView}mm">${chkTd(r)}${r.map((v, i) => `<td class="${tdCls(i)}${dedTd(r, i)}">${cell(v, i)}</td>`).join('')}${stampTd}</tr>` +
         (xgNotes && isOn(r) && xgNotes.has(r._k) ? xgInfoNoteHtml(xgNotes.get(r._k), n, chkBlank, printing ? rh : rhView) : '')
     )
     .join('');
@@ -722,7 +726,7 @@ function renderSheet(paper, msg, mg, fsz) {
         ${note ? `<tr style="height:${NH}mm">${chkBlank}<td class="note" colspan="${n}">${esc(note)}</td></tr>` : ''}
         <tr style="height:${hH}mm">${showChk ? `<th class="chk"><input type="checkbox" class="allchk"${offCnt ? '' : ' checked'} title="전체 선택 / 전체 해제"></th>` : ''}${thHtml}${stampName ? `<th>${esc(stampName)}</th>` : ''}</tr>
       </thead>
-      <tbody>${dataHtml}${sumHtml}${xgB ? xgDaysHtml(xgB, n, chkBlank, printing ? rh : rhView) : ''}</tbody>
+      <tbody>${dataHtml}${sumHtml}${xgDays ? xgDaysFootHtml(xgDays.foot, n, chkBlank, printing ? rh : rhView) : ''}</tbody>
     </table>`;
   const ac = paper.querySelector('input.allchk');
   if (ac) ac.indeterminate = offCnt > 0 && offCnt < viewRows.length;
@@ -752,7 +756,7 @@ function renderSheet(paper, msg, mg, fsz) {
       parts: parts.map(p => ({ ...p })),
       hasSub,
       subStart,
-      xg: xgB
+      xg: xgDays
     };
     const p0 = parts[0];
     const sumMsg = hasSub
@@ -762,7 +766,7 @@ function renderSheet(paper, msg, mg, fsz) {
       `"${$('sheet').value}" 시트 · ${data.length}행 · ${sumMsg} · 데이터 행 높이 ${rh}mm${rh !== rhView ? `(인쇄 기준, 화면은 해제한 행 포함 ${rhView}mm)` : ''}` +
       filterMsg +
       selMsg +
-      (xgB ? ` · 다른 기안 같은 강사 ${xgB.sums.length}명 출강 내역 덧붙임` : '') +
+      (xgDays ? ` · 다른 기안 같은 강사 수업 ${xgDays.n}건 포함` : '') +
       warn;
     if (warn) msg.style.color = '#dc2626';
   } else {
