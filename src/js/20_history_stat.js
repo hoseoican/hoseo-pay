@@ -27,7 +27,10 @@ async function histLoad() {
   if (moved) await idb.set('payHist', HIST);
   return HIST;
 }
-const histSave = () => idb.set('payHist', HIST);
+const histSave = () => {
+  jointSync(HIST); // 함께 지급 몫 줄의 지출 표시는 지급한 기안을 따름(22b)
+  return idb.set('payHist', HIST);
+};
 function histYM() {
   // 파일의 귀속 연월: 탭의 연·월 칸, 없으면 지금 작업 중인 달
   const g = (a, b) => {
@@ -124,7 +127,8 @@ function specOf(b, lines) {
         net: (p.amt || 0) - t.it - t.lt - d1 - d2,
         bank: (p.bank && p.bank.name) || p.bankSrc || '',
         acct: p.acct || '',
-        detail: p.detail || ''
+        detail: p.detail || '',
+        ...(p.joint ? { joint: p.joint } : {}) // 함께 지급: 기록할 때 기안별 몫으로 나눔(jointRecord)
       };
     })
   };
@@ -175,7 +179,10 @@ function histAdd(blob, name, defName, ext) {
         !confirm(
           `${ymText(ym)} 「${gianLabel(gian)}」 처리 현황에 사용 현황표 기록이 있습니다.\n사용 현황표: ${specSumTxt(prev)}\n이번 파일: ${specSumTxt(sp)}\n\n처리 현황 명세를 이번 파일 내용으로 바꿀까요? (같은 강사의 지출 표시는 이어받음)\n[취소]를 누르면 사용 현황표 기록을 그대로 두고 파일만 기록합니다.`
         );
-      if (!keepLed) g.specs[gian] = sp;
+      if (!keepLed) {
+        if (part === 'lec') jointRecord(g, gian, sp); // 다른 기안과 함께 지급한 강사는 기안별 몫으로(22b)
+        g.specs[gian] = sp;
+      }
     }
     g.updated = new Date().toISOString();
     await histSave();
@@ -209,6 +216,7 @@ function specView(g, gk, sp) {
   return {
     ...sp,
     rows: sp.rows.map(r => {
+      if (r.jointPaid || r.jointBy) return r; // 함께 지급은 기록이 이미 기안별 몫
       const a = M.get(sameName(r.name));
       if (!a || a.length < 2) return r;
       const tot = sumOf(a, x => x.amt),
@@ -694,7 +702,7 @@ function specBlock(gk, sp, fl, KN) {
         r
           .map(
             (y, i) =>
-              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
+              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
           )
           .join('') +
         `<tr class="sum"><td colspan="${isFee() ? 3 : 2}">합계 ${r.length}명</td><td class="num">${fmtN(sumOf(r, y => y.amt))}</td><td class="num">${fmtN(sumOf(r, y => y.it))}</td><td class="num">${fmtN(sumOf(r, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(sumOf(r, y => y.ins1))}</td><td class="num">${fmtN(sumOf(r, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(sumOf(r, y => y.net))}</td><td colspan="2"></td><td class="c">${nOk}/${r.length}</td></tr></tbody></table></div>`;

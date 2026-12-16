@@ -228,7 +228,7 @@ function captureInfoRows() {
     appliedQ = '';
     printing = true;
     render();
-    return lastInfo;
+    return xgPayInfo(lastInfo); // 다른 기안 지출에 함께 지급된 강사는 뺌(22b)
   } finally {
     mode = keep.mode;
     appliedQ = keep.q;
@@ -280,11 +280,18 @@ function buildPayRows() {
       cls,
       notes
     };
+    const x = (info.xgRows || [])[idx];
+    if (x) p.joint = { own: x.own, parts: x.parts }; // 다른 기안과 한 달 합산 지급(22b)
     p.detail = payDetail(p);
     if (notes.length) issues.push(`${name}: ${notes.join(', ')}`);
     return p;
   });
-  return { rows, issues, missing: [iJ < 0 && '주민번호', iB < 0 && '은행명', iA < 0 && '계좌번호', iC < 0 && '청구액'].filter(Boolean) };
+  return {
+    rows,
+    issues,
+    jointOut: info.jointOut || [],
+    missing: [iJ < 0 && '주민번호', iB < 0 && '은행명', iA < 0 && '계좌번호', iC < 0 && '청구액'].filter(Boolean)
+  };
 }
 
 // 자문료 일괄등록: 등록한 자문료 신청서의 사람마다 한 줄 (기타소득세만 — 산재·고용 없음)
@@ -361,7 +368,7 @@ function renderPay() {
   const bankList = payTpl ? [...payTpl.banks.keys()] : [];
   const mj = j => showJumin(j, $('payMask').checked);
   const skip = insSkipNow();
-  paper.innerHTML = `${skip ? insSkipBand('') : ''}<datalist id="bankNames">${bankList.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
+  paper.innerHTML = `${skip ? insSkipBand('') : ''}${xgPayBand(rows, built.jointOut)}<datalist id="bankNames">${bankList.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
     <table class="data m-pay">
     <colgroup><col style="width:3.5%"><col style="width:6%"><col style="width:9.5%"><col style="width:10.5%"><col style="width:10%"><col style="width:5.5%"><col style="width:6.5%"><col style="width:6%"><col style="width:6%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:7%"><col style="width:6.5%"><col style="width:10%"></colgroup>
     <thead><tr><th>순번</th><th>강사명</th><th>주민등록번호</th><th>지급은행명</th><th>지급계좌</th><th>예금주</th><th>청구액</th><th>기타공제1<br>(산재 원단위절삭)</th><th>기타공제2<br>(고용보험)</th><th class="vw">기타소득세<br>(소득+지방)</th><th class="vw">공제합계</th><th class="vw">실지급액</th><th>학급</th><th>청구내역</th></tr></thead>
@@ -425,6 +432,7 @@ const colLetter = n => {
   return s;
 };
 async function exportPay() {
+  await xgReady(); // 다른 기안과 함께 지급할 금액을 다 읽은 뒤(22b)
   if (!payTpl) {
     alert('대량청구 일괄등록 양식 파일을 먼저 넣으세요.');
     return;

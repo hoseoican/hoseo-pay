@@ -256,6 +256,7 @@ function renderReg() {
   msg.textContent = [`인력 등록 · ${isFee() ? '자문료' : '강사료'} ${rows.length}명 · ${lines.length}줄`, ...notes].join(' · ');
 }
 async function exportReg() {
+  await xgReady(); // 다른 기안과 함께 지급할 금액을 다 읽은 뒤(22b)
   if (noZip()) return;
   const built = buildRegRows();
   render();

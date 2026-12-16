@@ -396,6 +396,7 @@ function renderApp() {
     (issues.length ? ` · ※ 확인 필요: ${issues.join(' / ')}` : '');
 }
 async function exportApp() {
+  await xgReady(); // 다른 기안과 함께 지급할 금액을 다 읽은 뒤(22b)
   if (!wb && !isFee()) {
     alert(
       biz === 'aisw'

@@ -1,5 +1,5 @@
 """강사 인적사항·월별 출강 내역: 고른 다른 기안(「다른 기안 강사료 합산」)에 같은 강사가 있으면 지출증빙용으로 덧붙임(22b, 12-16)
-인적사항 = 그 줄 아래 「합산 ○○ = 이 기안 … + 다른 기안 …」(청구액·합계 그대로), 출강 내역 = 합계 아래 다른 기안 수업(수기는 일자·시간까지,
+인적사항 = 청구액·취득신고·합계를 한 달 합산(12-16 함께 지급) + 그 줄 아래 기안별 금액, 출강 내역 = 합계 아래 다른 기안 수업(수기는 일자·시간까지,
 처리 현황 기록만 있는 기안은 금액만) + 강사별 월 합산, 통합 엑셀 저장에도(표 아래 따로), 선택 해제하면 그대로, daysLines(사용 현황표) 그대로"""
 import sys, os, re; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve import start, route, target, OUT
@@ -32,7 +32,7 @@ try:
     pg.click('#insX [data-ixall="1"]'); pg.wait_for_timeout(900)
     notes = pg.evaluate("[...document.querySelectorAll('#paper tr.xg-note')].map(t=>t.previousElementSibling.innerText.split('\\t').filter(Boolean).slice(0,2).join(' ')+' → '+t.innerText.trim())")
     for n in notes: print('  인적사항', n)
-    print('  합계 그대로:', pg.inner_text('#paper tr.sum') == sum0, '| 대량청구용 원본 줄 수:', pg.evaluate("lastInfo.raw.length"), '| 상태 줄:', re.sub(r'.*(다른 기안 같은[^·]*).*', r'\1', pg.inner_text('#msg')).strip())
+    print('  합계:', sum0.replace('\t',' ').strip(), '→', pg.inner_text('#paper tr.sum').replace('\t',' ').strip(), '| 대량청구용 원본 줄 수:', pg.evaluate("lastInfo.raw.length"), '| 상태 줄:', re.sub(r'.*(다른 기안 같은[^·]*).*', r'\1', pg.inner_text('#msg')).strip())
     pg.click('#revFlow [data-rev="days"]'); pg.wait_for_timeout(900)
     rows = pg.evaluate("[...document.querySelectorAll('#paper tr[class^=xg]')].map(t=>t.className+' | '+[...t.children].filter(c=>!c.classList.contains('chk')).map(c=>c.innerText.trim()).filter(Boolean).join(' / '))")
     for r in rows: print('  출강', r)

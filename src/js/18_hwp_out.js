@@ -755,6 +755,7 @@ function hwOutDoneText(saved, plan, how, desc, nSig) {
     .join(' · ');
 }
 async function exportHwpOut(how) {
+  await xgReady(); // 다른 기안과 함께 지급할 금액을 다 읽은 뒤(22b)
   const plan = hwOutPlan();
   if (!plan) return;
   const msg = $('msg'),

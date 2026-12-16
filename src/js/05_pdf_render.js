@@ -302,6 +302,7 @@ function renderSheet(paper, msg, mg, fsz) {
   let cols = [],
     keep = [];
   const data = []; // 일반 행
+  let xgInfo = null; // 다른 기안 같은 강사 합산 결과(22b)
   const sumsInfo = []; // 강사정보 시트의 합계 행
   const dedList = []; // 차감 내역 (안내 문구용)
   let warn = '';
@@ -365,6 +366,7 @@ function renderSheet(paper, msg, mg, fsz) {
         });
       }
     }
+    xgInfo = xgInfoApply(data, cols); // 다른 기안 같은 강사: 청구액·취득신고를 한 달 합산으로(22b, 지급까지)
   } else {
     // 주강사 묶음: 처음 ~ 첫 번째 '총액'
     const iTot1 = head.findIndex(c => c.startsWith('총액'));
@@ -565,12 +567,14 @@ function renderSheet(paper, msg, mg, fsz) {
   if (mode === 'info') {
     infoTot = cols.map((c, k) => (isAmtCol(c) ? { k, v: data.reduce((a, r) => a + toNum(r[k]), 0) } : null)).filter(Boolean);
     const sh = sumsInfo[0];
-    if (!filtering && !offCnt && !dedList.length && sh) {
+    if (!filtering && !offCnt && !dedList.length && !(xgInfo && xgInfo.n) && sh) {
+      // 차감·다른 기안 합산이 있으면 시트 합계와 비교하지 않음
       const bad = infoTot.filter(t => String(sh[t.k] ?? '').trim() !== '' && toNum(sh[t.k]) !== t.v).map(t => `${cols[t.k]} ${fmtW(toNum(sh[t.k]))}`);
       if (bad.length) warn = ` ※ 시트의 합계(${bad.join(', ')})와 계산 값이 다릅니다. 확인하세요.`;
     }
   }
-  const infoLabel = `합계 (${data.length}명)`;
+  const xgExtra = data.reduce((a, r) => a + (r._xg ? r._xg.tot - r._xg.own : 0), 0),
+    infoLabel = `합계 (${data.length}명)${xgExtra ? ` · 다른 기안 ${fmtW(xgExtra)} 포함` : ''}`;
 
   const iJ = cols.indexOf('주민번호'),
     iA = cols.indexOf('계좌번호'),
@@ -598,7 +602,7 @@ function renderSheet(paper, msg, mg, fsz) {
   const note = mode === 'days' ? $('note').value.trim() : '';
   const nSum = mode === 'days' ? (hasSub ? 2 : 1) : 1;
   // 고른 다른 기안에 같은 강사(22b, 지출증빙용): 인적사항은 그 줄 아래 합산 문구, 출강 내역은 합계 아래 덧붙임
-  const xgNotes = mode === 'info' ? xgInfoNotes(data, cols) : null,
+  const xgNotes = mode === 'info' ? xgInfoNotes(data) : null,
     xgB = mode === 'days' ? xgDaysBlock(cols, parts, data) : null,
     xgN = (xgNotes ? xgNotes.size : 0) + xgDaysRowCount(xgB);
   let rh = parseFloat($('rowH').value) || 10,
@@ -778,7 +782,8 @@ function renderSheet(paper, msg, mg, fsz) {
       tot: infoTot.map(t => ({ ...t })),
       sumLabel: infoLabel,
       raw: data.map(r => r.map(v => String(v ?? '').trim())), // 가리지 않은 원본 (대량청구 양식용)
-      xg: xgNotes ? [...xgNotes.values()] : []
+      xg: xgNotes ? [...xgNotes.values()] : [],
+      xgRows: data.map(r => r._xg || null) // 함께 지급(지급 파일·처리 현황 기록용)
     };
     const totMsg = infoTot.map(t => `${cols[t.k]} ${fmtW(t.v)}`).join(' / ');
     msg.textContent =
@@ -789,7 +794,8 @@ function renderSheet(paper, msg, mg, fsz) {
       selMsg +
       dedMsg +
       linkMsg +
-      (xgNotes ? ` · 다른 기안 같은 강사 ${xgNotes.size}명 합산 표시` : '') +
+      (xgNotes ? ` · 다른 기안 같은 강사 ${xgNotes.size}명 한 달 합산` : '') +
+      (xgInfo && xgInfo.blocked.length ? ` · ※ 합치지 않음: ${xgInfo.blocked.join(', ')}` : '') +
       warn +
       (stampName && rh < 8 ? ' · ※ 날인하기에 행이 좁습니다(8mm 이상 권장)' : '');
     if (warn) msg.style.color = '#dc2626';

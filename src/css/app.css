@@ -846,3 +846,10 @@
 .stat .st-na { display: inline-block; color: #92400e; background: #FEF3C7; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 600; }
 #revFlow button.skip .fs { color: #92400e; font-weight: 600; }
 @media print { .ins-skip { display: none !important; } }
+/* 함께 지급(22b): 지급 청구 안내 · 처리 현황 표시 */
+.xg-band { margin: 0 0 10px; padding: 9px 14px; border-radius: 8px; background: #FBF6F6; border: 1px solid #E8CFD0; color: #5B1A1D; font-size: 13px; line-height: 1.55; }
+.xg-band > b { color: #89171A; }
+.xg-band ul { margin: 4px 0 0; padding-left: 18px; }
+.xg-band li.warn { color: #B42318; font-weight: 600; }
+@media print { .xg-band { display: none !important; } }
+.stat .st-joint { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 4px; background: #F6EDED; color: #89171A; font-size: 11px; font-weight: 600; cursor: help; white-space: nowrap; }

@@ -2,10 +2,14 @@
    강사 인적사항·월별 출강 내역: 고른 다른 기안에 같은 강사가 있으면 지출증빙용으로 덧붙임
    - 고르는 곳: 「다른 기안 강사료 합산」 목록(insXDraw, 보험료 집계와 같은 선택 insXSel)
    - 다른 기안 자료: insXCache ← insGianLoad(금액 amt · 수업 줄 les). 같은 사람은 sameName으로 비교
-   - 청구액은 기안별 그대로(지급·처리 현황과 같음). 이 기안 표·합계는 바꾸지 않고 덧붙이기만
-     인적사항: 그 강사 줄 아래 「합산 ○○ = 이 기안 … + (기안) …」 / 엑셀은 합계 아래 따로(다시 읽을 때 표가 끊기지 않게)
+   - 선택은 두 기안이 서로(한쪽에서 고르거나 풀면 다른 쪽도). 각 기안의 수업·금액은 고치지 않고 보여 주고 저장할 때만 합산
+   - 함께 지급(12-16): 같은 달 여러 기안에 나온 강사는 한 달 치를 합쳐 한 번에 지급(보험료가 합산 금액 기준이어야 해서)
+     인적사항 청구액·취득신고 = 한 달 합산(→ 대량청구·지급신청서·인력 등록도 합산), 줄 아래 기안별 금액
+     먼저 지급 청구를 저장한 기안이 합산 지급 → 그 기록의 줄에 jointPaid(기안별 몫), 처리 현황 기록은 기안별 몫으로 나눔
+     나중 기안은 그 강사를 지급 파일에서 뺌(captureInfoRows → xgPayInfo), 저장하면 그 기안 기록에 몫 줄(jointBy)을 넣음
+     다른 기안에 따로 「지출 완료」한 기록이 있으면 합치지 않음(xgPairOk). 지급 청구만 저장한(미지출) 기록은 합산 지급 때 몫 줄로 바꿈
      출강 내역: 합계 아래 「다른 기안 출강 내역」(이 표의 주강사 열에 맞춤) + 「강사별 월 합산」
-   - 자료 → 화면(HTML) → 엑셀 순. renderSheet(05)·fillInfoSheet(04)·fillDaysSheet(03)이 부름
+   - 자료 → 화면(HTML) → 엑셀 → 지급·기록 순. renderSheet(05)·fillInfoSheet(04)·fillDaysSheet(03)·captureInfoRows(07)·histAdd(20)이 부름
    ===================================================================== */
 
 /* ---------- 자료: 수업 줄 ---------- */
@@ -82,33 +86,50 @@ function lesLines(L) {
 function xgOthers(keys) {
   const m = new Map();
   if (!keys.size) return m;
+  m.blocked = []; // 다른 기안에 따로 지급한 기록이 있어 합치지 않은 강사
   insXPicked().forEach(o =>
     o.byKey.forEach((amt, k) => {
       if (!keys.has(k)) return;
+      if (!xgPairOk(o.name, k)) return m.blocked.push({ k, g: o.name, amt });
       if (!m.has(k)) m.set(k, []);
       m.get(k).push({ g: o.name, src: o.src, amt, les: (o.les || []).filter(l => sameName(l.name) === k) });
     })
   );
   return m;
 }
-const xgPartsText = (self, others) => `이 기안 ${fmtN(self)} + ${others.map(o => `${o.g} ${fmtN(o.amt)}`).join(' + ')}`;
+const xgPartsText = (self, others) => `${gianCurName() || '이 기안'} ${fmtN(self)} + ${others.map(o => `${o.g} ${fmtN(o.amt)}`).join(' + ')}`;
 const xgTotal = (self, others) => self + others.reduce((a, o) => a + o.amt, 0);
 
-// 강사 인적사항: 행(_k) → {name, self, tot, text}. 이 기안 금액 = 그 줄의 청구액(차감 반영)
-function xgInfoNotes(data, cols) {
+// 강사 인적사항: 같은 강사 줄의 청구액·취득신고를 한 달 합산으로 바꾸고(지급까지) r._xg = {name, own, parts, tot, paidBy}
+// own = 이 기안 청구액(차감 반영). 다른 기안 지출에 이미 함께 지급된 강사는 paidBy(지급 파일에서 뺌, 증빙은 합산 그대로)
+function xgInfoApply(data, cols) {
   const iN = cols.indexOf('강사명'),
-    iC = cols.findIndex(c => /청구액/.test(c));
+    iC = cols.findIndex(c => /청구액/.test(c)),
+    amtCols = cols.map((c, k) => (/청구액|취득신고/.test(c) ? k : -1)).filter(k => k >= 0);
   if (iN < 0 || iC < 0) return null;
   const ot = xgOthers(new Set(data.map(r => sameName(r[iN])).filter(Boolean)));
-  if (!ot.size) return null;
-  const notes = new Map();
+  let extra = 0;
   data.forEach(r => {
-    const o = ot.get(sameName(r[iN]));
+    const k = sameName(r[iN]),
+      o = ot.get(k);
     if (!o) return;
-    const self = toNum(r[iC]),
-      tot = xgTotal(self, o);
-    notes.set(r._k, { name: exactName(r[iN]), self, tot, text: `합산 ${fmtN(tot)} = ${xgPartsText(self, o)}` });
+    const own = toNum(r[iC]),
+      add = o.reduce((a, x) => a + x.amt, 0);
+    r._xg = { name: exactName(r[iN]), own, parts: o.map(x => ({ g: x.g, amt: x.amt })), tot: own + add, paidBy: xgPaidBy(k) };
+    amtCols.forEach(c => (r[c] = fmtN(toNum(r[c]) + add)));
+    extra += add;
   });
+  const blocked = (ot.blocked || []).map(b => {
+    const r = data.find(x => sameName(x[iN]) === b.k);
+    return `${r ? exactName(r[iN]) : b.k}(「${b.g}」 따로 지급 기록)`;
+  });
+  return { n: data.filter(r => r._xg).length, extra, blocked };
+}
+const xgNoteText = x => xgPartsText(x.own, x.parts) + (x.paidBy ? ` · 「${x.paidBy}」 지출에 함께 지급됨` : ' · 한 달 합산 지급');
+// 강사 인적사항: 행(_k) → {name, tot, text} (줄 아래 기안별 금액)
+function xgInfoNotes(data) {
+  const notes = new Map();
+  data.forEach(r => r._xg && notes.set(r._k, { name: r._xg.name, tot: r._xg.tot, text: xgNoteText(r._xg) }));
   return notes.size ? notes : null;
 }
 
@@ -197,7 +218,7 @@ const xgDaysRowCount = B => (B ? B.rows.length + B.sums.length + 2 : 0); // 줄 
 /* ---------- 화면(HTML) ---------- */
 const XG_TITLE = '다른 기안 출강 내역 · 같은 강사만 (지출증빙용 · 위 합계에 포함하지 않음)',
   XG_SUM_TITLE = '강사별 월 합산 (이 기안 + 다른 기안)',
-  XG_INFO_TITLE = '같은 달 다른 기안 합산 (지출증빙용 · 청구액은 기안별 그대로)';
+  XG_INFO_TITLE = '같은 달 다른 기안 같은 강사 · 한 달 합산 내역 (청구액·취득신고는 합산 금액)';
 // n: 표 칸 수(날인 칸 포함), lead: 왼쪽 체크 칸(화면), h: 행 높이(mm)
 function xgInfoNoteHtml(note, n, lead, h) {
   return `<tr class="xg-note" style="height:${h}mm">${lead}<td colspan="${n}">${esc(note.text)}</td></tr>`;
@@ -234,7 +255,7 @@ function xgXlsxText(ws, r, nC, text, font, fill) {
 function xgInfoXlsx(ws, r, notes, nC, font) {
   if (!notes || !notes.length) return r;
   r = xgXlsxText(ws, r + 1, nC, XG_INFO_TITLE, { ...font, bold: true }, 'FFF6EDED');
-  notes.forEach(o => (r = xgXlsxText(ws, r, nC, `${o.name} · ${o.text}`, font)));
+  notes.forEach(o => (r = xgXlsxText(ws, r, nC, `${o.name} ${fmtN(o.tot)} = ${o.text}`, font)));
   return r;
 }
 function xgDaysXlsx(ws, r, B, nC, font, border) {
@@ -277,4 +298,161 @@ function xgDaysXlsx(ws, r, B, nC, font, border) {
     r++;
   });
   return r;
+}
+
+/* ---------- 함께 지급: 지급 파일·처리 현황 기록 ---------- */
+const xgGroup = () => {
+  try {
+    return (HIST && HIST.groups && HIST.groups[histKey(biz, 'lec', insAllYm())]) || null;
+  } catch (e) {
+    return null;
+  }
+};
+const xgRowOf = (sp, k) => ((sp && sp.rows) || []).find(r => sameName(r.name) === k) || null;
+const xgPaidFor = (r, gn) => !!(r && r.jointPaid && r.jointPaid.parts.some(p => p.g === gn)); // r(지급한 기안의 줄)이 gn 몫까지 함께 지급했나
+// gn 기록의 줄 r이 따로 지출 완료한 줄인가(함께 지급 줄이 아니고 지출 표시됨)
+const xgPaidAlone = (g, gn, r) => !!(r && !r.jointBy && !r.jointPaid && rowPaid(g.specs[gn], r));
+// 다른 기안 gn과 강사 k를 합칠 수 있나: gn이 그 강사를 따로 「지출 완료」했으면 합치지 않음
+function xgPairOk(gn, k) {
+  const g = xgGroup(),
+    r = g && xgRowOf((g.specs || {})[gn], k),
+    cur = gianCurName();
+  return !r || r.jointBy === cur || xgPaidFor(r, cur) || !xgPaidAlone(g, gn, r);
+}
+// 합산 지급할 강사 중 상대 기안의 지급 청구(미지출 기록)에 이미 따로 들어 있는 것 → 그 기안 지급 청구를 다시 저장해야 함
+function xgRedo(rows) {
+  const g = xgGroup();
+  if (!g) return [];
+  return rows.flatMap(p =>
+    p.joint
+      ? p.joint.parts
+          .filter(x => {
+            const r = xgRowOf((g.specs || {})[x.g], sameName(p.name));
+            return r && !r.jointBy && !r.jointPaid;
+          })
+          .map(x => ({ name: p.name, g: x.g }))
+      : []
+  );
+}
+// 이 기안 몫까지 함께 지급한 다른 기안 이름(없으면 '')
+function xgPaidBy(k) {
+  const g = xgGroup(),
+    cur = gianCurName();
+  if (!g) return '';
+  const own = xgRowOf((g.specs || {})[cur], k);
+  if (own && own.jointBy) return own.jointBy;
+  const hit = Object.entries(g.specs || {}).find(([gn, sp]) => gn !== cur && xgPaidFor(xgRowOf(sp, k), cur));
+  return hit ? hit[0] : '';
+}
+// 지급 파일을 만들기 전: 고른 다른 기안 자료를 다 읽을 때까지 기다림(합산 안 된 금액으로 저장되지 않게)
+async function xgReady() {
+  if (!insXAvail()) return;
+  const key = insXKey();
+  if (!(insXSel[key] || []).length) return;
+  for (let i = 0; i < 100 && !insXCache[key]; i++) {
+    insXLoad(key);
+    await new Promise(r => setTimeout(r, 50));
+  }
+}
+// 지급용 강사 정보(captureInfoRows): 다른 기안 지출에 함께 지급된 강사는 빼고, 뺀 사람은 jointOut으로
+function xgPayInfo(info) {
+  const X = (info && info.xgRows) || [];
+  if (!X.some(x => x && x.paidBy)) return info && { ...info, jointOut: [] };
+  const keep = (_, i) => !(X[i] && X[i].paidBy);
+  return {
+    ...info,
+    data: info.data.filter(keep),
+    raw: info.raw.filter(keep),
+    xgRows: X.filter(keep),
+    jointOut: X.filter(x => x && x.paidBy).map(x => ({ name: x.name, own: x.own, by: x.paidBy }))
+  };
+}
+// 지급 청구 화면 맨 위 안내
+function xgPayBand(rows, out) {
+  const j = rows.filter(p => p.joint),
+    li = [
+      ...j.map(p => `<li><b>${esc(p.name)} ${fmtN(p.amt)}</b> 한 달 합산 지급 — ${esc(xgPartsText(p.joint.own, p.joint.parts))}</li>`),
+      ...(out || []).map(o => `<li><b>${esc(o.name)} ${fmtN(o.own)}</b> 「${esc(o.by)}」 지출에 함께 지급됨 — 이번 청구에서 제외</li>`),
+      ...xgRedo(rows).map(
+        x =>
+          `<li class="warn">「${esc(x.g)}」 지급 청구(저장한 파일)에 ${esc(x.name)}이(가) 따로 들어 있습니다 — 이 파일을 저장한 뒤 「${esc(x.g)}」 지급 청구를 다시 저장하세요(그때 빠짐)</li>`
+      )
+    ];
+  return li.length ? `<div class="xg-band"><b>다른 기안과 함께 지급</b><ul>${li.join('')}</ul></div>` : '';
+}
+// 처리 현황 기록(histAdd): 이 기안(gian) 명세 sp를 기안별 몫으로 나눔
+//  ① 이 기안이 합산 지급한 줄: amt = 이 기안 몫, 공제 = 실제 공제 − 다른 기안 몫, jointPaid = {tot, 실제 공제, parts: 기안별 몫}
+//     다른 기안 기록이 이미 있으면 그 기안에 몫 줄(jointBy)을 넣음(없으면 그 기안 지급 청구를 저장할 때 ②로)
+//  ② 다른 기안이 이 기안 몫까지 지급한 강사: 몫 줄(jointBy)을 이 명세에 넣음
+function jointRecord(g, gian, sp) {
+  const share = (amt, onIns) => {
+    const t = otherTax(amt),
+      c = onIns ? insCalc(amt) : { i: 0, g: 0 };
+    return { amt, it: t.it, lt: t.lt, ins1: c.i, ins2: c.g };
+  };
+  const shareRow = (r, { g: _g, ...s }, by) => ({
+    name: r.name,
+    jumin: r.jumin,
+    kind: r.kind,
+    ...s,
+    net: s.amt - s.it - s.lt - s.ins1 - s.ins2,
+    bank: r.bank,
+    acct: r.acct,
+    detail: r.detail,
+    jointBy: by,
+    paid: r.paid,
+    payDate: r.payDate
+  });
+  Object.entries(g.specs || {}).forEach(([gk, o]) => gk !== gian && o.rows && (o.rows = o.rows.filter(r => r.jointBy !== gian))); // 예전에 넣은 몫 줄은 다시 씀
+  sp.rows.forEach(r => {
+    const j = r.joint;
+    delete r.joint;
+    if (!j || !j.parts.length) return;
+    const onIns = !!(+r.ins1 || +r.ins2),
+      parts = j.parts.map(p => ({ g: p.g, ...share(p.amt, onIns) })),
+      sum = f => parts.reduce((a, p) => a + p[f], 0);
+    r.jointPaid = { tot: r.amt, it: r.it, lt: r.lt, ins1: r.ins1, ins2: r.ins2, parts };
+    r.amt = j.own;
+    ['it', 'lt', 'ins1', 'ins2'].forEach(f => (r[f] -= sum(f)));
+    r.net = r.amt - r.it - r.lt - r.ins1 - r.ins2;
+    parts.forEach(p => {
+      const o = (g.specs || {})[p.g];
+      if (o) o.rows = [...(o.rows || []).filter(x => !(sameName(x.name) === sameName(r.name) && !xgPaidAlone(g, p.g, x))), shareRow(r, p, gian)]; // 미지출 줄은 몫 줄로 바꿈
+    });
+  });
+  Object.entries(g.specs || {}).forEach(([gk, o]) => {
+    if (gk === gian) return;
+    (o.rows || []).forEach(r => {
+      const p = xgPaidFor(r, gian) && r.jointPaid.parts.find(x => x.g === gian);
+      if (!p) return;
+      sp.rows = [...sp.rows.filter(x => sameName(x.name) !== sameName(r.name)), shareRow(r, p, gk)];
+    });
+  });
+}
+// 몫 줄(jointBy)의 지출 표시는 지급한 기안의 줄을 따름(처리 현황 저장 때마다)
+function jointSync(H) {
+  Object.values((H && H.groups) || {}).forEach(g =>
+    Object.values(g.specs || {}).forEach(sp => {
+      let hit = false;
+      (sp.rows || []).forEach(r => {
+        const src = r.jointBy && g.specs[r.jointBy],
+          o = src && xgRowOf(src, sameName(r.name));
+        if (!o) return;
+        r.paid = rowPaid(src, o);
+        r.payDate = rowPd(src, o);
+        hit = true;
+      });
+      if (hit) specPaySync(sp);
+    })
+  );
+}
+// 처리 현황 명세의 강사 이름 옆 「함께 지급」 표시
+function jointHtml(y) {
+  if (y.jointPaid) {
+    const t = `한 달 합산 지급 ${fmtN(y.jointPaid.tot)} = 이 기안 ${fmtN(y.amt)} + ${y.jointPaid.parts.map(p => `${gianLabel(p.g)} ${fmtN(p.amt)}`).join(' + ')} · 실제 공제 산재 ${fmtN(y.jointPaid.ins1)} · 고용 ${fmtN(y.jointPaid.ins2)} · 기안별 몫으로 나눠 기록`;
+    return ` <span class="st-joint" title="${eAttr(t)}">합산 지급</span>`;
+  }
+  if (y.jointBy)
+    return ` <span class="st-joint" title="${eAttr(`「${y.jointBy}」 지출에 함께 지급(이 기안 몫 ${fmtN(y.amt)}) · 지출 표시는 그 기안을 따름`)}">함께 지급</span>`;
+  return '';
 }
