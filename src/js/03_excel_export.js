@@ -192,6 +192,7 @@ function fillDaysSheet(wbx, d) {
     ]);
     r++;
   }
+  r = xgDaysXlsx(ws, r, d.xg, nC, baseFont, box); // 다른 기안 같은 강사 출강 내역(22b) — 합계 아래
 
   ws.pageSetup.printTitlesRow = `1:${headR}`;
 

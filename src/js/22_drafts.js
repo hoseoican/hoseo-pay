@@ -790,7 +790,7 @@ async function insGianNames(b, ym, cur) {
   names.delete(cur);
   return [...names].filter(n => !insSkipOf(b, ym, n)).sort((x, y) => x.localeCompare(y, 'ko'));
 }
-// 그 달 기안 하나의 강사별 금액(amt)과 번호·역할(extra, insBookExtra와 같은 모양): 수기 기안 그 달 수업 → 처리 현황 기록 → 그 달 엑셀 기안 파일
+// 그 달 기안 하나의 강사별 금액(amt)·번호·역할(extra, insBookExtra와 같은 모양)·수업 줄(les, 22b 출강 내역 덧붙임용): 수기 기안 그 달 수업 → 처리 현황 기록(수업 줄 없음) → 그 달 엑셀 기안 파일
 async function insGianLoad(b, ym, nm) {
   const amt = new Map(),
     extra = { jumin: new Map(), main: new Set(), sub: new Set() };
@@ -813,7 +813,7 @@ async function insGianLoad(b, ym, nm) {
         j = jkey(r.jumin);
       if (j.length === 13) extra.jumin.set(k, extra.jumin.has(k) && extra.jumin.get(k) !== j ? '' : j); // 동명이인은 비움
     });
-    return { name: nm, src: '수기', amt, extra };
+    return { name: nm, src: '수기', amt, extra, les: L.filter(lesHas).flatMap(lesLines) };
   }
   const g = HIST && HIST.groups[histKey(b, 'lec', ym)],
     sp = g && g.specs ? g.specs[nm] : null;
@@ -823,7 +823,7 @@ async function insGianLoad(b, ym, nm) {
       add(r.name, +r.amt || 0, /보조/.test(kind) ? 'sub' : 'main');
       if (/보조/.test(kind) && /주강사/.test(kind)) extra.main.add(exactName(r.name));
     });
-    return { name: nm, src: '처리 현황 기록', amt, extra };
+    return { name: nm, src: '처리 현황 기록', amt, extra, les: [] };
   }
   const d = drafts
     .filter(x => x.biz === b && x.name === nm && rvMonthOfDraft(x) === +ym.slice(5))
@@ -833,9 +833,9 @@ async function insGianLoad(b, ym, nm) {
       wbk = buf && XLSX.read(buf, { type: 'array' }),
       res = wbk && parseInsBook(wbk);
     (res ? res.people : []).forEach(p => add(p.name, p.amt));
-    return { name: nm, src: '엑셀', amt, extra: wbk ? insBookExtra(wbk) : extra };
+    return { name: nm, src: '엑셀', amt, extra: wbk ? insBookExtra(wbk) : extra, les: wbk ? wbDaysLines(wbk) : [] };
   } catch (e) {
-    return { name: nm, src: '', amt, extra };
+    return { name: nm, src: '', amt, extra, les: [] };
   }
 }
 // 같은 달 다른 기안들을 읽어 insXCache[key]에(「다른 기안 강사료 합산」 목록과 보험료 집계 묶음이 함께 씀)
@@ -850,7 +850,7 @@ async function insXLoad(key) {
   }
   insXCache[key] = out;
   insXBusy = '';
-  if (mode === 'ins') render();
+  if (insXModes.includes(mode)) render();
   else insXDraw();
 }
 // 같은 사람 열쇠(sameName) → 금액(한 기안 안에서 겉보기 같은 이름은 더함)
@@ -880,15 +880,16 @@ function insXApply(people, gname) {
   });
 }
 var insXLastMode = '';
+const insXModes = ['info', 'days', 'ins']; // 목록이 보이는 화면: 강사 인적사항·월별 출강 내역(22b 덧붙임)·보험료 집계
 // 목록 안내(ⓘ)
-const insXTip = `<span class="hint tip" tabindex="0">고른 기안에 같은 강사가 있으면 합산<i class="ti">i</i><span class="tipbody"><b>보험료 집계·보험료 산출서</b>: 이 기안 강사만 나옵니다. 고른 기안에 같은 강사가 있으면 강사료를 합해 한 줄로 <b>합산 후 원단위 절삭</b>하고, 이름 아래에 기안별 세부내역을 보여 줍니다. 이름은 띄어쓰기·보이지 않는 글자 차이를 무시하고 비교합니다.<br><b>개인별 현황표 저장</b>: 고른 기안의 강사까지 기안 이름 묶음으로 모두 넣습니다. <b>모두 선택</b>하면 이 달 전체 기안(기안 이름 순).<br><b>통합 저장</b>: 이 기안 강사만, 겹치는 강사는 합산 금액으로.<br>다른 기안 자료는 수기 입력 수업 → 처리 현황 기록 → 불러온 엑셀 기안 파일 순으로 찾습니다. 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다. 고른 기안은 기안·달마다 기억합니다.</span></span>`;
-// 「다른 기안 강사료 합산」 목록: 같은 달 다른 기안을 고르면 보험료 집계는 겹치는 강사 합산(insXApply), 개인별 현황표는 기안별 묶음으로 함께(insPsGroups). 모두 고르면 이 달 전체 기안
+const insXTip = `<span class="hint tip" tabindex="0">고른 기안에 같은 강사가 있으면 합산<i class="ti">i</i><span class="tipbody">고른 기안은 강사 인적사항·월별 출강 내역·보험료 집계가 함께 씁니다. 이름은 띄어쓰기·보이지 않는 글자 차이를 무시하고 비교합니다.<br><b>강사 인적사항</b>: 청구액은 기안별 그대로, 같은 강사 줄 아래에 「합산 ○○ = 이 기안 … + 다른 기안 …」(지출증빙용).<br><b>월별 출강 내역</b>: 이 기안 표·합계는 그대로, 합계 아래에 같은 강사의 다른 기안 수업과 강사별 월 합산을 덧붙입니다. 처리 현황 기록만 있는 기안은 수업 일자 없이 금액만.<br><b>보험료 집계·산출서</b>: 이 기안 강사만, 같은 강사는 합산 후 원단위 절삭 + 이름 아래 기안별 세부내역.<br><b>개인별 현황표 저장</b>: 고른 기안의 강사까지 기안 이름 묶음으로 모두(모두 선택 = 이 달 전체 기안).<br>통합 저장(엑셀·PDF)은 화면 그대로 들어갑니다. 다른 기안 자료는 수기 입력 수업 → 처리 현황 기록 → 불러온 엑셀 기안 파일 순으로 찾고, 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다. 고른 기안은 기안·달마다 기억합니다.</span></span>`;
+// 「다른 기안 강사료 합산」 목록(강사 인적사항·월별 출강 내역·보험료 집계): 같은 달 다른 기안을 고르면 인적사항·출강 내역은 같은 강사 덧붙임(22b), 보험료 집계는 겹치는 강사 합산(insXApply), 개인별 현황표는 기안별 묶음(insPsGroups). 모두 고르면 이 달 전체 기안
 function insXDraw() {
   const el = $('insX');
   if (!el) return;
-  if (mode === 'ins' && insXLastMode !== 'ins') insXCache = {}; // 보험료 탭에 들어올 때마다 다른 기안 금액을 새로 읽음
+  if (insXModes.includes(mode) && !insXModes.includes(insXLastMode)) insXCache = {}; // 이 화면들에 들어올 때마다 다른 기안 자료를 새로 읽음
   insXLastMode = mode;
-  const show = mode === 'ins' && !printing && insXAvail();
+  const show = insXModes.includes(mode) && !printing && insXAvail();
   el.hidden = !show;
   if (!show) {
     el.innerHTML = '';
@@ -932,7 +933,7 @@ function insXSetSel(names) {
   showMsg(
     !n
       ? '다른 기안 합산을 껐습니다. 이 기안 강사만 계산합니다.'
-      : `다른 기안 ${n}개${insAllOn() ? '(이 달 전체 기안)' : ''}를 골랐습니다 · 보험료 집계에서 겹치는 강사 ${merged}명을 합산 후 원단위 절삭(이름 아래 기안별 세부내역) · 고른 기안의 강사까지 모두는 「개인별 현황표 저장」에 들어갑니다.`
+      : `다른 기안 ${n}개${insAllOn() ? '(이 달 전체 기안)' : ''}를 골랐습니다 · 같은 강사 ${merged}명: 강사 인적사항·월별 출강 내역에 지출증빙용 합산을 덧붙이고, 보험료는 합산 후 원단위 절삭 · 고른 기안의 강사까지 모두는 「개인별 현황표 저장」에.`
   );
 }
 $('insX').addEventListener('change', e => {

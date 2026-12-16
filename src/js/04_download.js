@@ -189,6 +189,7 @@ function fillInfoSheet(wbx, d) {
   });
   ws.getRow(r).height = d.sH * 2.835;
   r++;
+  r = xgInfoXlsx(ws, r, d.xg, nC, baseFont); // 다른 기안 같은 강사 합산(22b) — 표 아래 따로
 
   ws.pageSetup.printTitlesRow = `1:${headR}`;
   return ws;

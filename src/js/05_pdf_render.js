@@ -597,14 +597,18 @@ function renderSheet(paper, msg, mg, fsz) {
   const title = $('title').value.trim();
   const note = mode === 'days' ? $('note').value.trim() : '';
   const nSum = mode === 'days' ? (hasSub ? 2 : 1) : 1;
+  // 고른 다른 기안에 같은 강사(22b, 지출증빙용): 인적사항은 그 줄 아래 합산 문구, 출강 내역은 합계 아래 덧붙임
+  const xgNotes = mode === 'info' ? xgInfoNotes(data, cols) : null,
+    xgB = mode === 'days' ? xgDaysBlock(cols, parts, data) : null,
+    xgN = (xgNotes ? xgNotes.size : 0) + xgDaysRowCount(xgB);
   let rh = parseFloat($('rowH').value) || 10,
     rhView = rh;
   if ($('fitH').checked && (data.length || viewRows.length)) {
     const avail = 210 - 2 * mg - (title ? tH : 0) - (note ? NH : 0) - hH - nSum * sH - 1;
     const fitRh = cnt => Math.min(15, Math.max(4, Math.floor((avail / cnt) * 10) / 10));
-    if (data.length) rh = fitRh(data.length); // 인쇄·저장: 선택한 행만으로 한 페이지에 맞춤
+    if (data.length) rh = fitRh(data.length + xgN); // 인쇄·저장: 선택한 행(+ 다른 기안 덧붙임)으로 한 페이지에 맞춤
     // 화면: 해제한 행도 함께 보이므로 보이는 행 수로 맞춤 (일부·전체 해제해도 칸 높이가 그대로) — 강사정보·월별 수업일수 공통
-    rhView = printing ? rh : fitRh(Math.max(viewRows.length, data.length, 1));
+    rhView = printing ? rh : fitRh(Math.max(viewRows.length, data.length, 1) + xgN);
   }
   const isNum = i => mode === 'info' && isAmtCol(cols[i]);
   const n = cols.length + (stampName ? 1 : 0);
@@ -655,7 +659,8 @@ function renderSheet(paper, msg, mg, fsz) {
   const dataHtml = (printing ? data : viewRows)
     .map(
       r =>
-        `<tr${isOn(r) ? '' : ' class="off"'} style="height:${printing ? rh : rhView}mm">${chkTd(r)}${r.map((v, i) => `<td class="${tdCls(i)}${dedTd(r, i)}">${cell(v, i)}</td>`).join('')}${stampTd}</tr>`
+        `<tr${isOn(r) ? '' : ' class="off"'} style="height:${printing ? rh : rhView}mm">${chkTd(r)}${r.map((v, i) => `<td class="${tdCls(i)}${dedTd(r, i)}">${cell(v, i)}</td>`).join('')}${stampTd}</tr>` +
+        (xgNotes && isOn(r) && xgNotes.has(r._k) ? xgInfoNoteHtml(xgNotes.get(r._k), n, chkBlank, printing ? rh : rhView) : '')
     )
     .join('');
 
@@ -713,7 +718,7 @@ function renderSheet(paper, msg, mg, fsz) {
         ${note ? `<tr style="height:${NH}mm">${chkBlank}<td class="note" colspan="${n}">${esc(note)}</td></tr>` : ''}
         <tr style="height:${hH}mm">${showChk ? `<th class="chk"><input type="checkbox" class="allchk"${offCnt ? '' : ' checked'} title="전체 선택 / 전체 해제"></th>` : ''}${thHtml}${stampName ? `<th>${esc(stampName)}</th>` : ''}</tr>
       </thead>
-      <tbody>${dataHtml}${sumHtml}</tbody>
+      <tbody>${dataHtml}${sumHtml}${xgB ? xgDaysHtml(xgB, n, chkBlank, printing ? rh : rhView) : ''}</tbody>
     </table>`;
   const ac = paper.querySelector('input.allchk');
   if (ac) ac.indeterminate = offCnt > 0 && offCnt < viewRows.length;
@@ -742,7 +747,8 @@ function renderSheet(paper, msg, mg, fsz) {
       fsz,
       parts: parts.map(p => ({ ...p })),
       hasSub,
-      subStart
+      subStart,
+      xg: xgB
     };
     const p0 = parts[0];
     const sumMsg = hasSub
@@ -752,6 +758,7 @@ function renderSheet(paper, msg, mg, fsz) {
       `"${$('sheet').value}" 시트 · ${data.length}행 · ${sumMsg} · 데이터 행 높이 ${rh}mm${rh !== rhView ? `(인쇄 기준, 화면은 해제한 행 포함 ${rhView}mm)` : ''}` +
       filterMsg +
       selMsg +
+      (xgB ? ` · 다른 기안 같은 강사 ${xgB.sums.length}명 출강 내역 덧붙임` : '') +
       warn;
     if (warn) msg.style.color = '#dc2626';
   } else {
@@ -770,7 +777,8 @@ function renderSheet(paper, msg, mg, fsz) {
       data: data.map(r => r.map((v, i) => rawCell(v, i))),
       tot: infoTot.map(t => ({ ...t })),
       sumLabel: infoLabel,
-      raw: data.map(r => r.map(v => String(v ?? '').trim())) // 가리지 않은 원본 (대량청구 양식용)
+      raw: data.map(r => r.map(v => String(v ?? '').trim())), // 가리지 않은 원본 (대량청구 양식용)
+      xg: xgNotes ? [...xgNotes.values()] : []
     };
     const totMsg = infoTot.map(t => `${cols[t.k]} ${fmtW(t.v)}`).join(' / ');
     msg.textContent =
@@ -781,6 +789,7 @@ function renderSheet(paper, msg, mg, fsz) {
       selMsg +
       dedMsg +
       linkMsg +
+      (xgNotes ? ` · 다른 기안 같은 강사 ${xgNotes.size}명 합산 표시` : '') +
       warn +
       (stampName && rh < 8 ? ' · ※ 날인하기에 행이 좁습니다(8mm 이상 권장)' : '');
     if (warn) msg.style.color = '#dc2626';

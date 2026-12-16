@@ -67,57 +67,13 @@ function daysLines() {
   if (!wb) return [];
   const sn = pickSheet('days');
   if (!sn) return [];
-  const rows = sheetRows(sn),
-    hi = findDaysHeader(rows);
-  if (hi < 0) return [];
-  const head = T(rows[hi]);
-  const iTot1 = head.findIndex(c => c.startsWith('총액')),
-    mainEnd = iTot1 >= 0 ? iTot1 : 8;
-  const iSub = head.findIndex((c, k) => k > mainEnd && c === '보조강사');
-  const subEnd = iSub > 0 ? head.findIndex((c, k) => k > iSub && c.startsWith('총액')) : -1;
-  const findIn = (name, a, b) => {
-    for (let k = a; k <= b; k++) if (head[k] === name) return k;
-    return -1;
-  };
-  const iSch = head.findIndex((c, k) => k < mainEnd && /학교|기관|장소/.test(c)),
-    iProg = head.indexOf('프로그램');
-  const parts = [{ role: '주강사', iN: mainNameIdx(head), iA: findIn('금액', 0, mainEnd), iC: findIn('차수', 0, mainEnd), iT: mainEnd }];
-  if (iSub > 0 && subEnd > iSub)
-    parts.push({ role: '보조강사', iN: iSub, iA: findIn('금액', iSub, subEnd), iC: findIn('차수', iSub, subEnd), iT: subEnd });
   let adj = null;
   try {
     adj = insAdjust();
   } catch (e) {}
-  const out = [];
-  for (let i = hi + 1; i < rows.length; i++) {
-    const r = rows[i],
-      first = String(r[0]).trim();
-    if (!/^\d+$/.test(first)) {
-      if (first === '합계') break;
-      continue;
-    }
-    if (excluded.has('days|' + sn + '|' + i)) continue;
-    parts.forEach(pt => {
-      if (pt.iN < 0) return;
-      const nm = exactName(r[pt.iN]);
-      if (!nm || nm === '-' || (adj && adj.off.has(nm))) return;
-      const unit = pt.iA >= 0 ? toNum(r[pt.iA]) : 0,
-        hrs = pt.iC >= 0 ? toNum(r[pt.iC]) : 0;
-      let amt = toNum(r[pt.iT]);
-      if (!amt) amt = unit * hrs;
-      if (!amt) return;
-      out.push({
-        name: dn(nm),
-        role: pt.role,
-        school: iSch >= 0 ? String(r[iSch] ?? '').trim() : '',
-        prog: iProg >= 0 ? String(r[iProg] ?? '').trim() : '',
-        unit,
-        hrs,
-        amt
-      });
-    });
-  }
-  return out;
+  return daysSheetLines(sheetRows(sn), i => excluded.has('days|' + sn + '|' + i))
+    .filter(l => !(adj && adj.off.has(l.name)))
+    .map(l => ({ name: dn(l.name), role: l.role, school: l.school, prog: l.prog, unit: l.unit, hrs: l.hrs, amt: l.amt }));
 }
 // 지급 명세: 대량청구 일괄등록과 같은 계산(청구액·기타소득세·산재·고용)
 function histSpec() {
