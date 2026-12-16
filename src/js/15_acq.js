@@ -118,10 +118,20 @@ function buildAcq() {
     if (S && hasName(r[S.n]))
       push(r[S.n], g(r, M.school), g(r, M.program), g(r, S.dates) || g(r, M.dates), g(r, S.time) || g(r, M.time), g(r, S.amt), toNum(g(r, S.cha)));
   }
+  const xg = xgAcqMerge(out, nDays); // 고른 다른 기안의 같은 강사 수업(22b, 합계에 포함)
   out.forEach((o, i) => {
     o.no = i + 1;
   });
-  return { title: $('acqTitle').value.trim(), y, m, nDays, rows: out, mask: $('acqMask').checked, total: out.reduce((a, o) => a + o.tot, 0) };
+  return {
+    title: $('acqTitle').value.trim(),
+    y,
+    m,
+    nDays,
+    rows: out,
+    mask: $('acqMask').checked,
+    total: out.reduce((a, o) => a + o.tot, 0),
+    xgFoot: xg ? xg.foot : ''
+  };
 }
 const acqJumin = (j, mask) => showJumin(j, mask);
 function acqHtml(a) {
@@ -136,9 +146,9 @@ function acqHtml(a) {
   const body = a.rows
     .map(
       o =>
-        `<tr><td>${o.no}</td><td>${esc(o.name)}</td><td>${esc(o.school)}</td><td class="tx">${esc(o.program)}</td><td>${esc(acqJumin(o.jumin, a.mask))}</td><td>${esc(o.tel)}</td><td>${brk(o.dates)}</td><td>${brk(o.time)}</td>` +
+        `<tr${o._xg ? ` class="xg-in" title="${eAttr(`「${o._xg}」 수업 — 같은 강사 한 달 합산(합계에 포함)`)}"` : ''}><td>${o.no}</td><td>${esc(o.name)}</td><td>${esc(o.school)}</td><td class="tx">${esc(o.program)}</td><td>${esc(acqJumin(o.jumin, a.mask))}</td><td>${esc(o.tel)}</td><td>${brk(o.dates)}</td><td>${brk(o.time)}</td>` +
         dn.map(d => `<td class="d">${o.set.has(d) ? '○' : ''}</td>`).join('') +
-        `<td class="num">${fmtN(o.unit)}</td><td>${o.cha}</td><td class="num">${fmtN(o.tot)}</td></tr>`
+        `<td class="num">${o.noLes ? '' : fmtN(o.unit)}</td><td>${o.cha}</td><td class="num">${fmtN(o.tot)}</td></tr>`
     )
     .join('');
   return `<table class="data m-acq"><colgroup>${cols}</colgroup><thead>
@@ -146,7 +156,7 @@ function acqHtml(a) {
     <tr><th rowspan="2">연번</th><th rowspan="2">성명</th><th rowspan="2">수업장소</th><th rowspan="2">프로그램</th><th rowspan="2">개인식별번호</th><th rowspan="2">핸드폰번호</th><th rowspan="2">수업일</th><th rowspan="2">수업시간</th>
       <th colspan="${a.nDays}">${a.m}월 근무내역</th><th rowspan="2">단가</th><th rowspan="2">차수</th><th rowspan="2">총 지급액</th></tr>
     <tr>${dn.map(d => `<th class="d">${d}</th>`).join('')}</tr></thead>
-    <tbody>${body}<tr class="sum"><td colspan="${nC - 1}">합계</td><td class="num">${fmtN(a.total)}</td></tr></tbody></table>`;
+    <tbody>${body}<tr class="sum"><td colspan="${nC - 1}">합계</td><td class="num">${fmtN(a.total)}</td></tr>${a.xgFoot ? `<tr class="xg-foot"><td colspan="${nC}">${esc(a.xgFoot)}</td></tr>` : ''}</tbody></table>`;
 }
 let lastAcq = null;
 function renderAcq() {
@@ -167,6 +177,7 @@ function renderAcq() {
   if (noJ.length) msg.style.color = '#dc2626';
   msg.textContent =
     `취득신고 자료 · ${lastAcq.y}년 ${lastAcq.m}월 · ${lastAcq.rows.length}건 · 총 지급액 ${fmtN(lastAcq.total)}원` +
+    (lastAcq.xgFoot ? ` · ${lastAcq.xgFoot}` : '') +
     (noJ.length ? ` · ※ 개인식별번호 확인 필요: ${noJ.join(', ')}` : '');
 }
 function fillAcqSheet(wbx, a) {
@@ -229,9 +240,9 @@ function fillAcqSheet(wbx, a) {
       ws.getCell(r, i + 1).value = v;
     });
     for (let d = 1; d <= a.nDays; d++) if (o.set.has(d)) ws.getCell(r, 8 + d).value = '○';
-    ws.getCell(r, nC - 2).value = o.unit;
-    ws.getCell(r, nC - 1).value = { formula: `COUNTIF(${Lc(9)}${r}:${Lc(8 + a.nDays)}${r},"○")*${o.per}`, result: o.cha };
-    ws.getCell(r, nC).value = { formula: `${Lc(nC - 2)}${r}*${Lc(nC - 1)}${r}`, result: o.tot };
+    ws.getCell(r, nC - 2).value = o.noLes ? '' : o.unit;
+    ws.getCell(r, nC - 1).value = o.noLes ? '' : { formula: `COUNTIF(${Lc(9)}${r}:${Lc(8 + a.nDays)}${r},"○")*${o.per}`, result: o.cha };
+    ws.getCell(r, nC).value = o.noLes ? o.tot : { formula: `${Lc(nC - 2)}${r}*${Lc(nC - 1)}${r}`, result: o.tot }; // 수업 내역 없는 다른 기안 줄은 금액 그대로
     for (let c = 1; c <= nC; c++) {
       const x = ws.getCell(r, c);
       x.font = font;
@@ -258,6 +269,7 @@ function fillAcqSheet(wbx, a) {
   ws.getCell(r, nC).numFmt = '#,##0';
   ws.getCell(r, nC).alignment = right;
   ws.getRow(r).height = 20;
+  if (a.xgFoot) xgXlsxText(ws, r + 1, nC, a.xgFoot, font); // 다른 기안 같은 강사 수업 포함 안내(22b)
   ws.pageSetup.printTitlesRow = '1:3';
   return ws;
 }

@@ -134,6 +134,70 @@ function xgInfoNotes(data) {
   return notes.size ? notes : null;
 }
 
+// 다른 기안 한 곳(xgOthers의 o)의 그 강사 수업 줄. 수업 줄이 없으면(처리 현황 기록만) 금액만 있는 한 줄(noLes)
+const xgLinesOf = o =>
+  o.les.length
+    ? o.les
+    : [
+        {
+          role: o.sub ? '보조강사' : '',
+          school: `수업 내역 없음${o.src === '처리 현황 기록' ? '(처리 현황 기록)' : ''}`,
+          prog: '',
+          dates: '',
+          time: '',
+          unit: 0,
+          hrs: 0,
+          amt: o.amt,
+          noLes: true
+        }
+      ];
+// 합계 아래 한 줄: tally = Map(기안 → {n, amt})
+const xgFootText = tally => `다른 기안 같은 강사 수업 포함: ${[...tally].map(([g, t]) => `「${g}」 ${t.n}건 · ${fmtN(t.amt)}`).join(', ')}`;
+const xgTally = (tally, g, amt) => {
+  const t = tally.get(g) || { n: 0, amt: 0 };
+  t.n++;
+  t.amt += amt;
+  tally.set(g, t);
+};
+// 피보험자격 취득신고(buildAcq): 고른 다른 기안의 같은 강사 수업을 그 강사 줄 아래에(날짜별 ○ 포함, 합계에 포함). 개인식별번호·연락처는 이 기안 값
+function xgAcqMerge(out, nDays) {
+  const keyOf = x => x._xgKey || sameName(x.name),
+    ot = xgOthers(new Set(out.map(keyOf).filter(Boolean)));
+  if (!ot.size) return null;
+  const tally = new Map();
+  ot.forEach((arr, k) =>
+    arr.forEach(o =>
+      xgLinesOf(o).forEach(l => {
+        const base = out.find(x => keyOf(x) === k),
+          ds = dateList(l.dates).filter(d => d <= nDays),
+          per = ds.length && l.hrs && Number.isInteger(l.hrs / ds.length) ? l.hrs / ds.length : derivePer(l.time);
+        const row = {
+          name: base.name,
+          school: l.school,
+          program: l.prog,
+          jumin: base.jumin,
+          tel: base.tel,
+          dates: l.dates,
+          time: l.time,
+          set: new Set(ds),
+          unit: l.unit,
+          per,
+          cha: l.noLes ? '' : l.hrs,
+          tot: l.amt,
+          _xg: o.g,
+          _xgKey: k,
+          noLes: !!l.noLes
+        };
+        let pos = -1;
+        out.forEach((x, i) => keyOf(x) === k && (pos = i));
+        out.splice(pos + 1, 0, row);
+        xgTally(tally, o.g, l.amt);
+      })
+    )
+  );
+  return { foot: xgFootText(tally) };
+}
+
 // 월별 출강 내역: 고른 다른 기안의 같은 강사 수업을 이 목록에 끼워 넣음(같은 강사 줄 바로 아래, 합계에 포함)
 // 칸은 이 표에 맞춤: 주강사 수업 → 주강사 칸, 보조강사 수업 → 보조강사 칸(이 표에 없으면 주강사 칸에 「(보조)」)
 // 줄에는 _k = 'xg…'(체크 없음, 늘 포함), _xg = 기안 이름, _xgKey = 같은 사람 열쇠, _xgNoLes = 수업 내역 없음(금액만)
@@ -168,21 +232,7 @@ function xgDaysMerge(cols, parts, data) {
   ot.forEach((arr, k) =>
     arr.forEach(o => {
       const name = nameOf(k),
-        lines = o.les.length
-          ? o.les
-          : [
-              {
-                role: o.sub ? '보조강사' : '',
-                school: `수업 내역 없음${o.src === '처리 현황 기록' ? '(처리 현황 기록)' : ''}`,
-                prog: '',
-                dates: '',
-                time: '',
-                unit: 0,
-                hrs: 0,
-                amt: o.amt,
-                noLes: true
-              }
-            ];
+        lines = xgLinesOf(o);
       lines.forEach(l => {
         const sub = l.role === '보조강사',
           S = sub && S1 ? S1 : S0,
@@ -203,15 +253,11 @@ function xgDaysMerge(cols, parts, data) {
         let pos = -1;
         data.forEach((r, i) => keysOf(r).includes(k) && (pos = i));
         data.splice(pos + 1, 0, c);
-        const t = tally.get(o.g) || { n: 0, amt: 0 };
-        t.n++;
-        t.amt += l.amt;
-        tally.set(o.g, t);
+        xgTally(tally, o.g, l.amt);
       });
     })
   );
-  const foot = `다른 기안 같은 강사 수업 포함: ${[...tally].map(([g, t]) => `「${g}」 ${t.n}건 · ${fmtN(t.amt)}`).join(', ')}`;
-  return { n, foot };
+  return { n, foot: xgFootText(tally) };
 }
 
 /* ---------- 화면(HTML) ---------- */

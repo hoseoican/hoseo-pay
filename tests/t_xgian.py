@@ -38,6 +38,12 @@ try:
     for r in rows: print('  출강', r)
     print('  합계(주+보조):', pg.evaluate("lastDays.parts.map(p=>p.cha+'차수 '+p.tot).join(' + ')"), '| daysLines(사용 현황표, 이 기안만) 그대로:', pg.evaluate("JSON.stringify(daysLines())") == lines0, '| 상태 줄:', re.sub(r'.*(다른 기안 같은 강사 수업[^·]*).*', r'\1', pg.inner_text('#msg')).strip())
     pg.screenshot(path=os.path.join(OUT, 'xgian_days.png'), full_page=True)
+    # 피보험자격 취득신고: 같은 강사의 다른 기안 수업이 목록 안에(날짜 ○ 포함), 합계 포함
+    pg.click('#revFlow [data-rev="acq"]'); pg.wait_for_timeout(900)
+    print('취득신고 목록:', pg.is_visible('#insX'))
+    acq = pg.evaluate("lastAcq.rows.map(o=>o.no+' '+o.name+' '+o.school+' ['+[...o.set].join(',')+'] '+o.cha+'차 '+o.tot+(o._xg?' ←'+o._xg:''))")
+    for r in acq: print('  취득신고', r)
+    print('  합계:', pg.evaluate("lastAcq.total"), '|', pg.inner_text('#paper tr.xg-foot').strip(), '| 바탕:', pg.evaluate("document.querySelectorAll('#paper table.m-acq tr.xg-in').length"))
     # 통합 엑셀 저장
     with pg.expect_download(timeout=60000) as d: pg.evaluate("exportAll()")
     fp = os.path.join(OUT, 'xgian_all.xlsx'); d.value.save_as(fp)
@@ -48,6 +54,8 @@ try:
     ws = wbk['월별 수업일수']; vals = [[c for c in r if c not in (None, '')] for r in ws.iter_rows(values_only=True)]
     print('엑셀 월별 수업일수:'); [print('   ', r) for r in vals[2:] if r]
     print('  총액 칸 수식:', [ws.cell(r, 10).value for r in range(4, 8)])
+    ws = wbk['취득신고 자료']; vals = [[c for c in r if c not in (None, '')] for r in ws.iter_rows(values_only=True)]
+    print('엑셀 취득신고:'); [print('   ', r) for r in vals[3:] if r]
     # 다시 읽어도 표가 끊기지 않음(덧붙임은 합계 아래)
     pg.click('#insX [data-ixall="0"]'); pg.wait_for_timeout(700)
     print('해제:', pg.evaluate("document.querySelectorAll('#paper tr[class^=xg]').length"), '| 확인 창:', DLG['asked'])
