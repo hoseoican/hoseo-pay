@@ -23,9 +23,12 @@ const idb = {
       t.onerror = () => no(t.error);
     });
   },
-  async set(k, v) {
+  // frozen: 다른 PC의 자료를 받아 화면을 다시 열기 전까지 화면 쪽 저장을 막음(force = 동기화가 쓰는 것) — 19b
+  async set(k, v, force) {
+    if (this.frozen && !force) return;
     const db = await this.open();
     if (!bkSkip(k)) bkDirty();
+    if (!force && typeof dbsWatch === 'function' && dbsWatch(k)) dbQueue();
     return new Promise((ok, no) => {
       const t = db.transaction('kv', 'readwrite');
       t.objectStore('kv').put(v, k);
@@ -41,8 +44,10 @@ const idb = {
       t.onerror = () => no(t.error);
     });
   },
-  async del(k) {
+  async del(k, force) {
+    if (this.frozen && !force) return;
     const db = await this.open();
+    if (!force && typeof dbsWatch === 'function' && dbsWatch(k)) dbQueue();
     return new Promise((ok, no) => {
       const t = db.transaction('kv', 'readwrite');
       t.objectStore('kv').delete(k);

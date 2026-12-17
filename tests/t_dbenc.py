@@ -11,7 +11,8 @@ try:
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:8793/index.html'); pg.wait_for_timeout(1500)
     r = pg.evaluate("""async()=>{
-      window.__srv = {pay_apps: new Map(), pay_cvs: new Map()};
+      window.__srv = {pay_apps: new Map(), pay_cvs: new Map(), pay_store: new Map()};
+      dbMeta = async t => [...__srv[t].values()].map(x => ({id: x.id, rev: x.rev})); dbRows = async (t, ids) => ids.map(i => __srv[t].get(i)).filter(Boolean); DBS.reload = () => {};
       dbAll = async t => [...__srv[t].values()].map(x => JSON.parse(JSON.stringify(x)));
       dbUpsert = async (t, rows) => rows.forEach(x => __srv[t].set(x.id, {...(__srv[t].get(x.id) || {}), ...JSON.parse(JSON.stringify(x))}));
       dbDelete = async (t, ids) => ids.forEach(i => __srv[t].delete(i));

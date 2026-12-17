@@ -895,7 +895,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     const f = og.files.find(x => x.id === t.dataset.dl),
       b = f && (await idb.get('hf:' + f.id).catch(() => null));
     if (!b) {
-      alert('파일 내용을 찾지 못했습니다.');
+      alert('파일 내용을 찾지 못했습니다. 저장 파일 내용은 그 파일을 저장한 PC에만 남습니다(다른 PC에는 파일 이름 기록만 동기화됩니다).');
       return;
     }
     startDownload(b, f.name);

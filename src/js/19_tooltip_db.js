@@ -58,8 +58,9 @@
     if (e.key === 'Escape') hide();
   });
 })();
-/* ---------- 데이터베이스(Supabase) 연동: 등록 신청서·강사 이력을 여러 PC가 함께 사용 ----------
-   - 표: pay_apps(신청서 1건 = 1행), pay_cvs(강사 이력), pay_meta(암호 문구 확인용). 초기 설정 SQL은 DB_SQL
+/* ---------- 데이터베이스(Supabase) 연동: 등록 신청서·강사 이력 + 작업 자료(19b)를 여러 PC가 함께 사용 ----------
+   - 표: pay_apps(신청서 1건 = 1행), pay_cvs(강사 이력), pay_store(수기 입력·불러온 기안·처리 현황·양식 — 19b), pay_meta(암호 문구 확인용). 초기 설정 SQL은 DB_SQL
+   - 권한: 모든 표에 RLS, 로그인한 직원(authenticated)만 읽기·쓰기, anon은 권한 없음. 프로젝트의 「새 사용자 가입」이 열려 있으면 연결 창에 경고(dbOpenCheck)
    - 서버에는 암호문만: 신청서·이력의 내용 전부(이름·생년월일·주민등록번호·계좌·금액 …)를 암호 문구에서 만든 키(AES-GCM)로 암호화해 secret 열에만 저장.
      평문으로 남는 것은 동기화에 필요한 행 id(무작위 해시)·biz·ym·kind·수정 시각뿐. 복호화는 각 PC 브라우저에서만(키는 서버로 가지 않음)
    - 예전 방식(이름 등 평문 열이 채워진 행)은 동기화할 때 암호문으로 다시 올리고 평문 열을 비움(dbLegacy)
@@ -77,6 +78,17 @@ create table if not exists public.pay_cvs (
   updated_at timestamptz not null default now(), updated_by text
 );
 create table if not exists public.pay_meta ( k text primary key, v text not null );
+-- 작업 자료(수기 입력 · 불러온 기안 · 처리 현황 · 양식): 행마다 암호문 하나, 한 행은 12MB까지
+create table if not exists public.pay_store (
+  id text primary key, rev text not null,
+  secret text not null check (length(secret) < 12000000),
+  updated_at timestamptz not null default now(), updated_by text
+);
+alter table public.pay_store enable row level security;
+drop policy if exists "staff all" on public.pay_store;
+create policy "staff all" on public.pay_store for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on public.pay_store to authenticated;
+revoke all on public.pay_store from anon;
 alter table public.pay_apps enable row level security;
 alter table public.pay_cvs enable row level security;
 alter table public.pay_meta enable row level security;
@@ -245,6 +257,37 @@ async function dbAll(table) {
   }
   return out;
 }
+// 바뀐 것만 받도록: 먼저 id와 표시(rev)만, 내용은 필요한 행만
+async function dbMeta(table) {
+  const out = [];
+  for (let off = 0; ; off += 1000) {
+    const rows = await dbFetch(`/rest/v1/${table}?select=id,rev&order=id&limit=1000&offset=${off}`);
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+async function dbRows(table, ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 20) out.push(...(await dbFetch(`/rest/v1/${table}?select=*&id=in.(${ids.slice(i, i + 20).join(',')})`)));
+  return out;
+}
+// 큰 행이 섞여도 한 번에 보내는 양이 2MB쯤을 넘지 않게 나눠 올림
+async function dbUpsertSized(table, rows) {
+  let part = [],
+    size = 0;
+  for (const r of rows) {
+    const n = (r.secret || '').length;
+    if (part.length && (size + n > 2e6 || part.length >= 100)) {
+      await dbUpsert(table, part);
+      part = [];
+      size = 0;
+    }
+    part.push(r);
+    size += n;
+  }
+  if (part.length) await dbUpsert(table, part);
+}
 async function dbUpsert(table, rows) {
   for (let i = 0; i < rows.length; i += 200)
     await dbFetch(`/rest/v1/${table}`, {
@@ -320,8 +363,9 @@ async function dbPlan(remote, local, synced, toObj) {
     } // 다른 PC에서 지움 / 이 PC에서 새로 넣음
   return { up, del, take, drop, next };
 }
-async function dbSync() {
-  if (!dbOn()) return;
+// auto = 다른 PC에서 바뀐 작업 자료를 묻지 않고 받아 화면을 다시 엶(시작·연결·[지금 동기화])
+async function dbSync(auto) {
+  if (!dbOn() || idb.frozen) return;
   if (DB.busy) {
     DB.again = true;
     return;
@@ -330,7 +374,7 @@ async function dbSync() {
   dbStatus('DB 동기화 중…');
   try {
     let S = (await idb.get('dbSynced').catch(() => null)) || {};
-    if (S.url !== DB.cfg.url) S = { url: DB.cfg.url, apps: {}, cvs: {} }; // 다른 프로젝트로 바꾸면 처음부터
+    if (S.url !== DB.cfg.url) S = { url: DB.cfg.url, apps: {}, cvs: {}, store: {} }; // 다른 프로젝트로 바꾸면 처음부터
     const now = new Date().toISOString(),
       by = DB.ses.email;
     // 신청서
@@ -392,12 +436,28 @@ async function dbSync() {
       updateDropText();
       render();
     }
-    await idb.set('dbSynced', { url: DB.cfg.url, apps: PA.next, cvs: PC.next });
+    await idb.set('dbSynced', { url: DB.cfg.url, apps: PA.next, cvs: PC.next, store: S.store || {} }, true);
+    // 작업 자료(수기 입력 · 불러온 기안 · 처리 현황 · 양식) — 19b
+    const R = await dbsSync(S, now, by, auto === true);
+    await idb.set('dbSynced', { url: DB.cfg.url, apps: PA.next, cvs: PC.next, store: R.next }, true);
+    DB.at = Date.now();
     const t = new Date(),
-      sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length;
-    dbStatus(`DB 연결됨 · ${pad2(t.getHours())}:${pad2(t.getMinutes())} 동기화` + (sent || got ? ` (올림 ${sent} · 받음 ${got})` : ''));
+      sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length + R.sent,
+      gotAll = got + R.got;
+    if (R.reload) {
+      dbStatus(`다른 PC의 자료 ${R.got}건을 받았습니다 — 화면을 다시 엽니다…`);
+      dbsReload();
+    } else
+      dbStatus(
+        `DB 연결됨 · ${pad2(t.getHours())}:${pad2(t.getMinutes())} 동기화` +
+          (sent || gotAll ? ` (올림 ${sent} · 받음 ${gotAll})` : '') +
+          (R.wait ? ` · 받을 자료 ${R.wait}건 — [지금 동기화]` : '') +
+          (R.big.length ? ` · 너무 커서 올리지 못함: ${R.big.map(l => dbsLabel(l.key, l.obj)).join(', ')}` : ''),
+        R.big.length > 0
+      );
   } catch (e) {
     console.error(e);
+    idb.frozen = false;
     dbStatus('DB 오류: ' + (e.message || e), true);
   }
   DB.busy = false;
@@ -467,12 +527,22 @@ async function dbConnect() {
     lsSet('dbPass', pass);
     $('dbPw').value = '';
     dbStatus('DB 연결됨');
-    await dbSync();
+    dbOpenCheck();
+    await dbSync(true);
   } catch (e) {
     DB.key = DB.mac = null;
     dbSetSes(null);
     dbStatus('연결 실패: ' + (e.message || e), true);
   }
+}
+// 누구나 가입할 수 있게 열린 프로젝트면 경고: 가입한 사람은 「로그인한 직원」으로 취급되어 암호문을 읽고 지울 수 있음
+async function dbOpenCheck() {
+  let open = false;
+  try {
+    const st = await dbFetch('/auth/v1/settings', {}, false);
+    open = !!st && st.disable_signup === false;
+  } catch (e) {}
+  $('dbWarn').hidden = !open;
 }
 async function dbStart() {
   // 시작할 때: 지난번 연결을 이어서
@@ -491,7 +561,8 @@ async function dbStart() {
     await dbKeys(pass, DB.cfg.url);
     $('dbPass').value = pass;
     dbStatus('DB 연결됨');
-    await dbSync();
+    dbOpenCheck();
+    await dbSync(true);
   } catch (e) {
     if (/로그인이 만료/.test(e.message)) dbSetSes(null);
     dbStatus('DB 오류: ' + (e.message || e), true);
@@ -499,7 +570,7 @@ async function dbStart() {
 }
 $('dbBtn').addEventListener('click', () => $('dbDlg').showModal());
 $('dbConnect').addEventListener('click', dbConnect);
-$('dbSyncNow').addEventListener('click', () => (dbOn() ? dbSync() : dbStatus('먼저 연결하세요', true)));
+$('dbSyncNow').addEventListener('click', () => (dbOn() ? dbSync(true) : dbStatus('먼저 연결하세요', true)));
 $('dbOff').addEventListener('click', () => {
   DB.key = DB.mac = null;
   dbSetSes(null);

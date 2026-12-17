@@ -1,0 +1,354 @@
+/* =====================================================================
+   작업 자료 동기화 (Supabase 표 pay_store): 수기 입력 기안 · 불러온 기안 · 처리 현황 · 양식
+   - 이 PC의 저장 자료(IndexedDB)를 작은 「단위」로 나눠 단위마다 한 행으로 올림 → 서로 다른 기안·달을 고치면 부딪치지 않음
+       ws|기안id          수기 입력 기안 하나(수업·강사 명부·서명·검토 상태) — 보고 있던 달(work.ym)은 PC마다 따로라 뺌
+       dr|기안id          불러온 기안 하나(이름·검토 상태 + 읽어 들인 시트 내용 buf)
+       hg|사업|구분|연월   처리 현황 한 달의 파일 기록 등(기안별 명세를 뺀 나머지)
+       hs|사업|구분|연월|기안  그 달 한 기안의 명세(spec)·직접 완료 표시(done)·보험료 제외(noIns)
+       ht|이름            처리 현황의 그 밖(alias·period·budget·rowMove …)
+       tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
+     월별 지급 이력의 저장 파일 내용('hf:')은 올리지 않음(파일 이름 기록만)
+   - 서버 행 = { id: HMAC(단위 이름), rev: 올릴 때마다 바뀌는 표시, secret: 암호문({k: 단위 이름, v: 내용}) } — 평문은 없음
+   - 흐름: dbsLocal(나누기) → dbsPlan(서버와 비교) → dbsAsk(확인 창) → 올리기·지우기 → dbsApply(받은 것을 IndexedDB에) → 화면 다시 열기
+     받은 자료는 화면의 여러 변수에 흩어져 있어 하나씩 고치지 않고 IndexedDB에 쓴 뒤 화면을 다시 엶(그동안 idb.frozen으로 다른 저장을 막음)
+   ===================================================================== */
+const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6 };
+const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl)$/.test(k) || /^dbuf:/.test(k);
+const dbsId = async key => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('st|' + key)));
+const dbsRev = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+const dbsHash = async o => dbSha(dbStable(o));
+
+/* --- 내용 ↔ JSON (파일 내용·날짜를 글자로) --- */
+async function dbsPack(v) {
+  if (v instanceof Blob) return { $b: dbB64(new Uint8Array(await v.arrayBuffer())), t: 'Blob', type: v.type };
+  if (v instanceof ArrayBuffer) return { $b: dbB64(new Uint8Array(v)), t: 'ArrayBuffer' };
+  if (ArrayBuffer.isView(v)) return { $b: dbB64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)), t: v.constructor.name };
+  if (v instanceof Date) return { $d: v.toISOString() };
+  if (Array.isArray(v)) {
+    const o = [];
+    for (const x of v) o.push(await dbsPack(x));
+    return o;
+  }
+  if (v && typeof v === 'object') {
+    if (typeof FileSystemHandle !== 'undefined' && v instanceof FileSystemHandle) return null;
+    const o = {};
+    for (const k of Object.keys(v)) if (v[k] !== undefined && typeof v[k] !== 'function') o[k] = await dbsPack(v[k]);
+    return o;
+  }
+  return v === undefined ? null : v;
+}
+function dbsUnpack(v) {
+  if (Array.isArray(v)) return v.map(dbsUnpack);
+  if (v && typeof v === 'object') {
+    if ('$d' in v) return new Date(v.$d);
+    if ('$b' in v) {
+      const u = b64u8(v.$b);
+      if (v.t === 'Blob') return new Blob([u], { type: v.type || '' });
+      if (v.t === 'ArrayBuffer') return u.buffer;
+      const C = self[v.t];
+      return C && C !== Uint8Array ? new C(u.buffer) : u;
+    }
+    const o = {};
+    for (const k of Object.keys(v)) o[k] = dbsUnpack(v[k]);
+    return o;
+  }
+  return v;
+}
+
+/* --- 나누기: 이 PC의 저장 자료 → Map(단위 이름 → 내용) --- */
+const dbsWorkHas = w => !!(w && ((w.roster || []).length || Object.values(w.lessons || {}).some(L => (L || []).length)));
+const dbsGk = key => key.split('|').slice(1, 4).join('|'); // 'hs|nb|lec|2026-11|기안' → 'nb|lec|2026-11'
+const dbsGian = key => key.split('|').slice(4).join('|');
+async function dbsLocal() {
+  const L = new Map(),
+    put = async (k, o) => L.set(k, await dbsPack(o)),
+    get = k => idb.get(k).catch(() => null);
+  // 수기 입력 기안 (내용이 없는 빈 기안은 올리지 않음)
+  const ws = await get('workSets');
+  for (const it of (ws && ws.list) || []) {
+    if (!dbsWorkHas(it.work)) continue;
+    const { sig, work, ...x } = it,
+      { ym, ...w } = work;
+    await put('ws|' + it.id, { ...x, work: w });
+  }
+  // 불러온 기안
+  const dr = await get('drafts');
+  for (const d of (dr && dr.list) || []) {
+    const buf = await get('dbuf:' + d.id);
+    if (!buf) continue;
+    const { sig, ...x } = d;
+    await put('dr|' + d.id, { ...x, buf });
+  }
+  // 처리 현황
+  const H = await get('payHist');
+  if (H) {
+    for (const k of Object.keys(H)) if (k !== 'groups' && H[k] != null) await put('ht|' + k, H[k]);
+    for (const [gk, g] of Object.entries(H.groups || {})) {
+      const { specs, done, noIns, ...rest } = g;
+      await put('hg|' + gk, rest);
+      for (const gian of new Set([...Object.keys(specs || {}), ...Object.keys(done || {}), ...Object.keys(noIns || {})]))
+        await put('hs|' + gk + '|' + gian, { spec: (specs || {})[gian], done: (done || {})[gian], noIns: (noIns || {})[gian] });
+    }
+  }
+  // 양식
+  const pt = await get('payTemplate');
+  if (pt && pt.buf) await put('tp|pay', pt);
+  const hw = await get('hwpOutTpl');
+  for (const [b, t] of Object.entries(hw && typeof hw === 'object' ? hw : {})) if (t && t.buf) await put('tp|hw|' + b, t);
+  return L;
+}
+// 확인 창에 보일 이름
+function dbsLabel(key, o) {
+  const kind = key.split('|')[0];
+  if (kind === 'ws') return `수기 입력 기안 「${(o && o.name) || ''}」`;
+  if (kind === 'dr') return `불러온 기안 「${(o && o.name) || ''}」`;
+  if (kind === 'hg') return `처리 현황 ${dbsGk(key).split('|')[2]} 파일 기록`;
+  if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
+  if (kind === 'ht') return '처리 현황 설정(' + ({ budget: '예산', period: '운영 기간', alias: '기안 이름' }[key.slice(3)] || key.slice(3)) + ')';
+  return key === 'tp|pay' ? '대량청구 양식' : '한글 양식';
+}
+const dbsNames = (list, n = 6) =>
+  list
+    .slice(0, n)
+    .map(x => ' · ' + dbsLabel(x.key, x.obj))
+    .join('\n') + (list.length > n ? `\n … 외 ${list.length - n}건` : '');
+
+/* --- 비교: 서버의 표시(rev)와 이 PC의 내용(h)을 지난 동기화 기록(prev)과 견줌 --- */
+async function dbsPlan(loc, prev) {
+  const P = { up: [], del: [], take: [], drop: [], clash: [], next: {} },
+    need = [],
+    seen = new Set();
+  for (const r of await dbMeta('pay_store')) {
+    seen.add(r.id);
+    const l = loc.get(r.id),
+      s = prev[r.id],
+      rCh = !s || s.rev !== r.rev,
+      lCh = !!l && (!s || s.h !== l.h);
+    if (!rCh && !l)
+      P.del.push({ id: r.id, key: s.key || '', obj: null }); // 이 PC에서 지움
+    else if (!rCh && !lCh) P.next[r.id] = s;
+    else if (!rCh) P.up.push(r.id);
+    else need.push(r); // 다른 PC에서 바뀜 → 내용을 받아서 판단
+  }
+  for (const [id, l] of loc) if (!seen.has(id)) (prev[id] ? P.drop : P.up).push(prev[id] ? { id, key: l.key, obj: l.obj } : id);
+  for (const r of await dbRows(
+    'pay_store',
+    need.map(r => r.id)
+  )) {
+    let o;
+    try {
+      o = await dbDec(r.secret);
+    } catch (e) {
+      throw new Error('데이터베이스의 자료를 풀지 못했습니다 — 암호 문구가 다른 PC와 같은지 확인하세요');
+    }
+    const l = loc.get(r.id),
+      s = prev[r.id],
+      it = { id: r.id, key: o.k, obj: o.v, h: await dbsHash(o.v), rev: r.rev };
+    if (l && l.h === it.h) P.next[r.id] = { h: it.h, rev: r.rev, key: o.k };
+    else if (!l || (s && s.h === l.h)) P.take.push(it);
+    else if (s)
+      P.up.push(r.id); // 양쪽에서 바뀜 → 나중에 저장한 이 PC 내용으로
+    else P.clash.push(it); // 처음 맞추는 PC인데 같은 항목이 서로 다름 → 물어봄
+  }
+  return P;
+}
+/* --- 확인 창: 처음 맞출 때 서로 다른 항목 · 다른 PC에서 지운 것 · 한꺼번에 많이 지우는 것 · 받을 자료 --- */
+function dbsAsk(P, loc, auto) {
+  if (P.clash.length) {
+    const db = confirm(
+      `이 PC와 데이터베이스에 같은 항목 ${P.clash.length}건의 내용이 서로 다릅니다.\n${dbsNames(P.clash)}\n\n[확인] 데이터베이스 내용으로 맞춤\n[취소] 이 PC 내용을 데이터베이스에 올림`
+    );
+    P.clash.forEach(it => (db ? P.take.push(it) : P.up.push(it.id)));
+  }
+  if (
+    P.drop.length &&
+    !confirm(
+      `다른 PC에서 지운 자료 ${P.drop.length}건이 있습니다.\n${dbsNames(P.drop)}\n\n[확인] 이 PC에서도 지움\n[취소] 이 PC 내용을 데이터베이스에 다시 올림`
+    )
+  ) {
+    P.drop.forEach(it => P.up.push(it.id));
+    P.drop = [];
+  }
+  if (
+    P.del.length >= 5 &&
+    !confirm(
+      `이 PC에 없는 자료 ${P.del.length}건을 데이터베이스에서도 지웁니다(다른 PC에서도 지워집니다).\n\n[확인] 지움\n[취소] 지우지 않고 데이터베이스 내용을 이 PC로 다시 받음`
+    )
+  ) {
+    P.back = P.del;
+    P.del = [];
+  }
+  // 받을 자료: 반영하려면 화면을 다시 열어야 함 → 시작·연결·[지금 동기화]가 아니면 물어봄(취소하면 5분 뒤 다시)
+  P.pend = P.take.length + P.drop.length;
+  P.apply = !!P.pend;
+  if (P.pend && !auto) {
+    if (Date.now() < DBS.askAt) P.apply = false;
+    else if (
+      !confirm(
+        `다른 PC에서 바뀐 자료 ${P.pend}건이 있습니다.\n${dbsNames([...P.take, ...P.drop])}\n\n지금 받아서 화면을 다시 열까요?\n(취소하면 나중에 [지금 동기화]로 받을 수 있습니다)`
+      )
+    ) {
+      DBS.askAt = Date.now() + 300000;
+      P.apply = false;
+    }
+  }
+  return P;
+}
+/* --- 받은 것을 이 PC의 저장 자료에 반영 (list = [{key, obj 또는 null(지움)}]) --- */
+async function dbsApply(list) {
+  const get = k => idb.get(k).catch(() => null),
+    ws = (await get('workSets')) || { cur: '', curBy: {}, list: [] },
+    dr = (await get('drafts')) || { cur: '', list: [] },
+    H = (await get('payHist')) || {},
+    hw = { ...((await get('hwpOutTpl')) || {}) },
+    touched = new Set(),
+    bufs = [];
+  let pt;
+  H.groups = H.groups || {};
+  const grp = gk => {
+    const [b, part, ym] = gk.split('|');
+    return (H.groups[gk] = H.groups[gk] || { biz: b, part, ym, files: [], specs: {} });
+  };
+  const setOrDel = (g, f, k, v) => {
+    if (v == null) {
+      if (g[f]) delete g[f][k];
+    } else (g[f] = g[f] || {})[k] = v;
+  };
+  for (const { key, obj } of list) {
+    const kind = key.split('|')[0],
+      id = key.slice(3),
+      v = obj == null ? null : dbsUnpack(obj);
+    touched.add(kind[0] === 'h' ? 'h' : kind === 'tp' ? key : kind);
+    if (kind === 'ws') {
+      const i = ws.list.findIndex(x => x.id === id);
+      if (v && i >= 0 && ws.list[i].work && ws.list[i].work.ym) v.work.ym = ws.list[i].work.ym;
+      if (!v) i >= 0 && ws.list.splice(i, 1);
+      else if (i >= 0) ws.list[i] = v;
+      else ws.list.push(v);
+      if (!v && ws.cur === id) ws.cur = '';
+    } else if (kind === 'dr') {
+      const i = dr.list.findIndex(x => x.id === id);
+      if (!v) {
+        if (i >= 0) dr.list.splice(i, 1);
+        if (dr.cur === id) dr.cur = '';
+        bufs.push([id, null]);
+      } else {
+        const { buf, ...d } = v;
+        if (i >= 0) dr.list[i] = d;
+        else dr.list.push(d);
+        bufs.push([id, buf]);
+      }
+    } else if (kind === 'ht') {
+      if (v == null) delete H[id];
+      else H[id] = v;
+    } else if (kind === 'hg') {
+      const g = grp(dbsGk(key)),
+        keep = { specs: g.specs, done: g.done, noIns: g.noIns };
+      Object.keys(g).forEach(k => delete g[k]);
+      Object.assign(g, v || { ...keep, files: [] }, keep);
+      if (!v) Object.assign(g, { biz: dbsGk(key).split('|')[0], part: dbsGk(key).split('|')[1], ym: dbsGk(key).split('|')[2] });
+    } else if (kind === 'hs') {
+      const g = grp(dbsGk(key)),
+        gian = dbsGian(key);
+      ['spec', 'done', 'noIns'].forEach(f => setOrDel(g, f === 'spec' ? 'specs' : f, gian, v ? v[f] : null));
+    } else if (key === 'tp|pay') pt = v;
+    else if (kind === 'tp') {
+      if (v) hw[key.slice(6)] = v;
+      else delete hw[key.slice(6)];
+    }
+  }
+  // 받은 수기 기안이 있으면 이 PC의 빈 기본 기안은 치움, 지금 기안의 내용은 workData에도
+  if (touched.has('ws')) {
+    if (ws.list.some(x => dbsWorkHas(x.work))) ws.list = ws.list.filter(x => dbsWorkHas(x.work) || x.name !== '수기 입력');
+    if (!ws.list.some(x => x.id === ws.cur)) ws.cur = '';
+    Object.keys(ws.curBy || {}).forEach(b => {
+      if (!ws.list.some(x => x.id === ws.curBy[b])) delete ws.curBy[b];
+    });
+    const cur = ws.list.find(x => x.id === ws.cur);
+    await idb.set('workSets', ws, true);
+    if (cur) await idb.set('workData', cur.work, true);
+  }
+  if (touched.has('dr')) {
+    for (const [id, buf] of bufs) await (buf ? idb.set('dbuf:' + id, buf, true) : idb.del('dbuf:' + id, true));
+    await idb.set('drafts', dr, true);
+  }
+  if (touched.has('h')) {
+    // 파일 기록도 명세도 남지 않은 달은 치움
+    const some = o => o && Object.keys(o).length;
+    Object.entries(H.groups).forEach(([gk, g]) => {
+      if (!(g.files || []).length && !some(g.specs) && !some(g.done) && !some(g.noIns) && !g.spec) delete H.groups[gk];
+    });
+    await idb.set('payHist', H, true);
+  }
+  if (touched.has('tp|pay')) await (pt ? idb.set('payTemplate', pt, true) : idb.del('payTemplate', true));
+  if ([...touched].some(k => /^tp\|hw/.test(k))) await idb.set('hwpOutTpl', hw, true);
+}
+/* --- 동기화 한 번: S = 지난 동기화 기록(dbSynced), auto = 받을 자료를 묻지 않고 반영 --- */
+async function dbsSync(S, now, by, auto) {
+  const loc = new Map(); // 행 id → {key, obj, h}
+  for (const [key, obj] of await dbsLocal()) loc.set(await dbsId(key), { key, obj, h: await dbsHash(obj) });
+  const prev = S.store || {},
+    P = dbsAsk(await dbsPlan(loc, prev), loc, auto),
+    next = P.next,
+    rows = [],
+    big = [];
+  // 지우지 않기로 한 것은 다시 받음
+  if (P.back && P.back.length) {
+    for (const r of await dbRows(
+      'pay_store',
+      P.back.map(x => x.id)
+    )) {
+      const o = await dbDec(r.secret);
+      P.take.push({ id: r.id, key: o.k, obj: o.v, h: await dbsHash(o.v), rev: r.rev });
+    }
+    P.apply = true;
+  }
+  for (const id of P.up) {
+    const l = loc.get(id),
+      rev = dbsRev(),
+      secret = await dbEnc({ k: l.key, v: l.obj });
+    if (secret.length > DBS.max) {
+      big.push(l);
+      continue;
+    }
+    rows.push({ id, rev, secret, updated_at: now, updated_by: by });
+    next[id] = { h: l.h, rev, key: l.key };
+  }
+  await dbUpsertSized('pay_store', rows);
+  await dbDelete(
+    'pay_store',
+    P.del.map(x => x.id)
+  );
+  const res = { next, sent: rows.length + P.del.length, got: 0, wait: 0, reload: false, big };
+  if (P.apply) {
+    idb.frozen = true; // 화면의 예전 내용이 받은 자료를 덮어쓰지 않게(화면을 다시 열 때까지)
+    await dbsApply([...P.take, ...P.drop.map(x => ({ key: x.key, obj: null }))]);
+    P.take.forEach(it => (next[it.id] = { h: it.h, rev: it.rev, key: it.key }));
+    res.got = P.take.length + P.drop.length;
+    res.reload = true;
+  } else {
+    // 받지 않고 미룬 것: 기록을 그대로 둬서 다음에 다시 받을 자료로 잡히게
+    [...P.take, ...P.drop].forEach(it => {
+      if (prev[it.id]) next[it.id] = prev[it.id];
+    });
+    res.wait = P.pend;
+  }
+  return res;
+}
+// 받은 자료를 반영한 뒤 화면 다시 열기 (되풀이해서 다시 열리지 않게 20초 안에는 한 번만)
+function dbsReload() {
+  let last = 0;
+  try {
+    last = +sessionStorage.getItem('dbsReload') || 0;
+    sessionStorage.setItem('dbsReload', String(Date.now()));
+  } catch (e) {}
+  if (Date.now() - last < 20000) {
+    dbStatus('다른 PC의 자료를 받았습니다 — 화면을 새로 고치면(F5) 보입니다');
+    return;
+  }
+  setTimeout(() => DBS.reload(), 900);
+}
+// 창으로 돌아오면 다른 PC에서 바뀐 것이 있는지 확인(1분에 한 번까지)
+addEventListener('focus', () => {
+  if (dbOn() && !DB.busy && Date.now() - (DB.at || 0) > 60000) dbSync();
+});

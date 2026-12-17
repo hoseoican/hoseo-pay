@@ -351,7 +351,8 @@
 <dialog id="dbDlg">
   <form method="dialog" id="dbForm">
     <h3>데이터베이스 연결 (Supabase)</h3>
-    <p class="dbnote">등록한 지급신청서와 강사 이력을 저장합니다. 이름·개인식별번호·계좌번호·금액 등 내용 전부를 이 PC에서 암호 문구로 암호화한 뒤 저장하고, 푸는 것도 각 PC에서만 합니다. 서버에는 암호문만 남습니다.</p>
+    <p class="dbnote">등록한 지급신청서·강사 이력과 작업 자료(수기 입력 기안·강사 명부·서명, 불러온 기안, 처리 현황·예산, 등록한 양식)를 여러 PC가 함께 씁니다. 이름·개인식별번호·계좌번호·금액 등 내용 전부를 이 PC에서 암호 문구로 암호화한 뒤 저장하고, 푸는 것도 각 PC에서만 합니다. 서버에는 암호문만 남습니다. 월별 지급 이력의 저장 파일 내용은 올리지 않습니다(저장한 PC에서만 내려받기).</p>
+    <p class="dbwarn" id="dbWarn" role="alert" hidden>이 Supabase 프로젝트는 누구나 계정을 만들 수 있게 열려 있습니다. Authentication → Sign In / Providers에서 「Allow new users to sign up」을 끄세요(직원 계정은 관리 화면에서 직접 만듭니다).</p>
     <label>Project URL <input type="text" id="dbUrl" autocomplete="off" spellcheck="false"></label>
     <label>API Key (anon / publishable) <input type="text" id="dbKey" autocomplete="off" spellcheck="false"></label>
     <label>이메일 <input type="email" id="dbEmail" autocomplete="username"></label>
