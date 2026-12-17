@@ -1,5 +1,51 @@
 <div id="overlay">파일 업로드 (엑셀 · 지급신청서)</div>
 
+<div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <section class="gate-l" aria-hidden="true">
+    <div class="gate-hero">
+      <p class="gate-tag">인건비 하이패스 — 계산부터 청구증빙까지 한 번에</p>
+      <p class="gate-name">강사료·자문료<br>통합 처리 시스템</p>
+      <p class="gate-biz" id="gateBiz"></p>
+      <p class="gate-ver" id="gateVer"></p>
+    </div>
+  </section>
+  <section class="gate-r">
+    <img class="gate-logo" src="data:image/png;base64,@@asset:assets/logo_hoseo_brand.png@@" alt="호서대학교">
+    <div class="gate-box" id="gateBox">
+      <p class="gate-boot" id="gateBoot" role="status">불러오는 중…</p>
+      <div id="gateSetup" hidden>
+        <h2 class="gate-h">처음 쓰는 PC입니다</h2>
+        <p class="gate-p">이 PC에서는 아직 데이터베이스 연결 설정을 하지 않았습니다. 관리자에게 받은 Project URL · API Key · 암호 문구를 한 번만 넣으면, 다음부터는 이름과 비밀번호로 로그인합니다.</p>
+        <button type="button" class="lg-go" id="gateCfg">연결 설정</button>
+      </div>
+      <form id="lgForm" novalidate hidden>
+        <h2 class="gate-h" id="gateTitle">로그인</h2>
+        <div id="lgRecent" class="lg-recent" hidden><span>최근 로그인</span><span id="lgRecentList"></span></div>
+        <div class="fld"><label for="lgName">이름</label><input type="text" id="lgName" autocomplete="username" spellcheck="false"></div>
+        <div class="fld"><label for="lgPw">비밀번호</label><div class="pwbox"><input type="password" id="lgPw" autocomplete="current-password"><button type="button" class="eye" data-eye="lgPw" aria-pressed="false" aria-label="보기">보기</button></div></div>
+        <p id="lgCaps" class="lg-caps" hidden>Caps Lock이 켜져 있습니다</p>
+        <p id="lgErr" class="lg-err" role="alert"></p>
+        <div class="lg-opt"><label><input type="checkbox" id="lgKeep" checked>로그인 상태 유지</label><label><input type="checkbox" id="lgRem" checked>이름 기억하기</label></div>
+        <button type="submit" id="lgGo" class="lg-go">로그인</button>
+        <p class="gate-help">비밀번호를 잊었으면 관리자에게 초기화를 요청하세요 · <button type="button" class="linkbtn" id="lgCfg">연결 설정</button></p>
+      </form>
+      <form id="pwForm" novalidate hidden>
+        <h2 class="gate-h" id="pwTitle">새 비밀번호 정하기</h2>
+        <p class="gate-p" id="pwNote"></p>
+        <div class="fld" id="pwCurRow"><label for="pwCur">지금 비밀번호</label><div class="pwbox"><input type="password" id="pwCur" autocomplete="current-password"><button type="button" class="eye" data-eye="pwCur" aria-pressed="false" aria-label="보기">보기</button></div></div>
+        <div class="fld"><label for="pwNew">새 비밀번호 (8자 이상)</label><div class="pwbox"><input type="password" id="pwNew" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew" aria-pressed="false" aria-label="보기">보기</button></div></div>
+        <div class="fld"><label for="pwNew2">한 번 더 입력</label><div class="pwbox"><input type="password" id="pwNew2" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew2" aria-pressed="false" aria-label="보기">보기</button></div></div>
+        <p id="pwErr" class="lg-err" role="alert"></p>
+        <button type="submit" id="pwSave" class="lg-go">비밀번호 저장</button>
+        <p class="gate-help"><button type="button" class="linkbtn" id="pwCancel">닫기</button></p>
+      </form>
+      <div id="gateOff" class="gate-off" hidden>
+        <p>서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요.</p>
+        <button type="button" class="ghost" id="gateOffGo">오프라인으로 열기 (이 PC 자료만)</button>
+      </div>
+    </div>
+  </section>
+</div>
 <div id="app">
 <aside id="side">
   <h1 class="brandbar"><img src="data:image/png;base64,@@asset:assets/logo_hoseo_brand.png@@" alt="호서대학교" class="brandlogo"><span class="brandtxt"><span class="brandname">강사료·자문료<br>통합 처리 시스템</span><span class="tagline">인건비 하이패스 <i>—</i> 계산부터 청구증빙까지 한 번에</span></span></h1>
@@ -29,7 +75,7 @@
       <label><input type="radio" name="mode" value="stat">처리 현황</label>
     </div>
   </nav>
-  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><div class="accwrap"><div id="accMenu" class="accmenu" role="menu" aria-label="계정" hidden><button type="button" role="menuitem" id="accPw" data-acc="pw">비밀번호 변경</button><button type="button" role="menuitem" id="accStaff" data-acc="staff">직원 관리</button><button type="button" role="menuitem" data-acc="sync">지금 동기화</button><button type="button" role="menuitem" data-acc="cfg">연결 설정</button><hr><button type="button" role="menuitem" data-acc="out">로그아웃</button><button type="button" role="menuitem" class="dg" data-acc="forget">이 PC에서 연결 지우기</button></div><button type="button" id="dbBtn" class="accbtn" aria-expanded="false"><span class="acc-av lock" id="accAv" aria-hidden="true"></span><span class="acc-t"><b id="accName">데이터베이스 연결</b><small id="dbState">자료는 이 PC에만 저장됩니다</small></span></button></div><div class="ver" id="verSide"></div></div>
+  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><div class="accwrap"><div id="accMenu" class="accmenu" role="menu" aria-label="계정" hidden><button type="button" role="menuitem" id="accPw" data-acc="pw">비밀번호 변경</button><button type="button" role="menuitem" id="accStaff" data-acc="staff">직원 관리</button><button type="button" role="menuitem" id="accSync" data-acc="sync">지금 동기화</button><button type="button" role="menuitem" data-acc="cfg">연결 설정</button><hr><button type="button" role="menuitem" data-acc="out">로그아웃</button><button type="button" role="menuitem" class="dg" data-acc="forget">이 PC에서 연결 지우기</button></div><button type="button" id="dbBtn" class="accbtn" aria-expanded="false"><span class="acc-av lock" id="accAv" aria-hidden="true"></span><span class="acc-t"><b id="accName">데이터베이스 연결</b><small id="dbState">자료는 이 PC에만 저장됩니다</small></span></button></div><div class="ver" id="verSide"></div></div>
 </aside>
 <main id="main">
 <div id="roBand" class="roband" role="status" hidden>열람 전용 계정입니다. 이 PC에서 고친 내용은 데이터베이스에 저장되지 않고, 다른 PC의 내용으로 바뀔 수 있습니다.</div>
@@ -364,32 +410,7 @@
     </div>
   </form>
 </dialog>
-<dialog id="lgDlg" class="acdlg lg" aria-labelledby="lgTitle">
-  <form id="lgForm" novalidate>
-    <h3 id="lgTitle">로그인</h3>
-    <p class="dbnote">호서대학교 강사료·자문료 통합 처리 시스템</p>
-    <div id="lgRecent" class="lg-recent" hidden><span>최근 로그인</span><span id="lgRecentList"></span></div>
-    <div class="fld"><label for="lgName">이름</label><input type="text" id="lgName" autocomplete="username" spellcheck="false"></div>
-    <div class="fld"><label for="lgPw">비밀번호</label><div class="pwbox"><input type="password" id="lgPw" autocomplete="current-password"><button type="button" class="eye" data-eye="lgPw" aria-pressed="false" aria-label="보기">보기</button></div></div>
-    <p id="lgCaps" class="lg-caps" hidden>Caps Lock이 켜져 있습니다</p>
-    <p id="lgErr" class="lg-err" role="alert"></p>
-    <div class="lg-opt"><label><input type="checkbox" id="lgKeep" checked>로그인 상태 유지</label><label><input type="checkbox" id="lgRem" checked>이름 기억하기</label></div>
-    <button type="submit" id="lgGo" class="lg-go">로그인</button>
-    <p class="lg-sub">비밀번호를 잊었으면 관리자에게 초기화를 요청하세요. <button type="button" class="linkbtn" id="lgCfg">연결 설정</button> <button type="button" class="linkbtn" onclick="this.closest('dialog').close()">닫기</button></p>
-  </form>
-</dialog>
-<dialog id="pwDlg" class="acdlg lg" aria-labelledby="pwTitle">
-  <form id="pwForm" novalidate>
-    <h3 id="pwTitle">새 비밀번호 정하기</h3>
-    <p class="dbnote" id="pwNote"></p>
-    <div class="fld" id="pwCurRow"><label for="pwCur">지금 비밀번호</label><div class="pwbox"><input type="password" id="pwCur" autocomplete="current-password"><button type="button" class="eye" data-eye="pwCur" aria-pressed="false" aria-label="보기">보기</button></div></div>
-    <div class="fld"><label for="pwNew">새 비밀번호 (8자 이상)</label><div class="pwbox"><input type="password" id="pwNew" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew" aria-pressed="false" aria-label="보기">보기</button></div></div>
-    <div class="fld"><label for="pwNew2">한 번 더 입력</label><div class="pwbox"><input type="password" id="pwNew2" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew2" aria-pressed="false" aria-label="보기">보기</button></div></div>
-    <p id="pwErr" class="lg-err" role="alert"></p>
-    <button type="submit" id="pwSave" class="lg-go">비밀번호 저장</button>
-    <p class="lg-sub"><button type="button" class="linkbtn" id="pwCancel">닫기</button></p>
-  </form>
-</dialog>
+<dialog id="pwDlg" class="acdlg lg" aria-labelledby="pwTitle"></dialog>
 <dialog id="stDlg" class="acdlg st" aria-labelledby="stTitle">
   <div class="st-head"><h3 id="stTitle">직원 관리</h3><span id="stCount"></span><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>
   <div class="st-wrap" tabindex="0" role="region" aria-label="직원 목록"><table class="st-t"><thead><tr><th scope="col">이름</th><th scope="col">역할</th><th scope="col">접근 사업</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead><tbody id="stBody"></tbody></table></div>

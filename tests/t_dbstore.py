@@ -25,7 +25,7 @@ SEED = """async()=>{
 }"""
 # 연결 설정(3칸) 저장 → 로그인 창에서 이름 · 비밀번호
 def connect(pg, name, pw):
-    pg.evaluate("""()=>{ $('dbBtn').click(); $('dbUrl').value = 'https://fakeprojectid0000abcd.supabase.co'; $('dbKey').value = 'sb_publishable_fake'; $('dbPass').value = '시험용암호문구1234'; $('dbSave').click(); }""")
+    pg.evaluate("""()=>{ $('gateCfg').click(); $('dbUrl').value = 'https://fakeprojectid0000abcd.supabase.co'; $('dbKey').value = 'sb_publishable_fake'; $('dbPass').value = '시험용암호문구1234'; $('dbSave').click(); }""")
     pg.wait_for_timeout(600)
     pg.evaluate("([n, p]) => { $('lgName').value = n; $('lgPw').value = p; $('lgGo').click(); }", [name, pw])
 STATE = """async()=>{ const ws = await idb.get('workSets'), dr = await idb.get('drafts'), H = await idb.get('payHist'), hw = await idb.get('hwpOutTpl'), b = await idb.get('dbuf:d1');
@@ -41,7 +41,7 @@ try:
   with sync_playwright() as p:
     b = p.chromium.launch(); errs = []; dialogs = []; SAY = {'clash': True}   # clash: 충돌 창에서 [확인](다른 PC 내용 받기) / False = [취소](이 PC 내용 올리기)
     def pc():
-        ctx = b.new_context(); route(ctx); ctx.route(S.URL + '/**', S.handle); pg = ctx.new_page()
+        ctx = b.new_context(); route(ctx, gate=True); ctx.route(S.URL + '/**', S.handle); pg = ctx.new_page()
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: (dialogs.append(d.message.replace('\n', ' / ')[:150]), d.dismiss() if ('함께 고쳐' in d.message and not SAY['clash']) else d.accept()))
         pg.goto('http://localhost:8796/index.html'); pg.wait_for_timeout(1500); return pg
     # PC1: 자료를 넣고 연결

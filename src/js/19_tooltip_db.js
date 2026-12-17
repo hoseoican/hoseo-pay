@@ -64,7 +64,7 @@
      복호화는 각 PC 브라우저에서만(키는 서버로 가지 않음). 예전 방식(평문 열이 채워진) 신청서 행은 동기화할 때 암호문으로 다시 올림(dbLegacy)
    - 권한: 서버(RLS)가 역할·접근 사업으로 막음(19a). 화면은 같은 기준으로 미리 걸러 보냄 — DB.me = {name, role, biz[]}, dbCan(사업) · dbWriter()
    - 동기화: 이 PC에서 마지막으로 맞춘 상태(dbSynced)와 비교해 새로 생긴 것·바뀐 것·지운 것을 양쪽에 반영 */
-const DB = { cfg: null, ses: null, key: null, mac: null, me: null, keep: true, busy: false, again: false, timer: 0 };
+const DB = { cfg: null, ses: null, key: null, mac: null, me: null, keep: true, offline: false, busy: false, again: false, timer: 0 };
 const dbTE = new TextEncoder(),
   dbTD = new TextDecoder();
 const dbHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -203,7 +203,9 @@ async function dbFetch(path, opt = {}, auth = true, retried = false) {
       }
     });
   } catch (e) {
-    throw new Error('서버에 연결하지 못했습니다 — 인터넷 연결과 Project URL(https://(프로젝트 ID).supabase.co)을 확인하세요');
+    const err = new Error('서버에 연결하지 못했습니다 — 인터넷 연결과 Project URL(https://(프로젝트 ID).supabase.co)을 확인하세요');
+    err.net = true; // 오프라인으로 열기 판단(19c)
+    throw err;
   }
   const t = await r.text();
   let j = null;
@@ -322,7 +324,7 @@ async function dbDelete(table, ids) {
   for (let i = 0; i < ids.length; i += 100) await dbFetch(`/rest/v1/${table}?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' });
 }
 // 동기화할 수 있는 상태: 연결 설정 + 로그인 + 암호 문구 + 직원 목록에 있고 초기 비밀번호를 바꿈
-const dbOn = () => !!(DB.cfg && DB.ses && DB.key && DB.me && DB.me.active && !DB.me.must_change);
+const dbOn = () => !!(DB.cfg && DB.ses && DB.key && DB.me && DB.me.active && !DB.me.must_change && !DB.offline);
 const dbCan = b => !!DB.me && (DB.me.role === 'admin' || !b || (DB.me.biz || []).includes(b)); // 이 사업의 자료를 볼 수 있는가
 const dbWriter = () => !!DB.me && DB.me.role !== 'viewer'; // 서버에 올릴 수 있는가(열람자는 받기만)
 // 상태 글: 계정 단추 아래 줄 + 연결 설정 창. bad = 오류

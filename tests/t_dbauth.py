@@ -12,29 +12,31 @@ SEED = """async()=>{
   await idb.set('workSets', {cur: 'w1', curBy: {nb: 'w1', aisw: 'w2'}, list: [{id: 'w1', biz: 'nb', name: '초등 기안', work: mk('초등 기안', '홍길동'), state: null}, {id: 'w2', biz: 'aisw', name: '새싹 기안', work: mk('새싹 기안', '김가상'), state: null}]}, true);
   await idb.set('workData', mk('초등 기안', '홍길동'), true);
 }"""
-CFG = """()=>{ $('dbBtn').click(); $('dbUrl').value = 'https://fakeprojectid0000abcd.supabase.co'; $('dbKey').value = 'sb_publishable_fake'; $('dbPass').value = '시험용암호문구1234'; $('dbSave').click(); }"""
+CFG = """()=>{ $('gateCfg').click(); $('dbUrl').value = 'https://fakeprojectid0000abcd.supabase.co'; $('dbKey').value = 'sb_publishable_fake'; $('dbPass').value = '시험용암호문구1234'; $('dbSave').click(); }"""
 LOGIN = "([n, p]) => { $('lgName').value = n; $('lgPw').value = p; $('lgGo').click(); }"
 ST = """async()=>{ const ws = (await idb.get('workSets')) || {list: []};
   return {ws: ws.list.filter(x => x.work && (x.work.roster || []).length).map(x => x.name).sort(), who: $('accName').textContent, sub: $('dbState').textContent, on: dbOn(),
-    lg: $('lgDlg').open, pw: $('pwDlg').open, err: $('lgErr').textContent, biz: [...document.querySelectorAll('#bizSel label')].filter(l => !l.hidden).map(l => l.querySelector('input').value),
+    lg: !$('gate').hidden && !$('lgForm').hidden, pw: !$('pwForm').hidden && (!$('gate').hidden || $('pwDlg').open), gate: !$('gate').hidden, setup: !$('gate').hidden && !$('gateSetup').hidden, off: !$('gateOff').hidden, err: $('lgErr').textContent, biz: [...document.querySelectorAll('#bizSel label')].filter(l => !l.hidden).map(l => l.querySelector('input').value),
     ro: !$('roBand').hidden, note: DB.note || '', bad: !!DB.bad}; }"""
 srv = start(target(), 8797)
 try:
   with sync_playwright() as p:
     b = p.chromium.launch(); errs = []; dialogs = []
     def pc(w=1280):
-        ctx = b.new_context(viewport={'width': w, 'height': 860}); route(ctx); ctx.route(S.URL + '/**', S.handle); pg = ctx.new_page()
+        ctx = b.new_context(viewport={'width': w, 'height': 860}); route(ctx, gate=True); ctx.route(S.URL + '/**', S.handle); pg = ctx.new_page()
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: (dialogs.append(d.message.replace('\n', ' / ')[:90]), d.accept()))
         pg.goto('http://localhost:8797/index.html'); pg.wait_for_timeout(1500); return pg
     def revs(): return {i: x['rev'] for i, x in S.T['pay_store'].items()}
     # 1. 관리자: 첫 등록 → 자료 올림
     a = pc(); a.evaluate(SEED); a.reload(); a.wait_for_timeout(1500)
-    s = a.evaluate(ST); print('로그인 전:', s['who'], '|', s['sub'])
+    s = a.evaluate(ST); print('로그인 전: 로그인 화면', s['gate'], '· 처음 쓰는 PC', s['setup'], '| 뒤쪽 화면 inert', a.evaluate("$('app').inert")); assert s['gate'] and s['setup'] and a.evaluate("$('app').inert")
+    a.screenshot(path=os.path.join(OUT, 'auth_0_setup.png'))
     a.evaluate(CFG); a.wait_for_timeout(600); s = a.evaluate(ST); assert s['lg'], '연결 설정을 저장하면 로그인 창'
     a.screenshot(path=os.path.join(OUT, 'auth_1_login.png'))
     a.evaluate(LOGIN, ['김관리', 'short']); a.wait_for_timeout(1200); s = a.evaluate(ST); print('첫 관리자 · 짧은 비밀번호:', s['err']); assert '8자 이상' in s['err'] and s['lg']
     a.evaluate(LOGIN, ['김관리', 'admin-pw-1234']); a.wait_for_timeout(3500)
-    s = a.evaluate(ST); print('관리자:', s['who'], '|', s['sub'], '| 확인 창', [d for d in dialogs if '첫 관리자' in d][:1])
+    s = a.evaluate(ST); assert not s['gate'] and not a.evaluate("$('app').inert"), '로그인하면 로그인 화면이 사라짐'
+    print('관리자:', s['who'], '|', s['sub'], '| 확인 창', [d for d in dialogs if '첫 관리자' in d][:1])
     assert s['on'] and s['who'] == '김관리님' and s['sub'].startswith('관리자') and any('첫 관리자' in d for d in dialogs)
     biz = sorted((x['biz']) for x in S.T['pay_store'].values()); print('서버 행의 사업 구분:', biz); assert biz == ['aisw', 'nb']
     # 2. 직원 관리: 계정 만들기
@@ -72,7 +74,7 @@ try:
     # 5. 관리자: 초기화 → 담당자 PC가 끊김, 예전 비밀번호로는 못 들어옴 / 사용 중지 / 마지막 관리자 보호
     a.evaluate("()=>{ [...document.querySelectorAll('#stBody tr')].find(tr => tr.textContent.includes('이담당')).querySelector('[data-st=reset]').click(); }"); a.wait_for_timeout(1500)
     e.evaluate("dbSync(true)"); e.wait_for_timeout(2500); s = e.evaluate(ST); print('초기화 뒤 담당자 PC:', s['who'], '|', s['note'][:40]); assert not s['on']
-    e.reload(); e.wait_for_timeout(2000); e.evaluate("()=>{ $('dbBtn').click(); }"); e.wait_for_timeout(400)
+    e.reload(); e.wait_for_timeout(2500)
     s = e.evaluate(ST); nm = e.evaluate("[$('lgName').value, $('lgRecentList').textContent]"); print('다시 열면 로그인 창 · 이름 채워짐:', s['lg'], nm); assert s['lg'] and nm[0] == '이담당' and '이담당' in nm[1]
     e.evaluate(LOGIN, ['이담당', 'editor-pw-1']); e.wait_for_timeout(1200); assert '맞지 않습니다' in e.evaluate(ST)['err']
     e.evaluate(LOGIN, ['이담당', '0000']); e.wait_for_timeout(1500); assert e.evaluate(ST)['pw']
@@ -84,8 +86,19 @@ try:
     adm = next(m for m in S.staff.values() if m['name'] == '김관리'); adm['must_change'] = True; dialogs.clear()
     a.evaluate("dbSync(true)"); a.wait_for_timeout(2000); s = a.evaluate(ST); print('막힌 계정 동기화:', s['note'][:30], '| 새 비밀번호 창', s['pw'], '| 지운 자료 창', [d for d in dialogs if '지운' in d], '| 이 PC 기안', s['ws'])
     assert s['pw'] and not any('지운' in d for d in dialogs) and s['ws'] == ['새싹 기안', '초등 기안']
-    adm['must_change'] = False; a.evaluate("()=>{ $('pwDlg').close(); }")
+    adm['must_change'] = False; a.evaluate("()=>{ gateHide(); }")
     # 6. 로그아웃(확인 창) → 계정 단추가 「로그인」
-    a.evaluate("()=>{ $('stDlg').close(); ACC_ACT.out(); }"); a.wait_for_timeout(500); s = a.evaluate(ST); print('로그아웃:', s['who']); assert s['who'] == '로그인' and not s['on']
+    a.evaluate("()=>{ $('stDlg').close(); ACC_ACT.out(); }"); a.wait_for_timeout(500); s = a.evaluate(ST); print('로그아웃:', s['who'], '| 로그인 화면', s['lg']); assert s['who'] == '로그인' and not s['on'] and s['lg']
+    # 7. 오프라인: 로그인 상태 없이 서버가 안 될 때 → 마지막에 로그인한 직원만 「오프라인으로 열기」
+    S.down = True
+    a.evaluate(LOGIN, ['이담당', 'whatever']); a.wait_for_timeout(1500); s = a.evaluate(ST); print('오프라인 · 다른 직원:', s['err'][:40], '| 열기 단추', s['off']); assert not s['off'] and '마지막에 로그인한 직원만' in s['err']
+    a.evaluate(LOGIN, ['김관리', 'wrong-pw-1']); a.wait_for_timeout(1500); assert not a.evaluate(ST)['off']
+    a.evaluate(LOGIN, ['김관리', 'admin-pw-1234']); a.wait_for_timeout(1500); s = a.evaluate(ST); print('오프라인 · 마지막 직원:', s['off']); assert s['off']
+    a.screenshot(path=os.path.join(OUT, 'auth_6_offline.png'))
+    a.evaluate("()=>{ $('gateOffGo').click(); }"); a.wait_for_timeout(500); s = a.evaluate(ST); print('오프라인으로 열기:', s['gate'], s['who'], '|', s['sub'], '| 동기화', s['on']); assert not s['gate'] and s['who'] == '김관리님' and '오프라인' in s['sub'] and not s['on']
+    # 로그인 상태가 남아 있는 PC: 서버가 안 되면 바로 오프라인 → 서버가 돌아오고 창으로 돌아오면 다시 연결
+    S.down = False; e2 = pc(); e2.evaluate(CFG); e2.wait_for_timeout(600); e2.evaluate(LOGIN, ['김관리', 'admin-pw-1234']); e2.wait_for_timeout(3500); assert e2.evaluate(ST)['on']
+    S.down = True; e2.reload(); e2.wait_for_timeout(3000); s = e2.evaluate(ST); print('로그인 유지 PC · 서버 안 됨:', s['gate'], '|', s['sub']); assert not s['gate'] and '오프라인' in s['sub']
+    S.down = False; e2.evaluate("dispatchEvent(new Event('focus'))"); e2.wait_for_timeout(3000); s = e2.evaluate(ST); print('다시 연결:', s['sub']); assert s['on'] and s['sub'].startswith('관리자')
     print('errors', errs); b.close()
 finally: srv.kill()

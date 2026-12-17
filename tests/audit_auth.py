@@ -12,18 +12,17 @@ try:
   with sync_playwright() as p:
     b = p.chromium.launch()
     for w in (1280, 1000, 390):
-        ctx = b.new_context(viewport={'width': w, 'height': 800}); route(ctx); ctx.route(S.URL + '/**', S.handle); pg = ctx.new_page(); pg.on('dialog', lambda d: d.accept())
+        ctx = b.new_context(viewport={'width': w, 'height': 800}); route(ctx, gate=True); ctx.route(S.URL + '/**', S.handle); pg = ctx.new_page(); pg.on('dialog', lambda d: d.accept())
         pg.goto('http://localhost:8798/index.html'); pg.wait_for_timeout(1200); pg.add_script_tag(content=AXE)
         def check(name, sel, shot=None):
             global bad
             v = pg.evaluate(RUN, sel); o = pg.evaluate(OVER, sel); bad += len(v) + (1 if o[2] or o[3] else 0)
             print(f'  [{w}] {name}: 위반 {len(v)} · 너비 {o[0]}/{o[1]} · 안 넘침 {not o[2] and not o[3]}'); [print('     -', x) for x in v]
             if shot: pg.screenshot(path=os.path.join(OUT, f'audit_{shot}_{w}.png'))
-        check('계정 단추(로그인 전)', '.sidefoot')
-        pg.evaluate("()=>{ $('dbBtn').click(); }"); pg.wait_for_timeout(300); check('연결 설정', '#dbDlg', 'cfg')
+        check('로그인 화면(처음 쓰는 PC)', '#gate', 'setup')
+        pg.evaluate("()=>{ $('gateCfg').click(); }"); pg.wait_for_timeout(300); check('연결 설정', '#dbDlg', 'cfg')
         pg.evaluate("()=>{ $('dbUrl').value = 'https://fakeprojectid0000abcd.supabase.co'; $('dbKey').value = 'sb_publishable_fake'; $('dbPass').value = '시험용암호문구1234'; $('dbSave').click(); }"); pg.wait_for_timeout(600)
-        pg.evaluate("()=>{ lsSetJson('lgRecent', ['남궁민수황보제갈선우독고', '김가', 'Maximilian Alexander']); lgRecentDraw(); $('lgCaps').hidden = false; lgErr('lgErr', '이름 또는 비밀번호가 맞지 않습니다.'); }"); pg.wait_for_timeout(300); check('로그인(최근 3명 · 오류)', '#lgDlg', 'login')
-        name = '김관리' if not S.staff else None
+        pg.evaluate("()=>{ lsSetJson('lgRecent', ['남궁민수황보제갈선우독고', '김가', 'Maximilian Alexander']); lgRecentDraw(); $('lgCaps').hidden = false; lgErr('lgErr', '이름 또는 비밀번호가 맞지 않습니다.'); }"); pg.wait_for_timeout(300); check('로그인 화면(최근 3명 · 오류)', '#gate', 'login')
         pg.evaluate("([n, p]) => { $('lgName').value = n; $('lgPw').value = p; $('lgGo').click(); }", ['김관리', 'admin-pw-1234']); pg.wait_for_timeout(2500)
         if w == 1280:   # 직원 40명 · 긴 이름
             import uuid

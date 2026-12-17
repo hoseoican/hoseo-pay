@@ -6,7 +6,11 @@
    - 계정: 관리자가 직원 관리에서 만듦(초기 비밀번호 DB_INIT_PW) → 본인이 처음 로그인해 새 비밀번호를 정해야 자료가 열림.
      직원 목록이 비어 있으면 처음 로그인하는 사람이 관리자(dbFirstAdmin)
    - 흐름: dbCfgSave → dbLogin → dbEnter(직원 확인 dbMeLoad → 새 비밀번호 pwOpen → 암호 문구 확인 dbPassCheck → 동기화)
-   - 화면: 계정 단추 accDraw · 메뉴 accMenu / 로그인 창 lg* / 비밀번호 창 pw* / 직원 관리 창 st*
+   - 로그인 화면(게이트 #gate): 화면 전체를 덮고, 로그인해야 시스템이 보임(뒤쪽 #app은 inert). 보기 = 불러오는 중 / 처음 쓰는 PC(연결 설정) / 로그인 / 새 비밀번호
+   - 오프라인: 서버에 닿지 않을 때 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」(로그인 상태가 남아 있으면 바로, 없으면 이 PC에 남긴 확인값 lgOff로 비밀번호 확인).
+     오프라인에서는 동기화하지 않고, 인터넷이 돌아오면(창으로 돌아올 때 · online) 다시 연결
+   - 시험에서는 window.__TEST_NO_GATE로 게이트를 끔(tests/serve.py route) — 개발자 도구를 여는 사람은 어차피 이 PC 자료를 볼 수 있으므로 보안 경계가 아님
+   - 화면: 게이트 gate* · 계정 단추 accDraw · 메뉴 accMenu / 로그인 lg* / 비밀번호 pw* / 직원 관리 창 st*
    ===================================================================== */
 const escA = s => esc(s).replace(/"/g, '&quot;'); // 속성 값에도 쓸 수 있게
 const DB_ROLE = { admin: '관리자', editor: '담당자', viewer: '열람자' };
@@ -56,6 +60,7 @@ async function dbCfgSave() {
       $('dbDlg').close();
       lgOpen();
     }
+    gateDraw();
   } catch (e) {
     bad('저장하지 못했습니다: ' + (e.message || e));
   }
@@ -118,6 +123,7 @@ async function dbLogin(name, pw) {
   }
   lgRemember(name);
   await dbEnter(pw);
+  if (dbOn()) await lgOffSave(name, pw);
 }
 // 서버의 직원 목록에서 내 줄(없으면 null)
 async function dbMeLoad() {
@@ -153,19 +159,23 @@ async function dbEnter(curPw) {
   accDraw();
   if (me.must_change) return pwOpen(true, curPw);
   await dbPassCheck();
-  ['lgDlg', 'pwDlg', 'dbDlg'].forEach(id => $(id).open && $(id).close());
+  DB.offline = false;
+  ['pwDlg', 'dbDlg'].forEach(id => $(id).open && $(id).close());
+  gateHide();
   dbBizAllow();
   dbStatus('DB 연결됨');
   await dbSync(true);
 }
 function dbSignOut() {
   DB.me = null;
+  DB.offline = false;
   dbSetSes(null);
   DB.syncAt = DB.tail = '';
   dbBizAllow();
   accDraw();
+  if (gateOn()) lgOpen();
 }
-// 시작할 때: 지난번 연결 · 로그인을 이어서
+// 시작할 때: 지난번 연결 · 로그인을 이어서. 로그인 상태가 남아 있으면 로그인 화면 없이 바로
 async function dbStart() {
   DB.keep = lsGet('lgKeep', '1') === '1';
   try {
@@ -178,14 +188,21 @@ async function dbStart() {
     $('dbKey').value = DB.cfg.key;
     $('dbPass').value = pass;
   }
+  gateDraw();
+  if (!gateOn()) gateHide();
   accDraw();
-  if (!DB.cfg || !pass || !window.crypto || !crypto.subtle) return;
+  if (!DB.cfg || !pass || !window.crypto || !crypto.subtle) return gateOn() && gateShow('gateSetup');
   try {
     await dbKeys(pass, DB.cfg.url);
-    if (DB.ses) await dbEnter();
+    if (!DB.ses) return gateOn() && lgOpen();
+    await dbEnter();
   } catch (e) {
-    if (/로그인이 만료|직원 목록|사용 중지/.test(e.message)) dbSignOut();
+    const off = lsJson('lgOff');
+    if (e.net && DB.ses && off && off.me) return dbOffline(off.me); // 로그인 상태가 남아 있는 PC: 바로 오프라인으로
     dbStatus(e.message || String(e), true);
+    if (/로그인이 만료|직원 목록|사용 중지/.test(e.message)) dbSignOut();
+    else if (gateOn() && $('pwForm').hidden) lgOpen();
+    if (gateOn() && !$('lgForm').hidden) lgErr('lgErr', e.message || String(e));
   }
 }
 // 접근할 수 없는 사업은 사업 선택 줄에서 숨김(로그인 전에는 모두 보임 — 이 PC의 자료만 다룸)
@@ -202,38 +219,47 @@ function dbBizAllow() {
 }
 
 /* ---------- 비밀번호 ---------- */
-// forced = 초기 비밀번호 상태(바꿔야 자료가 열림). 직접 바꿀 때는 지금 비밀번호를 먼저 확인
+// forced = 초기 비밀번호 상태(바꿔야 자료가 열림 — 로그인 화면 안에서). 직접 바꿀 때는 창으로, 지금 비밀번호를 먼저 확인
 function pwOpen(forced, curPw) {
-  $('pwDlg').dataset.forced = forced ? '1' : '';
-  $('pwDlg').dataset.cur = curPw || '';
+  const F = $('pwForm');
+  F.dataset.forced = forced ? '1' : '';
+  F.dataset.cur = curPw || '';
   $('pwTitle').textContent = forced ? '새 비밀번호 정하기' : '비밀번호 변경';
   $('pwNote').textContent = forced
     ? '초기 비밀번호로는 자료를 열 수 없습니다. 새 비밀번호를 정하면 동기화가 시작됩니다.'
     : '새 비밀번호로 바꾸면 다른 PC에서는 다시 로그인해야 합니다.';
   $('pwCurRow').hidden = !!forced;
+  $('pwCancel').textContent = forced ? '로그아웃' : '닫기';
   ['pwCur', 'pwNew', 'pwNew2'].forEach(id => ($(id).value = ''));
   lgErr('pwErr', '');
-  if ($('lgDlg').open) $('lgDlg').close();
-  if (!$('pwDlg').open) $('pwDlg').showModal();
+  if (forced) {
+    if ($('pwDlg').open) $('pwDlg').close();
+    gateShow('pwForm');
+  } else {
+    $('pwDlg').append(F);
+    F.hidden = false;
+    if (!$('pwDlg').open) $('pwDlg').showModal();
+  }
   $(forced ? 'pwNew' : 'pwCur').focus();
 }
 async function pwSave() {
-  const D = $('pwDlg'),
-    forced = !!D.dataset.forced,
+  const F = $('pwForm'),
+    forced = !!F.dataset.forced,
     a = $('pwNew').value,
     name = DB.me.name;
   if (a.length < 8) return lgErr('pwErr', '새 비밀번호는 8자 이상으로 정하세요', 'pwNew');
   if (a !== $('pwNew2').value) return lgErr('pwErr', '두 칸의 비밀번호가 서로 다릅니다', 'pwNew2');
-  if (a === DB_INIT_PW || a === D.dataset.cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
+  if (a === DB_INIT_PW || a === F.dataset.cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
   busyBtn($('pwSave'));
   try {
     if (!forced) dbSetSes(await dbToken(name, $('pwCur').value)); // 지금 비밀번호 확인
     await dbFetch('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: await dbPwOf(name, a) }) });
     if (forced) await dbRpc('pay_pw_done');
     dbSetSes(await dbToken(name, a)); // 비밀번호를 바꾸면 예전 로그인 표가 끊길 수 있어 새로 받음
-    D.close();
+    if ($('pwDlg').open) $('pwDlg').close();
     showMsg('비밀번호를 바꿨습니다.');
     if (forced) await dbEnter();
+    if (dbOn()) await lgOffSave(name, a);
   } catch (e) {
     lgErr('pwErr', /맞지 않습니다/.test(e.message) ? '지금 비밀번호가 맞지 않습니다' : e.message || String(e), forced ? 'pwNew' : 'pwCur');
   }
@@ -241,7 +267,79 @@ async function pwSave() {
   $('pwSave').textContent = '비밀번호 저장';
 }
 
-/* ---------- 로그인 창 ---------- */
+/* ---------- 로그인 화면(게이트) ---------- */
+const gateOn = () => !window.__TEST_NO_GATE;
+const GATE_VIEWS = ['gateBoot', 'gateSetup', 'lgForm', 'pwForm'];
+function gateShow(view) {
+  if (view === 'pwForm' && $('pwForm').parentNode !== $('gateBox')) $('gateBox').insertBefore($('pwForm'), $('gateOff'));
+  GATE_VIEWS.forEach(id => ($(id).hidden = id !== view));
+  $('gateOff').hidden = true;
+  $('gate').hidden = false;
+  $('app').inert = true;
+  document.body.classList.add('gating');
+  if (!$('accMenu').hidden) accMenu(false);
+}
+function gateHide() {
+  $('gate').hidden = true;
+  $('app').inert = false;
+  document.body.classList.remove('gating');
+}
+// 왼쪽 면: 사업 · 버전
+function gateDraw() {
+  $('gateBiz').innerHTML = dbBizList()
+    .map(b => `<span>${escA(b.n.replace(/\s*\(.*\)$/, ''))}</span>`)
+    .join('');
+  $('gateVer').textContent = '버전 ' + APP_VERSION;
+}
+
+/* ---------- 오프라인 ---------- */
+// 마지막에 로그인한 직원의 확인값(비밀번호 자체는 남기지 않음 — 이름과 함께 PBKDF2)과 역할 · 접근 사업
+async function lgOffHash(name, pw, salt) {
+  const k = await crypto.subtle.importKey('raw', dbTE.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return dbHex(
+    await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: dbTE.encode(salt + '|' + dbNameNorm(name)), iterations: 210000, hash: 'SHA-256' }, k, 256)
+  );
+}
+async function lgOffSave(name, pw) {
+  const salt = dbHex(crypto.getRandomValues(new Uint8Array(16))),
+    m = DB.me;
+  lsSetJson('lgOff', {
+    name: dbNameNorm(name),
+    salt,
+    h: await lgOffHash(name, pw, salt),
+    me: { uid: m.uid, name: m.name, role: m.role, biz: m.biz }
+  });
+}
+async function lgOffOk(name, pw) {
+  const o = lsJson('lgOff');
+  return !!(o && o.me && o.name === dbNameNorm(name) && (await lgOffHash(name, pw, o.salt)) === o.h);
+}
+function dbOffline(me) {
+  DB.me = { ...me, active: true, must_change: false };
+  DB.offline = true;
+  gateHide();
+  dbBizAllow();
+  dbStatus('오프라인 — 이 PC 자료만 씁니다. 인터넷이 연결되면 계정 단추의 [다시 연결]을 누르세요');
+}
+async function dbReconnect(quiet) {
+  if (!DB.ses) {
+    DB.offline = false;
+    DB.me = null;
+    return lgOpen();
+  }
+  try {
+    await dbEnter();
+  } catch (e) {
+    if (e.net) DB.offline = true;
+    if (!quiet || !e.net) dbStatus(e.net ? '아직 서버에 연결하지 못했습니다 — 오프라인으로 계속합니다' : e.message || String(e), !e.net);
+  }
+}
+['focus', 'online'].forEach(ev =>
+  addEventListener(ev, () => {
+    if (DB.offline && DB.ses && navigator.onLine !== false) dbReconnect(true);
+  })
+);
+
 const lgReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 칸 아래 오류 글 + 그 칸으로 초점 + 살짝 흔들림
 function lgErr(id, t, focusId) {
@@ -249,9 +347,9 @@ function lgErr(id, t, focusId) {
   e.textContent = t;
   if (!t) return;
   if (focusId) $(focusId).focus();
-  const dlg = e.closest('dialog');
-  if (dlg && !lgReduced() && dlg.animate)
-    dlg.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 240 });
+  const box = e.closest('form');
+  if (box && !lgReduced() && box.animate)
+    box.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 240 });
 }
 function lgRemember(name) {
   if (lsGet('lgRemember', '1') !== '1') {
@@ -276,7 +374,7 @@ function lgRecentDraw() {
     .join('');
 }
 function lgOpen() {
-  if (!DB.cfg || !DB.key) return dbCfgOpen();
+  if (!DB.cfg || !DB.key) return gateShow('gateSetup');
   $('lgName').value = lsGet('lgLast', '');
   $('lgPw').value = '';
   $('lgKeep').checked = lsGet('lgKeep', '1') === '1';
@@ -284,7 +382,7 @@ function lgOpen() {
   $('lgCaps').hidden = true;
   lgErr('lgErr', '');
   lgRecentDraw();
-  if (!$('lgDlg').open) $('lgDlg').showModal();
+  gateShow('lgForm');
   $($('lgName').value ? 'lgPw' : 'lgName').focus();
 }
 async function lgSubmit(e) {
@@ -298,14 +396,29 @@ async function lgSubmit(e) {
   try {
     await dbLogin($('lgName').value, $('lgPw').value);
   } catch (err) {
-    lgErr('lgErr', /맞지 않습니다/.test(err.message) ? '이름 또는 비밀번호가 맞지 않습니다.' : err.message || String(err), 'lgPw');
-    $('lgPw').select();
+    // 서버에 닿지 않음: 이 PC에서 마지막에 로그인한 직원이면 오프라인으로 열 수 있게
+    DB.offOk = !!err.net && (await lgOffOk($('lgName').value, $('lgPw').value).catch(() => false));
+    if (DB.offOk) {
+      lgErr('lgErr', '');
+      $('gateOff').hidden = false;
+      $('gateOffGo').focus();
+    } else {
+      lgErr(
+        'lgErr',
+        err.net
+          ? '서버에 연결하지 못했습니다 — 인터넷 연결을 확인하세요. 오프라인으로는 이 PC에서 마지막에 로그인한 직원만 열 수 있습니다.'
+          : /맞지 않습니다/.test(err.message)
+            ? '이름 또는 비밀번호가 맞지 않습니다.'
+            : err.message || String(err),
+        'lgPw'
+      );
+      $('lgPw').select();
+    }
   }
   b.disabled = false;
   b.textContent = '로그인';
 }
 function dbCfgOpen() {
-  if ($('lgDlg').open) $('lgDlg').close();
   $('dbMsg').textContent = DB.cfg ? '' : 'PC마다 처음 한 번만 넣습니다. 저장한 뒤에는 이름과 비밀번호로 로그인합니다.';
   $('dbMsg').classList.remove('bad');
   $('dbDlg').showModal();
@@ -320,18 +433,22 @@ function accDraw() {
   $('accAv').textContent = DB.bad ? '!' : me ? me.name.slice(0, 1) : '';
   $('accAv').classList.toggle('lock', !me && !DB.bad);
   $('accName').textContent = me ? me.name + '님' : DB.cfg ? '로그인' : '데이터베이스 연결';
-  const sub = DB.bad
-    ? t
-    : me
-      ? on
-        ? DB_ROLE[me.role] + (DB.syncAt ? ` · ${DB.syncAt} 동기화` : '') + (DB.tail || '')
-        : t || '확인 중…'
-      : '자료는 이 PC에만 저장됩니다';
+  const sub = DB.offline
+    ? '오프라인 · 이 PC 자료만'
+    : DB.bad
+      ? t
+      : me
+        ? on
+          ? DB_ROLE[me.role] + (DB.syncAt ? ` · ${DB.syncAt} 동기화` : '') + (DB.tail || '')
+          : t || '확인 중…'
+        : '자료는 이 PC에만 저장됩니다';
   $('dbState').textContent = sub;
   $('dbBtn').title = DB.bad ? t : me ? `${me.name} · ${DB_ROLE[me.role]} · 접근 사업: ${dbBizText(me)}` : '';
   $('dbBtn').setAttribute('aria-haspopup', me ? 'menu' : 'dialog');
   $('accStaff').hidden = !(me && me.role === 'admin' && on);
   $('accPw').hidden = !on;
+  $('dbBtn').classList.toggle('off', !!DB.offline);
+  $('accSync').textContent = DB.offline ? '다시 연결' : '지금 동기화';
 }
 function accMenu(open) {
   const m = $('accMenu');
@@ -352,12 +469,12 @@ function accMenu(open) {
 const ACC_ACT = {
   pw: () => pwOpen(false),
   staff: () => stOpen(),
-  sync: () => dbSync(true),
+  sync: () => (DB.offline ? dbReconnect() : dbSync(true)),
   cfg: () => dbCfgOpen(),
   out: () => {
-    if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인할 때까지 동기화하지 않습니다.')) return;
-    dbSignOut();
+    if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인해야 프로그램을 쓸 수 있습니다.')) return;
     dbStatus('로그아웃했습니다');
+    dbSignOut();
   },
   forget: () => {
     if (
@@ -365,11 +482,11 @@ const ACC_ACT = {
     )
       return;
     if (!confirm('다시 쓰려면 연결 설정을 처음부터 넣어야 합니다. 계속할까요?')) return;
-    dbSignOut();
-    ['dbCfg', 'dbPass', 'lgLast', 'lgRecent'].forEach(lsDel);
+    ['dbCfg', 'dbPass', 'lgLast', 'lgRecent', 'lgOff'].forEach(lsDel);
     DB.cfg = DB.key = DB.mac = null;
     ['dbUrl', 'dbKey', 'dbPass'].forEach(id => ($(id).value = ''));
     dbStatus('이 PC의 연결 설정을 지웠습니다');
+    dbSignOut();
   }
 };
 
@@ -490,7 +607,7 @@ async function stAdd(e) {
 /* ---------- 동작 연결 ---------- */
 $('dbBtn').addEventListener('click', e => {
   e.stopPropagation();
-  if (!DB.cfg || !DB.key) return dbCfgOpen();
+  if (!DB.cfg || !DB.key) return gateOn() ? gateShow('gateSetup') : dbCfgOpen();
   if (!DB.me) return lgOpen();
   accMenu($('accMenu').hidden);
 });
@@ -549,16 +666,17 @@ $('pwForm').addEventListener('submit', e => {
   e.preventDefault();
   pwSave();
 });
-$('pwDlg').addEventListener('cancel', e => {
-  if ($('pwDlg').dataset.forced && !confirm('새 비밀번호를 정하지 않으면 자료를 열 수 없습니다. 닫고 로그아웃할까요?')) return e.preventDefault();
-  if ($('pwDlg').dataset.forced) dbSignOut();
-});
 $('pwCancel').addEventListener('click', () => {
-  if ($('pwDlg').dataset.forced) {
-    if (!confirm('새 비밀번호를 정하지 않으면 자료를 열 수 없습니다. 닫고 로그아웃할까요?')) return;
-    dbSignOut();
+  if ($('pwForm').dataset.forced) {
+    if (!confirm('새 비밀번호를 정하지 않으면 자료를 열 수 없습니다. 로그아웃할까요?')) return;
+    return dbSignOut();
   }
   $('pwDlg').close();
+});
+$('gateCfg').addEventListener('click', dbCfgOpen);
+$('gateOffGo').addEventListener('click', () => {
+  const o = lsJson('lgOff');
+  if (DB.offOk && o && o.me) dbOffline(o.me);
 });
 // 비밀번호 보기 단추(로그인 · 새 비밀번호 · 암호 문구 공통)
 document.addEventListener('click', e => {

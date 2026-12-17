@@ -10,7 +10,7 @@ class Supa:
         self.users = {}     # email → {id, pw}
         self.staff = {}     # uid → {uid, name, role, biz, active, must_change, init_pw}
         self.tokens = {}    # token → uid
-        self.signup = True; self.denied = 0; self.log = []
+        self.signup = True; self.denied = 0; self.log = []; self.down = False   # down = 서버에 닿지 않음(오프라인 시험)
     # --- 권한(19a의 pay_read · pay_write 와 같은 뜻) ---
     def me(self, uid): return self.staff.get(uid)
     def ok(self, uid): m = self.me(uid); return bool(m and m['active'] and not m['must_change'])
@@ -19,6 +19,7 @@ class Supa:
     def write(self, uid, b): return self.ok(uid) and (self.me(uid)['role'] == 'admin' or (self.me(uid)['role'] == 'editor' and (not b or b in self.me(uid)['biz'])))
     def biz_of(self, t, row): return row.get('biz', '') if t in ('pay_apps', 'pay_store') else ''
     def handle(self, r):
+        if self.down: return r.abort()
         q = r.request; u = urlparse(q.url); qs = parse_qs(u.query); path = u.path
         def js(o, st=200): r.fulfill(status=st, content_type='application/json', body=json.dumps(o), headers={'Access-Control-Allow-Origin': '*'})
         def err(msg, st=400, code=''): js({'message': msg, 'code': code}, st)

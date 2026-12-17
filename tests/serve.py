@@ -11,7 +11,9 @@ def target():   # 시험할 폴더(index.html 이 있는 곳): 인수가 없으�
     return sys.argv[1] if len(sys.argv) > 1 else ROOT
 def start(d, port):
     p = subprocess.Popen([sys.executable, '-m', 'http.server', str(port), '-d', d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1); return p
-def route(ctx):
+def route(ctx, gate=False):
+    # gate=False: 로그인 화면(19c)을 끄고 시험(대부분의 시험은 데이터베이스 없이 이 PC 자료만으로 기능을 확인)
+    if not gate: ctx.add_init_script('window.__TEST_NO_GATE = true')
     def h(r):
         u = r.request.url
         for k, f in LIBS.items():
