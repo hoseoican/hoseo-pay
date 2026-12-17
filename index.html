@@ -1420,7 +1420,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.17-7';
+const APP_VERSION = '2026.12.17-8';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -19981,6 +19981,13 @@ if (lsGet('payKind', 'lec') === 'fee') setAppPart('fee');
   let m = lsGet('lastMode', 'edit');
   if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = isFee() ? 'hwp' : 'edit';
   setMode(m);
+})();
+// 처리 현황으로 시작할 때: 다른 화면은 저장 자료를 읽은 뒤 각자 다시 그리지만 처리 현황은 그려 주는 곳이 없어 빈 화면으로 남았음
+// → 수기 입력 · 기안 · 신청서 자료를 다 읽으면(최대 5초) 한 번 그림
+(function bootStat(n = 0) {
+  if (mode !== 'stat') return;
+  if ((workLoaded && wsReady && draftsLoaded && aiswLoaded) || n > 50) return render();
+  setTimeout(() => bootStat(n + 1), 100);
 })();
 </script>
 </body>

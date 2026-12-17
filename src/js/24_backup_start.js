@@ -732,3 +732,10 @@ if (lsGet('payKind', 'lec') === 'fee') setAppPart('fee');
   if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = isFee() ? 'hwp' : 'edit';
   setMode(m);
 })();
+// 처리 현황으로 시작할 때: 다른 화면은 저장 자료를 읽은 뒤 각자 다시 그리지만 처리 현황은 그려 주는 곳이 없어 빈 화면으로 남았음
+// → 수기 입력 · 기안 · 신청서 자료를 다 읽으면(최대 5초) 한 번 그림
+(function bootStat(n = 0) {
+  if (mode !== 'stat') return;
+  if ((workLoaded && wsReady && draftsLoaded && aiswLoaded) || n > 50) return render();
+  setTimeout(() => bootStat(n + 1), 100);
+})();
