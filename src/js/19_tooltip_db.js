@@ -96,17 +96,28 @@ function dbB64(u) {
   for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
   return btoa(t);
 }
+// 암호화: 내용(JSON)이 4KB를 넘으면 먼저 gzip으로 줄임 → 표시 'z:' + base64(IV 12 + 암호문). 예전 형식(표시 없음)도 그대로 풂
+async function dbGz(u8, pack) {
+  const st = new Blob([u8]).stream().pipeThrough(pack ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
 async function dbEnc(obj) {
+  let raw = dbTE.encode(JSON.stringify(obj));
+  const z = raw.length > 4096 && typeof CompressionStream === 'function';
+  if (z) raw = await dbGz(raw, true);
   const iv = crypto.getRandomValues(new Uint8Array(12)),
-    ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, DB.key, dbTE.encode(JSON.stringify(obj))));
+    ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, DB.key, raw));
   const u = new Uint8Array(12 + ct.length);
   u.set(iv);
   u.set(ct, 12);
-  return dbB64(u);
+  return (z ? 'z:' : '') + dbB64(u);
 }
 async function dbDec(t) {
-  const u = b64u8(t);
-  return JSON.parse(dbTD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, DB.key, u.slice(12))));
+  const z = t.startsWith('z:'),
+    u = b64u8(z ? t.slice(2) : t);
+  let pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, DB.key, u.slice(12)));
+  if (z) pt = await dbGz(pt, false);
+  return JSON.parse(dbTD.decode(pt));
 }
 // 로그인 표(세션) 보관: 「로그인 상태 유지」면 localStorage, 아니면 이 창을 닫을 때까지만(sessionStorage). 비밀번호는 보관하지 않음
 function dbSesStore(v) {
