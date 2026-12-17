@@ -60,7 +60,9 @@
 })();
 /* ---------- 데이터베이스(Supabase) 연동: 등록 신청서·강사 이력을 여러 PC가 함께 사용 ----------
    - 표: pay_apps(신청서 1건 = 1행), pay_cvs(강사 이력), pay_meta(암호 문구 확인용). 초기 설정 SQL은 DB_SQL
-   - 주민등록번호·계좌번호는 암호 문구에서 만든 키(AES-GCM)로 암호화해 secret 열에만 저장
+   - 서버에는 암호문만: 신청서·이력의 내용 전부(이름·생년월일·주민등록번호·계좌·금액 …)를 암호 문구에서 만든 키(AES-GCM)로 암호화해 secret 열에만 저장.
+     평문으로 남는 것은 동기화에 필요한 행 id(무작위 해시)·biz·ym·kind·수정 시각뿐. 복호화는 각 PC 브라우저에서만(키는 서버로 가지 않음)
+   - 예전 방식(이름 등 평문 열이 채워진 행)은 동기화할 때 암호문으로 다시 올리고 평문 열을 비움(dbLegacy)
    - 동기화: 이 PC에서 마지막으로 맞춘 상태(dbSynced)와 비교해 새로 생긴 것·바뀐 것·지운 것을 양쪽에 반영 */
 const DB = { cfg: null, ses: null, key: null, mac: null, busy: false, again: false, timer: 0 };
 const DB_SQL = `-- 호서대학교 강사료·자문료 통합 처리 시스템: Supabase 초기 설정 (SQL Editor에서 한 번 실행)
@@ -86,10 +88,8 @@ create policy "staff all" on public.pay_cvs for all to authenticated using (true
 create policy "staff all" on public.pay_meta for all to authenticated using (true) with check (true);
 grant select, insert, update, delete on public.pay_apps, public.pay_cvs, public.pay_meta to authenticated;
 revoke all on public.pay_apps, public.pay_cvs, public.pay_meta from anon;
--- 연간 지급 내역 조회용 (관리 화면·DBeaver)
-create or replace view public.pay_monthly with (security_invoker = true) as
-  select biz, kind, ym, name, birth, sum(amt) as amt, count(*) as cnt from public.pay_apps group by biz, kind, ym, name, birth;
-grant select on public.pay_monthly to authenticated;
+-- 내용은 모두 암호문(secret)이라 서버에서 이름·금액으로 모아 보는 표는 두지 않음 (예전 pay_monthly 보기는 지움)
+drop view if exists public.pay_monthly;
 `;
 const dbTE = new TextEncoder(),
   dbTD = new TextDecoder();
@@ -116,13 +116,19 @@ async function dbKeys(pass, url) {
   DB.key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
   DB.mac = await crypto.subtle.importKey('raw', bits.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
+// 바이트 → base64 (큰 자료도 되게 나눠서)
+function dbB64(u) {
+  let t = '';
+  for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(t);
+}
 async function dbEnc(obj) {
   const iv = crypto.getRandomValues(new Uint8Array(12)),
     ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, DB.key, dbTE.encode(JSON.stringify(obj))));
   const u = new Uint8Array(12 + ct.length);
   u.set(iv);
   u.set(ct, 12);
-  return btoa(String.fromCharCode(...u));
+  return dbB64(u);
 }
 async function dbDec(t) {
   const u = b64u8(t);
@@ -262,6 +268,14 @@ function dbQueue() {
   clearTimeout(DB.timer);
   DB.timer = setTimeout(dbSync, 1500);
 }
+// 서버 행 → 내용: 암호문(secret)을 풀어 예전 평문 열(data)과 합침
+const dbRowObj = async r => ({ ...(r.data || {}), ...(r.secret ? await dbDec(r.secret) : {}) });
+// 예전 방식 행: 내용이 평문 열(data·name 등)에 남아 있음 → 암호문으로 다시 올림
+const dbLegacy = r => !!((r.data && Object.keys(r.data).length) || r.name || r.birth || r.role || r.program || r.place || +r.amt);
+// 서버에 올릴 행: 내용 전부를 secret 하나로, 평문 열은 비움
+async function dbRow(id, obj, meta, now, by) {
+  return { id, ...meta, data: {}, secret: await dbEnc(obj), updated_at: now, updated_by: by };
+}
 // 한 종류(신청서 / 이력)를 맞춤: local = Map(행 id → 내용), 돌려주는 값 = 이 PC에 반영할 것과 DB에 반영할 것
 async function dbPlan(remote, local, synced, toObj) {
   const up = [],
@@ -284,8 +298,10 @@ async function dbPlan(remote, local, synced, toObj) {
       continue;
     } // 이 PC에서 지웠음 / 다른 PC에서 새로 넣음
     const lh = await dbSha(dbStable(l));
-    if (lh === rh) next[r.id] = lh;
-    else if (synced[r.id] === lh) {
+    if (lh === rh) {
+      next[r.id] = lh;
+      if (dbLegacy(r)) up.push([r.id, l]); // 내용은 같지만 평문으로 남은 행 → 암호문으로
+    } else if (synced[r.id] === lh) {
       take.push(ro);
       next[r.id] = rh;
     } // 이 PC는 그대로, 다른 PC에서 바뀜
@@ -320,12 +336,12 @@ async function dbSync() {
     // 신청서
     const LA = new Map();
     for (const a of aisw.apps) LA.set(await dbSha('app|' + a.id), a);
-    const PA = await dbPlan(await dbAll('pay_apps'), LA, S.apps, async r => ({ ...r.data, ...(r.secret ? await dbDec(r.secret) : {}) }));
+    const PA = await dbPlan(await dbAll('pay_apps'), LA, S.apps, dbRowObj);
     // 강사 이력 (행 id = 주민등록번호를 암호 문구로 바꾼 값)
     const cvId = async j => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('cv|' + j)));
     const LC = new Map();
     for (const [j, c] of Object.entries(aisw.cv || {})) LC.set(await cvId(j), { ...c, jumin: j });
-    const PC = await dbPlan(await dbAll('pay_cvs'), LC, S.cvs, async r => ({ ...r.data, ...(r.secret ? await dbDec(r.secret) : {}) }));
+    const PC = await dbPlan(await dbAll('pay_cvs'), LC, S.cvs, dbRowObj);
     // DB가 비어 있는데 이 PC 자료를 지워야 한다면(다른 PC에서 전체 삭제) 먼저 확인 — 아니라고 하면 다시 올림
     const nDrop = PA.drop.length + PC.drop.length;
     if (
@@ -343,31 +359,12 @@ async function dbSync() {
         P.drop = [];
       }
     }
+    // 평문 열(name·birth·role·program·place·amt)은 비워서 올림 — 예전 행도 덮어써서 지워짐
+    const blankA = { name: null, birth: null, role: null, program: null, place: null, amt: null };
     const rowsA = [];
-    for (const [id, a] of PA.up) {
-      const { jumin, acct, ...data } = a;
-      rowsA.push({
-        id,
-        biz: appBiz(a),
-        ym: a.ym || '',
-        kind: a.fee ? 'fee' : 'lec',
-        name: a.name ?? null,
-        birth: String(jumin || '').slice(0, 6),
-        role: a.role ?? null,
-        program: a.program ?? null,
-        place: a.place ?? null,
-        amt: Math.round(+a.amt || 0),
-        data,
-        secret: await dbEnc({ jumin, acct }),
-        updated_at: now,
-        updated_by: by
-      });
-    }
+    for (const [id, a] of PA.up) rowsA.push(await dbRow(id, a, { biz: appBiz(a), ym: a.ym || '', kind: a.fee ? 'fee' : 'lec', ...blankA }, now, by));
     const rowsC = [];
-    for (const [id, c] of PC.up) {
-      const { jumin, ...data } = c;
-      rowsC.push({ id, name: c.name ?? null, data, secret: await dbEnc({ jumin }), updated_at: now, updated_by: by });
-    }
+    for (const [id, c] of PC.up) rowsC.push(await dbRow(id, c, { name: null }, now, by));
     await dbUpsert('pay_apps', rowsA);
     await dbDelete('pay_apps', PA.del);
     await dbUpsert('pay_cvs', rowsC);

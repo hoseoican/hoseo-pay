@@ -351,12 +351,12 @@
 <dialog id="dbDlg">
   <form method="dialog" id="dbForm">
     <h3>데이터베이스 연결 (Supabase)</h3>
-    <p class="dbnote">등록한 지급신청서와 강사 이력을 저장합니다. 개인식별번호·계좌번호는 암호 문구로 암호화한 뒤 저장됩니다.</p>
+    <p class="dbnote">등록한 지급신청서와 강사 이력을 저장합니다. 이름·개인식별번호·계좌번호·금액 등 내용 전부를 이 PC에서 암호 문구로 암호화한 뒤 저장하고, 푸는 것도 각 PC에서만 합니다. 서버에는 암호문만 남습니다.</p>
     <label>Project URL <input type="text" id="dbUrl" autocomplete="off" spellcheck="false"></label>
     <label>API Key (anon / publishable) <input type="text" id="dbKey" autocomplete="off" spellcheck="false"></label>
     <label>이메일 <input type="email" id="dbEmail" autocomplete="username"></label>
     <label>비밀번호 <input type="password" id="dbPw" autocomplete="current-password"></label>
-    <label>암호 문구 (직원 공용 · 분실 시 개인식별번호·계좌번호 복구 불가) <input type="password" id="dbPass" autocomplete="off"></label>
+    <label>암호 문구 (직원 공용 · 분실 시 서버 자료 복구 불가) <input type="password" id="dbPass" autocomplete="off"></label>
     <div id="dbMsg"></div>
     <div class="dbact">
       <button type="button" id="dbConnect">연결</button>
