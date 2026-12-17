@@ -1,0 +1,582 @@
+/* =====================================================================
+   연결 설정 · 로그인 · 계정 · 직원 관리 (Supabase)
+   - 연결 설정(PC마다 한 번): Project URL · API Key · 암호 문구 → 이후에는 이름 · 비밀번호만
+   - 로그인: 이름 → 계정 주소(dbMail), 비밀번호 → 서버로 보내는 값(dbPwOf: 이름과 함께 해시 — 「0000」 같은 짧은 값도 쓸 수 있게).
+     비밀번호는 PC에 저장하지 않고 로그인 표(세션)만 보관(19 dbSesStore). 편의: 로그인 상태 유지 · 이름 기억 · 최근 로그인
+   - 계정: 관리자가 직원 관리에서 만듦(초기 비밀번호 DB_INIT_PW) → 본인이 처음 로그인해 새 비밀번호를 정해야 자료가 열림.
+     직원 목록이 비어 있으면 처음 로그인하는 사람이 관리자(dbFirstAdmin)
+   - 흐름: dbCfgSave → dbLogin → dbEnter(직원 확인 dbMeLoad → 새 비밀번호 pwOpen → 암호 문구 확인 dbPassCheck → 동기화)
+   - 화면: 계정 단추 accDraw · 메뉴 accMenu / 로그인 창 lg* / 비밀번호 창 pw* / 직원 관리 창 st*
+   ===================================================================== */
+const escA = s => esc(s).replace(/"/g, '&quot;'); // 속성 값에도 쓸 수 있게
+const DB_ROLE = { admin: '관리자', editor: '담당자', viewer: '열람자' };
+const DB_INIT_PW = '0000';
+const DB_MAIL_DOMAIN = 'vision.hoseo.edu'; // 계정 주소는 구분용일 뿐 메일을 보내지 않음(Supabase 「Confirm email」 끔)
+const dbNameNorm = n =>
+  String(n || '')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim();
+const dbMail = name => 'pay.' + dbHex(dbTE.encode(dbNameNorm(name))).slice(0, 56) + '@' + DB_MAIL_DOMAIN;
+const dbPwOf = async (name, pw) => 'hp1.' + (await dbSha(`hoseo-pay|${DB.cfg.url}|${dbNameNorm(name)}|${pw}`));
+const dbRpc = (fn, args = {}, auth = true) => dbFetch('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args) }, auth);
+const dbBizList = () => [...document.querySelectorAll('#bizSel input')].map(r => ({ k: r.value, n: r.parentNode.textContent.trim() }));
+const dbBizText = m =>
+  m.role === 'admin'
+    ? '전체'
+    : dbBizList()
+        .filter(b => (m.biz || []).includes(b.k))
+        .map(b => b.n)
+        .join(' · ') || '없음';
+
+/* ---------- 연결 설정 ---------- */
+async function dbCfgSave() {
+  const url = dbNormUrl($('dbUrl').value),
+    key = $('dbKey').value.replace(/\s+/g, ''),
+    pass = $('dbPass').value,
+    bad = t => dbStatus(t, true);
+  if (!/^https:\/\/[^/]+$/.test(url) || !key) return bad('Project URL(https://(프로젝트 ID).supabase.co)과 API Key를 입력하세요');
+  $('dbUrl').value = url;
+  $('dbKey').value = key;
+  if (/^(secret|service_role)$/.test(dbKeyRole(key)))
+    return bad('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요');
+  if (pass.length < 8) return bad('암호 문구는 8자 이상으로 정하세요');
+  if (!window.crypto || !crypto.subtle) return bad('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)');
+  const changed = DB.cfg && (DB.cfg.url !== url || lsGet('dbPass', '') !== pass);
+  busyBtn($('dbSave'));
+  try {
+    DB.cfg = { url, key };
+    await dbKeys(pass, url);
+    lsSet('dbCfg', JSON.stringify(DB.cfg));
+    lsSet('dbPass', pass);
+    if (changed) dbSignOut();
+    dbStatus('연결 설정을 저장했습니다');
+    if (DB.ses && DB.me) await dbEnter();
+    else {
+      $('dbDlg').close();
+      lgOpen();
+    }
+  } catch (e) {
+    bad('저장하지 못했습니다: ' + (e.message || e));
+  }
+  $('dbSave').disabled = false;
+  $('dbSave').textContent = '저장';
+}
+// 암호 문구 확인: 처음 연결한 사람이 정한 문구와 같아야 함(다르면 자료를 풀 수 없으므로 동기화하지 않음)
+async function dbPassCheck() {
+  const meta = await dbFetch('/rest/v1/pay_meta?select=v&k=eq.check');
+  if (meta.length) {
+    try {
+      await dbDec(meta[0].v);
+    } catch (e) {
+      throw new Error('암호 문구가 다릅니다 — [연결 설정]에서 처음 정한 암호 문구를 입력하세요');
+    }
+  } else if (dbWriter())
+    await dbFetch('/rest/v1/pay_meta', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ k: 'check', v: await dbEnc({ ok: 1 }) })
+    });
+}
+
+/* ---------- 로그인 ---------- */
+const dbToken = async (name, pw) =>
+  dbFetch(
+    '/auth/v1/token?grant_type=password',
+    { method: 'POST', body: JSON.stringify({ email: dbMail(name), password: await dbPwOf(name, pw) }) },
+    false
+  );
+async function dbSignUp(name, pw) {
+  const j = await dbFetch(
+    '/auth/v1/signup',
+    { method: 'POST', body: JSON.stringify({ email: dbMail(name), password: await dbPwOf(name, pw) }) },
+    false
+  );
+  const uid = (j && ((j.user && j.user.id) || j.id)) || '';
+  if (!uid) throw new Error('계정을 만들지 못했습니다');
+  return { uid, ses: j.access_token ? j : null };
+}
+// 직원 목록이 비어 있을 때: 지금 넣은 이름 · 비밀번호로 첫 관리자 등록
+async function dbFirstAdmin(name, pw) {
+  if (pw.length < 8) throw new Error('등록된 직원이 없습니다 — 첫 관리자로 등록하려면 비밀번호를 8자 이상으로 넣으세요');
+  if (!confirm(`등록된 직원이 없습니다.\n「${name}」님을 첫 관리자로 등록할까요?\n지금 입력한 비밀번호가 관리자 비밀번호가 됩니다.`)) return false;
+  const { ses } = await dbSignUp(name, pw);
+  dbSetSes(ses || (await dbToken(name, pw)));
+  DB.me = await dbRpc('pay_claim_admin', { p_name: name });
+  return true;
+}
+async function dbLogin(name, pw) {
+  name = dbNameNorm(name);
+  if (!DB.cfg || !DB.key) throw new Error('먼저 [연결 설정]을 하세요');
+  if (!name || !pw) throw new Error('이름과 비밀번호를 입력하세요');
+  try {
+    dbSetSes(await dbToken(name, pw));
+  } catch (e) {
+    if (!/맞지 않습니다/.test(e.message)) throw e;
+    const open = await dbRpc('pay_setup_open', {}, false).catch(() => false);
+    if (open !== true || !(await dbFirstAdmin(name, pw))) throw e;
+  }
+  lgRemember(name);
+  await dbEnter(pw);
+}
+// 서버의 직원 목록에서 내 줄(없으면 null)
+async function dbMeLoad() {
+  const m = await dbRpc('pay_me');
+  DB.me = m && m.uid ? m : null;
+  return DB.me;
+}
+// 동기화할 때마다: 내 계정이 그 사이 바뀌었는지 서버에서 다시 확인. 막힌 계정이면 동기화하지 않음
+// (막힌 계정에는 서버가 빈 목록을 주므로, 확인 없이 맞추면 「다른 PC에서 지운 자료」로 잘못 볼 수 있음)
+async function dbMeCheck() {
+  const me = await dbMeLoad();
+  if (!me || !me.active) {
+    dbSignOut();
+    throw new Error(me ? '사용 중지된 계정입니다 — 관리자에게 문의하세요' : '직원 목록에 없는 계정입니다 — 관리자에게 등록을 요청하세요');
+  }
+  if (me.must_change) {
+    pwOpen(true);
+    throw new Error('비밀번호가 초기화되었습니다 — 새 비밀번호를 정하세요');
+  }
+  dbBizAllow();
+}
+// 로그인한 뒤: 직원 확인 → (초기 비밀번호면 새 비밀번호) → 암호 문구 확인 → 동기화. curPw = 방금 넣은 비밀번호(새 비밀번호 창에서 비교용)
+async function dbEnter(curPw) {
+  const me = await dbMeLoad();
+  if (!me) {
+    dbSignOut();
+    throw new Error('직원 목록에 없는 계정입니다 — 관리자에게 등록을 요청하세요');
+  }
+  if (!me.active) {
+    dbSignOut();
+    throw new Error('사용 중지된 계정입니다 — 관리자에게 문의하세요');
+  }
+  accDraw();
+  if (me.must_change) return pwOpen(true, curPw);
+  await dbPassCheck();
+  ['lgDlg', 'pwDlg', 'dbDlg'].forEach(id => $(id).open && $(id).close());
+  dbBizAllow();
+  dbStatus('DB 연결됨');
+  await dbSync(true);
+}
+function dbSignOut() {
+  DB.me = null;
+  dbSetSes(null);
+  DB.syncAt = DB.tail = '';
+  dbBizAllow();
+  accDraw();
+}
+// 시작할 때: 지난번 연결 · 로그인을 이어서
+async function dbStart() {
+  DB.keep = lsGet('lgKeep', '1') === '1';
+  try {
+    DB.cfg = JSON.parse(lsGet('dbCfg', 'null'));
+  } catch (e) {}
+  DB.ses = dbSesLoad();
+  const pass = lsGet('dbPass', '');
+  if (DB.cfg) {
+    $('dbUrl').value = DB.cfg.url;
+    $('dbKey').value = DB.cfg.key;
+    $('dbPass').value = pass;
+  }
+  accDraw();
+  if (!DB.cfg || !pass || !window.crypto || !crypto.subtle) return;
+  try {
+    await dbKeys(pass, DB.cfg.url);
+    if (DB.ses) await dbEnter();
+  } catch (e) {
+    if (/로그인이 만료|직원 목록|사용 중지/.test(e.message)) dbSignOut();
+    dbStatus(e.message || String(e), true);
+  }
+}
+// 접근할 수 없는 사업은 사업 선택 줄에서 숨김(로그인 전에는 모두 보임 — 이 PC의 자료만 다룸)
+function dbBizAllow() {
+  let first = '';
+  document.querySelectorAll('#bizSel label').forEach(l => {
+    const k = l.querySelector('input').value,
+      ok = !DB.me || dbCan(k);
+    l.hidden = !ok;
+    if (ok && !first) first = k;
+  });
+  if (DB.me && first && !dbCan(biz) && typeof setBiz === 'function') setBiz(first);
+  $('roBand').hidden = !(DB.me && DB.me.role === 'viewer');
+}
+
+/* ---------- 비밀번호 ---------- */
+// forced = 초기 비밀번호 상태(바꿔야 자료가 열림). 직접 바꿀 때는 지금 비밀번호를 먼저 확인
+function pwOpen(forced, curPw) {
+  $('pwDlg').dataset.forced = forced ? '1' : '';
+  $('pwDlg').dataset.cur = curPw || '';
+  $('pwTitle').textContent = forced ? '새 비밀번호 정하기' : '비밀번호 변경';
+  $('pwNote').textContent = forced
+    ? '초기 비밀번호로는 자료를 열 수 없습니다. 새 비밀번호를 정하면 동기화가 시작됩니다.'
+    : '새 비밀번호로 바꾸면 다른 PC에서는 다시 로그인해야 합니다.';
+  $('pwCurRow').hidden = !!forced;
+  ['pwCur', 'pwNew', 'pwNew2'].forEach(id => ($(id).value = ''));
+  lgErr('pwErr', '');
+  if ($('lgDlg').open) $('lgDlg').close();
+  if (!$('pwDlg').open) $('pwDlg').showModal();
+  $(forced ? 'pwNew' : 'pwCur').focus();
+}
+async function pwSave() {
+  const D = $('pwDlg'),
+    forced = !!D.dataset.forced,
+    a = $('pwNew').value,
+    name = DB.me.name;
+  if (a.length < 8) return lgErr('pwErr', '새 비밀번호는 8자 이상으로 정하세요', 'pwNew');
+  if (a !== $('pwNew2').value) return lgErr('pwErr', '두 칸의 비밀번호가 서로 다릅니다', 'pwNew2');
+  if (a === DB_INIT_PW || a === D.dataset.cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
+  busyBtn($('pwSave'));
+  try {
+    if (!forced) dbSetSes(await dbToken(name, $('pwCur').value)); // 지금 비밀번호 확인
+    await dbFetch('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: await dbPwOf(name, a) }) });
+    if (forced) await dbRpc('pay_pw_done');
+    dbSetSes(await dbToken(name, a)); // 비밀번호를 바꾸면 예전 로그인 표가 끊길 수 있어 새로 받음
+    D.close();
+    showMsg('비밀번호를 바꿨습니다.');
+    if (forced) await dbEnter();
+  } catch (e) {
+    lgErr('pwErr', /맞지 않습니다/.test(e.message) ? '지금 비밀번호가 맞지 않습니다' : e.message || String(e), forced ? 'pwNew' : 'pwCur');
+  }
+  $('pwSave').disabled = false;
+  $('pwSave').textContent = '비밀번호 저장';
+}
+
+/* ---------- 로그인 창 ---------- */
+const lgReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 칸 아래 오류 글 + 그 칸으로 초점 + 살짝 흔들림
+function lgErr(id, t, focusId) {
+  const e = $(id);
+  e.textContent = t;
+  if (!t) return;
+  if (focusId) $(focusId).focus();
+  const dlg = e.closest('dialog');
+  if (dlg && !lgReduced() && dlg.animate)
+    dlg.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 240 });
+}
+function lgRemember(name) {
+  if (lsGet('lgRemember', '1') !== '1') {
+    lsDel('lgLast');
+    return;
+  }
+  lsSet('lgLast', name);
+  lsSetJson('lgRecent', [name, ...lgRecent().filter(n => n !== name)].slice(0, 3));
+}
+const lgRecent = () => {
+  const a = lsJson('lgRecent');
+  return Array.isArray(a) ? a : [];
+};
+function lgRecentDraw() {
+  const a = lgRecent();
+  $('lgRecent').hidden = !a.length;
+  $('lgRecentList').innerHTML = a
+    .map(
+      n =>
+        `<span class="lg-chip"><button type="button" class="lg-pick" data-pick="${escA(n)}"><i aria-hidden="true">${escA(n.slice(0, 1))}</i>${escA(n)}</button><button type="button" class="lg-x" data-forget="${escA(n)}" aria-label="${escA(n)} 기억 지우기">×</button></span>`
+    )
+    .join('');
+}
+function lgOpen() {
+  if (!DB.cfg || !DB.key) return dbCfgOpen();
+  $('lgName').value = lsGet('lgLast', '');
+  $('lgPw').value = '';
+  $('lgKeep').checked = lsGet('lgKeep', '1') === '1';
+  $('lgRem').checked = lsGet('lgRemember', '1') === '1';
+  $('lgCaps').hidden = true;
+  lgErr('lgErr', '');
+  lgRecentDraw();
+  if (!$('lgDlg').open) $('lgDlg').showModal();
+  $($('lgName').value ? 'lgPw' : 'lgName').focus();
+}
+async function lgSubmit(e) {
+  e.preventDefault();
+  const b = $('lgGo');
+  lgErr('lgErr', '');
+  lsSet('lgKeep', $('lgKeep').checked ? '1' : '0');
+  lsSet('lgRemember', $('lgRem').checked ? '1' : '0');
+  DB.keep = $('lgKeep').checked;
+  busyBtn(b, '확인 중…');
+  try {
+    await dbLogin($('lgName').value, $('lgPw').value);
+  } catch (err) {
+    lgErr('lgErr', /맞지 않습니다/.test(err.message) ? '이름 또는 비밀번호가 맞지 않습니다.' : err.message || String(err), 'lgPw');
+    $('lgPw').select();
+  }
+  b.disabled = false;
+  b.textContent = '로그인';
+}
+function dbCfgOpen() {
+  if ($('lgDlg').open) $('lgDlg').close();
+  $('dbMsg').textContent = DB.cfg ? '' : 'PC마다 처음 한 번만 넣습니다. 저장한 뒤에는 이름과 비밀번호로 로그인합니다.';
+  $('dbMsg').classList.remove('bad');
+  $('dbDlg').showModal();
+}
+
+/* ---------- 계정 단추 · 메뉴 ---------- */
+function accDraw() {
+  const me = DB.me,
+    on = dbOn(),
+    t = DB.note || '';
+  $('dbBtn').className = 'accbtn' + (DB.bad ? ' bad' : on ? ' on' : '');
+  $('accAv').textContent = DB.bad ? '!' : me ? me.name.slice(0, 1) : '';
+  $('accAv').classList.toggle('lock', !me && !DB.bad);
+  $('accName').textContent = me ? me.name + '님' : DB.cfg ? '로그인' : '데이터베이스 연결';
+  const sub = DB.bad
+    ? t
+    : me
+      ? on
+        ? DB_ROLE[me.role] + (DB.syncAt ? ` · ${DB.syncAt} 동기화` : '') + (DB.tail || '')
+        : t || '확인 중…'
+      : '자료는 이 PC에만 저장됩니다';
+  $('dbState').textContent = sub;
+  $('dbBtn').title = DB.bad ? t : me ? `${me.name} · ${DB_ROLE[me.role]} · 접근 사업: ${dbBizText(me)}` : '';
+  $('dbBtn').setAttribute('aria-haspopup', me ? 'menu' : 'dialog');
+  $('accStaff').hidden = !(me && me.role === 'admin' && on);
+  $('accPw').hidden = !on;
+}
+function accMenu(open) {
+  const m = $('accMenu');
+  m.hidden = !open;
+  $('dbBtn').setAttribute('aria-expanded', String(!!open));
+  if (open) {
+    if (!lgReduced() && m.animate)
+      m.animate(
+        [
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 140, easing: 'ease-out' }
+      );
+    m.querySelector('button:not([hidden])').focus();
+  }
+}
+const ACC_ACT = {
+  pw: () => pwOpen(false),
+  staff: () => stOpen(),
+  sync: () => dbSync(true),
+  cfg: () => dbCfgOpen(),
+  out: () => {
+    if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인할 때까지 동기화하지 않습니다.')) return;
+    dbSignOut();
+    dbStatus('로그아웃했습니다');
+  },
+  forget: () => {
+    if (
+      !confirm('이 PC에서 연결을 지울까요?\nProject URL · API Key · 암호 문구 · 로그인 기억을 모두 지웁니다. 이 PC에 저장된 자료는 그대로 남습니다.')
+    )
+      return;
+    if (!confirm('다시 쓰려면 연결 설정을 처음부터 넣어야 합니다. 계속할까요?')) return;
+    dbSignOut();
+    ['dbCfg', 'dbPass', 'lgLast', 'lgRecent'].forEach(lsDel);
+    DB.cfg = DB.key = DB.mac = null;
+    ['dbUrl', 'dbKey', 'dbPass'].forEach(id => ($(id).value = ''));
+    dbStatus('이 PC의 연결 설정을 지웠습니다');
+  }
+};
+
+/* ---------- 직원 관리 (관리자) ---------- */
+let stRows = [];
+const stMsg = (t, bad) => {
+  $('stMsg').textContent = t;
+  $('stMsg').classList.toggle('bad', !!bad);
+};
+async function stLoad() {
+  stRows = await dbFetch('/rest/v1/pay_staff?select=uid,name,role,biz,active,must_change&order=name');
+  stDraw();
+}
+function stDraw() {
+  const B = dbBizList(),
+    admins = stRows.filter(r => r.role === 'admin' && r.active).length;
+  $('stCount').textContent = `${stRows.length}명 · 관리자 ${admins}명`;
+  $('stBody').innerHTML = stRows
+    .map(r => {
+      const self = r.uid === DB.me.uid,
+        state = !r.active ? ['off', '사용 중지'] : r.must_change ? ['wait', '비밀번호 변경 전'] : ['ok', '사용 중'];
+      return `<tr data-uid="${escA(r.uid)}"><th scope="row">${escA(r.name)}${self ? '<small>본인</small>' : ''}</th>
+<td><select data-st="role" aria-label="${escA(r.name)} 역할"${self ? ' disabled' : ''}>${Object.entries(DB_ROLE)
+        .map(([k, n]) => `<option value="${k}"${k === r.role ? ' selected' : ''}>${n}</option>`)
+        .join('')}</select></td>
+<td class="st-biz">${
+        r.role === 'admin'
+          ? '<span class="st-all">전체</span>'
+          : B.map(
+              b =>
+                `<label><input type="checkbox" data-st="biz" value="${escA(b.k)}"${(r.biz || []).includes(b.k) ? ' checked' : ''}>${escA(b.n)}</label>`
+            ).join('')
+      }</td>
+<td><span class="st-s ${state[0]}">${state[1]}</span></td>
+<td class="st-act">${
+        self
+          ? ''
+          : `<button type="button" class="ghost" data-st="reset">초기화</button><button type="button" class="ghost" data-st="active">${r.active ? '중지' : '다시 사용'}</button>`
+      }</td></tr>`;
+    })
+    .join('');
+  $('stNewBiz').innerHTML = B.map((b, i) => `<label><input type="checkbox" value="${escA(b.k)}"${i ? '' : ' checked'}>${escA(b.n)}</label>`).join('');
+}
+async function stOpen() {
+  stMsg('불러오는 중…');
+  $('stBody').innerHTML = '';
+  $('stDlg').showModal();
+  try {
+    await stLoad();
+    stMsg('');
+  } catch (e) {
+    stMsg(e.message || String(e), true);
+  }
+}
+// 바꾸기 · 초기화 · 중지: 확인 창 → 「저장 중…」 → 서버 함수 → 목록 다시
+async function stChange(el) {
+  const r = stRows.find(x => x.uid === el.closest('tr').dataset.uid),
+    kind = el.dataset.st,
+    tr = el.closest('tr'),
+    next = { role: r.role, biz: [...tr.querySelectorAll('[data-st=biz]:checked')].map(c => c.value), active: r.active };
+  if (r.role === 'admin') next.biz = r.biz || [];
+  let ask = '',
+    call = () => dbRpc('pay_staff_set', { p_uid: r.uid, p_role: next.role, p_biz: next.biz, p_active: next.active });
+  if (kind === 'role') {
+    next.role = el.value;
+    ask = `「${r.name}」의 역할을 ${DB_ROLE[r.role]} → ${DB_ROLE[next.role]}(으)로 바꿀까요?`;
+  } else if (kind === 'biz') ask = `「${r.name}」의 접근 사업을 「${dbBizText({ role: next.role, biz: next.biz })}」(으)로 바꿀까요?`;
+  else if (kind === 'active') {
+    next.active = !r.active;
+    ask = r.active
+      ? `「${r.name}」 계정을 사용 중지할까요?\n로그인된 PC가 모두 끊기고, 다시 사용으로 바꿀 때까지 자료를 볼 수 없습니다.`
+      : `「${r.name}」 계정을 다시 사용할까요?`;
+  } else {
+    ask = `「${r.name}」의 비밀번호를 초기 비밀번호(${DB_INIT_PW})로 되돌릴까요?\n로그인된 PC가 모두 끊기고, 본인이 다시 로그인해 새 비밀번호를 정해야 합니다.`;
+    call = async () => dbRpc('pay_staff_reset', { p_uid: r.uid, p_init: await dbPwOf(r.name, DB_INIT_PW) });
+  }
+  if (!confirm(ask)) return stDraw();
+  stMsg('저장 중…');
+  try {
+    await call();
+    await stLoad();
+    stMsg(kind === 'reset' ? `「${r.name}」의 비밀번호를 ${DB_INIT_PW}(으)로 되돌렸습니다.` : '저장했습니다.');
+  } catch (e) {
+    stDraw();
+    stMsg(e.message || String(e), true);
+  }
+}
+async function stAdd(e) {
+  e.preventDefault();
+  const name = dbNameNorm($('stNewName').value),
+    role = $('stNewRole').value,
+    bizs = [...$('stNewBiz').querySelectorAll('input:checked')].map(c => c.value);
+  if (!name) return stMsg('이름을 입력하세요', true);
+  if (stRows.some(r => r.name === name)) return stMsg('같은 이름의 직원이 있습니다 — 「홍길동2」처럼 구분해서 넣으세요', true);
+  if (role !== 'admin' && !bizs.length) return stMsg('접근할 사업을 하나 이상 고르세요', true);
+  if (
+    !confirm(
+      `「${name}」 계정을 만들까요?\n역할: ${DB_ROLE[role]} · 접근 사업: ${dbBizText({ role, biz: bizs })}\n초기 비밀번호는 ${DB_INIT_PW}입니다.`
+    )
+  )
+    return;
+  busyBtn($('stAddBtn'));
+  stMsg('저장 중…');
+  try {
+    const init = await dbPwOf(name, DB_INIT_PW),
+      { uid } = await dbSignUp(name, DB_INIT_PW);
+    await dbRpc('pay_staff_add', { p_uid: uid, p_name: name, p_role: role, p_biz: bizs, p_init: init });
+    $('stNewName').value = '';
+    await stLoad();
+    stMsg(`「${name}」 계정을 만들었습니다. 초기 비밀번호 ${DB_INIT_PW}(으)로 처음 로그인해 새 비밀번호를 정하도록 알려 주세요.`);
+  } catch (err) {
+    stMsg(err.message || String(err), true);
+  }
+  $('stAddBtn').disabled = false;
+  $('stAddBtn').textContent = '계정 만들기';
+}
+
+/* ---------- 동작 연결 ---------- */
+$('dbBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!DB.cfg || !DB.key) return dbCfgOpen();
+  if (!DB.me) return lgOpen();
+  accMenu($('accMenu').hidden);
+});
+$('accMenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-acc]');
+  if (!b) return;
+  accMenu(false);
+  ACC_ACT[b.dataset.acc]();
+});
+document.addEventListener('click', e => {
+  if (!$('accMenu').hidden && !e.target.closest('#accMenu')) accMenu(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('accMenu').hidden) {
+    accMenu(false);
+    $('dbBtn').focus();
+  }
+});
+$('dbForm').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.id === 'dbSave') {
+    e.preventDefault();
+    dbCfgSave();
+  }
+});
+$('dbSqlCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(DB_SQL);
+    dbStatus('초기 설정 SQL을 복사했습니다 — Supabase의 SQL Editor에 붙여 넣고 실행하세요');
+  } catch (e) {
+    prompt('아래 내용을 복사하세요', DB_SQL);
+  }
+});
+$('lgForm').addEventListener('submit', lgSubmit);
+$('lgCfg').addEventListener('click', dbCfgOpen);
+$('lgRecentList').addEventListener('click', e => {
+  const p = e.target.closest('[data-pick]'),
+    f = e.target.closest('[data-forget]');
+  if (p) {
+    $('lgName').value = p.dataset.pick;
+    $('lgPw').focus();
+  } else if (f) {
+    lsSetJson(
+      'lgRecent',
+      lgRecent().filter(n => n !== f.dataset.forget)
+    );
+    if (lsGet('lgLast', '') === f.dataset.forget) lsDel('lgLast');
+    lgRecentDraw();
+  }
+});
+['keydown', 'keyup'].forEach(ev =>
+  $('lgPw').addEventListener(ev, e => {
+    if (e.getModifierState) $('lgCaps').hidden = !e.getModifierState('CapsLock');
+  })
+);
+$('pwForm').addEventListener('submit', e => {
+  e.preventDefault();
+  pwSave();
+});
+$('pwDlg').addEventListener('cancel', e => {
+  if ($('pwDlg').dataset.forced && !confirm('새 비밀번호를 정하지 않으면 자료를 열 수 없습니다. 닫고 로그아웃할까요?')) return e.preventDefault();
+  if ($('pwDlg').dataset.forced) dbSignOut();
+});
+$('pwCancel').addEventListener('click', () => {
+  if ($('pwDlg').dataset.forced) {
+    if (!confirm('새 비밀번호를 정하지 않으면 자료를 열 수 없습니다. 닫고 로그아웃할까요?')) return;
+    dbSignOut();
+  }
+  $('pwDlg').close();
+});
+// 비밀번호 보기 단추(로그인 · 새 비밀번호 · 암호 문구 공통)
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-eye]');
+  if (!b) return;
+  const i = $(b.dataset.eye),
+    show = i.type === 'password';
+  i.type = show ? 'text' : 'password';
+  b.setAttribute('aria-pressed', String(show));
+  b.setAttribute('aria-label', show ? '숨기기' : '보기');
+  b.textContent = show ? '숨기기' : '보기';
+  i.focus();
+});
+$('stBody').addEventListener('change', e => {
+  if (e.target.dataset.st) stChange(e.target);
+});
+$('stBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-st]');
+  if (b) stChange(b);
+});
+$('stForm').addEventListener('submit', stAdd);

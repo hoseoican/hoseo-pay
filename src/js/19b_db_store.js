@@ -5,10 +5,12 @@
        dr|기안id          불러온 기안 하나(이름·검토 상태 + 읽어 들인 시트 내용 buf)
        hg|사업|구분|연월   처리 현황 한 달의 파일 기록 등(기안별 명세를 뺀 나머지)
        hs|사업|구분|연월|기안  그 달 한 기안의 명세(spec)·직접 완료 표시(done)·보험료 제외(noIns)
-       ht|이름            처리 현황의 그 밖(alias·period·budget·rowMove …)
+       ht|이름|사업        처리 현황의 사업별 설정(alias·period·budget·rowMove), ht|이름 = 그 밖
        tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
      월별 지급 이력의 저장 파일 내용('hf:')은 올리지 않음(파일 이름 기록만)
-   - 서버 행 = { id: HMAC(단위 이름), rev: 올릴 때마다 바뀌는 표시, secret: 암호문({k: 단위 이름, v: 내용}) } — 평문은 없음
+   - 서버 행 = { id: HMAC(단위 이름), rev: 올릴 때마다 바뀌는 표시, biz: 사업 구분('' = 공용), secret: 암호문({k: 단위 이름, v: 내용}) }
+     평문은 사업 구분뿐(서버가 직원의 접근 사업으로 막는 데 씀 — 19a). 접근할 수 없는 사업의 단위는 올리지도 받지도 않음(dbsBiz · dbCan)
+   - 열람자(dbWriter 아님)는 받기만: 이 PC에서 고친 것은 올리지 않고, 서버와 다르면 서버 내용으로
    - 흐름: dbsLocal(나누기) → dbsPlan(서버와 비교) → dbsAsk(확인 창) → dbsPush(올리기) · 지우기 → dbsApply(받은 것을 IndexedDB에) → 화면 다시 열기
    - 같은 단위를 두 PC가 함께 고친 경우(충돌): 덮어쓰지 않고 물어봄(dbsAsk). 올릴 때도 서버 표시(rev)가 내가 본 그대로일 때만 바꿈(dbUpdateIf) —
      그 사이 다른 PC가 먼저 올렸으면 올리지 않고 곧바로 다시 맞춰 물어봄
@@ -61,6 +63,14 @@ function dbsUnpack(v) {
 const dbsWorkHas = w => !!(w && ((w.roster || []).length || Object.values(w.lessons || {}).some(L => (L || []).length)));
 const dbsGk = key => key.split('|').slice(1, 4).join('|'); // 'hs|nb|lec|2026-11|기안' → 'nb|lec|2026-11'
 const dbsGian = key => key.split('|').slice(4).join('|');
+const DBS_BY_BIZ = ['alias', 'period', 'budget', 'rowMove']; // 처리 현황에서 사업별로 나뉜 설정
+// 단위의 사업 구분('' = 공용: 대량청구 양식 · 사업별이 아닌 설정)
+function dbsBiz(key, o) {
+  const p = key.split('|');
+  if (p[0] === 'ws' || p[0] === 'dr') return (o && o.biz) || 'nb';
+  if (p[0] === 'hg' || p[0] === 'hs') return p[1];
+  return p[2] || '';
+}
 async function dbsLocal() {
   const L = new Map(),
     put = async (k, o) => L.set(k, await dbsPack(o)),
@@ -84,7 +94,11 @@ async function dbsLocal() {
   // 처리 현황
   const H = await get('payHist');
   if (H) {
-    for (const k of Object.keys(H)) if (k !== 'groups' && H[k] != null) await put('ht|' + k, H[k]);
+    for (const k of Object.keys(H)) {
+      if (k === 'groups' || H[k] == null) continue;
+      if (DBS_BY_BIZ.includes(k)) for (const [b, v] of Object.entries(H[k])) await put('ht|' + k + '|' + b, v);
+      else await put('ht|' + k, H[k]);
+    }
     for (const [gk, g] of Object.entries(H.groups || {})) {
       const { specs, done, noIns, ...rest } = g;
       await put('hg|' + gk, rest);
@@ -106,7 +120,12 @@ function dbsLabel(key, o) {
   if (kind === 'dr') return `불러온 기안 「${(o && o.name) || ''}」`;
   if (kind === 'hg') return `처리 현황 ${dbsGk(key).split('|')[2]} 파일 기록`;
   if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
-  if (kind === 'ht') return '처리 현황 설정(' + ({ budget: '예산', period: '운영 기간', alias: '기안 이름' }[key.slice(3)] || key.slice(3)) + ')';
+  if (kind === 'ht')
+    return (
+      '처리 현황 설정(' +
+      ({ budget: '예산', period: '운영 기간', alias: '기안 이름', rowMove: '줄 옮김' }[key.split('|')[1]] || key.split('|')[1]) +
+      ')'
+    );
   return key === 'tp|pay' ? '대량청구 양식' : '한글 양식';
 }
 const dbsNames = (list, n = 6) =>
@@ -151,6 +170,16 @@ async function dbsPlan(loc, prev) {
     else if (!l || (s && s.h === l.h)) P.take.push(it);
     else P.clash.push(it); // 양쪽에서 바뀜(또는 처음 맞추는 PC인데 서로 다름) → 덮어쓰지 않고 물어봄
   }
+  return P;
+}
+// 열람자: 올리거나 지우지 않고, 서버와 다른 것은 서버 내용으로
+function dbsReadOnly(P) {
+  if (dbWriter()) return P;
+  P.take.push(...P.clash);
+  P.back = P.del;
+  P.clash = [];
+  P.up = [];
+  P.del = [];
   return P;
 }
 /* --- 확인 창: 처음 맞출 때 서로 다른 항목 · 다른 PC에서 지운 것 · 한꺼번에 많이 지우는 것 · 받을 자료 --- */
@@ -244,8 +273,11 @@ async function dbsApply(list) {
         bufs.push([id, buf]);
       }
     } else if (kind === 'ht') {
-      if (v == null) delete H[id];
-      else H[id] = v;
+      const [, name, b] = key.split('|');
+      if (b === undefined) {
+        if (v == null) delete H[name];
+        else H[name] = v;
+      } else setOrDel(H, name, b, v);
     } else if (kind === 'hg') {
       const g = grp(dbsGk(key)),
         keep = { specs: g.specs, done: g.done, noIns: g.noIns };
@@ -298,7 +330,7 @@ async function dbsPush(P, loc, next, now, by, big) {
     };
   for (const id of P.up) {
     const l = loc.get(id),
-      row = { id, rev: dbsRev(), secret: await dbEnc({ k: l.key, v: l.obj }), updated_at: now, updated_by: by };
+      row = { id, rev: dbsRev(), biz: dbsBiz(l.key, l.obj), secret: await dbEnc({ k: l.key, v: l.obj }), updated_at: now, updated_by: by };
     if (row.secret.length > DBS.max) big.push(l);
     else if (!(id in P.rev)) fresh.push(row);
     else if (await dbUpdateIf('pay_store', row, P.rev[id])) done(row, l);
@@ -311,9 +343,9 @@ async function dbsPush(P, loc, next, now, by, big) {
 /* --- 동기화 한 번: S = 지난 동기화 기록(dbSynced), auto = 받을 자료를 묻지 않고 반영 --- */
 async function dbsSync(S, now, by, auto) {
   const loc = new Map(); // 행 id → {key, obj, h}
-  for (const [key, obj] of await dbsLocal()) loc.set(await dbsId(key), { key, obj, h: await dbsHash(obj) });
+  for (const [key, obj] of await dbsLocal()) if (dbCan(dbsBiz(key, obj))) loc.set(await dbsId(key), { key, obj, h: await dbsHash(obj) });
   const prev = S.store || {},
-    P = dbsAsk(await dbsPlan(loc, prev), loc, auto),
+    P = dbsAsk(dbsReadOnly(await dbsPlan(loc, prev)), loc, auto),
     next = P.next,
     big = [];
   // 지우지 않기로 한 것은 다시 받음

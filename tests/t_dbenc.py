@@ -12,12 +12,12 @@ try:
     pg.goto('http://localhost:8793/index.html'); pg.wait_for_timeout(1500)
     r = pg.evaluate("""async()=>{
       window.__srv = {pay_apps: new Map(), pay_cvs: new Map(), pay_store: new Map()};
-      dbMeta = async t => [...__srv[t].values()].map(x => ({id: x.id, rev: x.rev})); dbRows = async (t, ids) => ids.map(i => __srv[t].get(i)).filter(Boolean); DBS.reload = () => {};
+      dbMeta = async t => [...__srv[t].values()].map(x => ({id: x.id, rev: x.rev})); dbRows = async (t, ids) => ids.map(i => __srv[t].get(i)).filter(Boolean); DBS.reload = () => {}; dbMeCheck = async () => {};
       dbAll = async t => [...__srv[t].values()].map(x => JSON.parse(JSON.stringify(x)));
       dbUpsert = async (t, rows) => rows.forEach(x => __srv[t].set(x.id, {...(__srv[t].get(x.id) || {}), ...JSON.parse(JSON.stringify(x))}));
       dbDelete = async (t, ids) => ids.forEach(i => __srv[t].delete(i));
       await dbKeys('시험용암호문구1234', 'https://example.supabase.co');
-      DB.cfg = {url: 'https://example.supabase.co', key: 'x'}; DB.ses = {access_token: 'x', email: 'staff@example.com', exp: Date.now() + 3600e3};
+      DB.cfg = {url: 'https://example.supabase.co', key: 'x'}; DB.ses = {access_token: 'x', exp: Date.now() + 3600e3}; DB.me = {uid: 'u1', name: '시험직원', role: 'admin', biz: [], active: true, must_change: false};
       await idb.set('dbSynced', null).catch(() => {});
       const app = {id: '시험-1', biz: 'nb', ym: '2026-11', name: '홍길동', jumin: '9001011234567', acct: '123-456-789', role: '주강사', program: '가짜 프로그램', place: '가짜초등학교', amt: 400000, notes: []};
       aisw.apps = [app]; aisw.cv = {'9001011234567': {name: '홍길동', edu: '가짜대학교'}};
@@ -27,7 +27,7 @@ try:
       const out = {nA: rowsA.length, nC: rowsC.length, plain,
         leak: ['홍길동', '900101', '1234567', '123-456', '가짜', '400000', '주강사'].filter(w => plain.includes(w)),
         meta: rowsA.map(x => [x.biz, x.ym, x.kind]), secret: rowsA.every(x => x.secret) && rowsC.every(x => x.secret),
-        state: $('dbState').textContent};
+        state: DB.note};
       // 다른 PC: 빈 브라우저가 받음
       aisw.apps = []; aisw.cv = {}; await idb.set('dbSynced', null);
       await dbSync();

@@ -58,51 +58,13 @@
     if (e.key === 'Escape') hide();
   });
 })();
-/* ---------- 데이터베이스(Supabase) 연동: 등록 신청서·강사 이력 + 작업 자료(19b)를 여러 PC가 함께 사용 ----------
-   - 표: pay_apps(신청서 1건 = 1행), pay_cvs(강사 이력), pay_store(수기 입력·불러온 기안·처리 현황·양식 — 19b), pay_meta(암호 문구 확인용). 초기 설정 SQL은 DB_SQL
-   - 권한: 모든 표에 RLS, 로그인한 직원(authenticated)만 읽기·쓰기, anon은 권한 없음. 프로젝트의 「새 사용자 가입」이 열려 있으면 연결 창에 경고(dbOpenCheck)
-   - 서버에는 암호문만: 신청서·이력의 내용 전부(이름·생년월일·주민등록번호·계좌·금액 …)를 암호 문구에서 만든 키(AES-GCM)로 암호화해 secret 열에만 저장.
-     평문으로 남는 것은 동기화에 필요한 행 id(무작위 해시)·biz·ym·kind·수정 시각뿐. 복호화는 각 PC 브라우저에서만(키는 서버로 가지 않음)
-   - 예전 방식(이름 등 평문 열이 채워진 행)은 동기화할 때 암호문으로 다시 올리고 평문 열을 비움(dbLegacy)
+/* ---------- 데이터베이스(Supabase) 연동: 여러 PC가 같은 자료를 함께 사용 ----------
+   파일 나눔: 19(이 파일) 통신 · 암호화 · 신청서/강사 이력 동기화 → 19a 초기 설정 SQL → 19b 작업 자료 동기화(pay_store) → 19c 연결 설정 · 로그인 · 계정 · 직원 관리
+   - 서버에는 암호문만: 내용 전부를 암호 문구에서 만든 키(AES-GCM)로 암호화해 secret 열에만 저장. 평문은 행 id(해시)·사업 구분(biz)·연월·수정한 사람 이름뿐.
+     복호화는 각 PC 브라우저에서만(키는 서버로 가지 않음). 예전 방식(평문 열이 채워진) 신청서 행은 동기화할 때 암호문으로 다시 올림(dbLegacy)
+   - 권한: 서버(RLS)가 역할·접근 사업으로 막음(19a). 화면은 같은 기준으로 미리 걸러 보냄 — DB.me = {name, role, biz[]}, dbCan(사업) · dbWriter()
    - 동기화: 이 PC에서 마지막으로 맞춘 상태(dbSynced)와 비교해 새로 생긴 것·바뀐 것·지운 것을 양쪽에 반영 */
-const DB = { cfg: null, ses: null, key: null, mac: null, busy: false, again: false, timer: 0 };
-const DB_SQL = `-- 호서대학교 강사료·자문료 통합 처리 시스템: Supabase 초기 설정 (SQL Editor에서 한 번 실행)
-create table if not exists public.pay_apps (
-  id text primary key, biz text not null, ym text not null, kind text not null,
-  name text, birth text, role text, program text, place text, amt bigint,
-  data jsonb not null, secret text,
-  updated_at timestamptz not null default now(), updated_by text
-);
-create table if not exists public.pay_cvs (
-  id text primary key, name text, data jsonb not null, secret text,
-  updated_at timestamptz not null default now(), updated_by text
-);
-create table if not exists public.pay_meta ( k text primary key, v text not null );
--- 작업 자료(수기 입력 · 불러온 기안 · 처리 현황 · 양식): 행마다 암호문 하나, 한 행은 12MB까지
-create table if not exists public.pay_store (
-  id text primary key, rev text not null,
-  secret text not null check (length(secret) < 12000000),
-  updated_at timestamptz not null default now(), updated_by text
-);
-alter table public.pay_store enable row level security;
-drop policy if exists "staff all" on public.pay_store;
-create policy "staff all" on public.pay_store for all to authenticated using (true) with check (true);
-grant select, insert, update, delete on public.pay_store to authenticated;
-revoke all on public.pay_store from anon;
-alter table public.pay_apps enable row level security;
-alter table public.pay_cvs enable row level security;
-alter table public.pay_meta enable row level security;
-drop policy if exists "staff all" on public.pay_apps;
-drop policy if exists "staff all" on public.pay_cvs;
-drop policy if exists "staff all" on public.pay_meta;
-create policy "staff all" on public.pay_apps for all to authenticated using (true) with check (true);
-create policy "staff all" on public.pay_cvs for all to authenticated using (true) with check (true);
-create policy "staff all" on public.pay_meta for all to authenticated using (true) with check (true);
-grant select, insert, update, delete on public.pay_apps, public.pay_cvs, public.pay_meta to authenticated;
-revoke all on public.pay_apps, public.pay_cvs, public.pay_meta from anon;
--- 내용은 모두 암호문(secret)이라 서버에서 이름·금액으로 모아 보는 표는 두지 않음 (예전 pay_monthly 보기는 지움)
-drop view if exists public.pay_monthly;
-`;
+const DB = { cfg: null, ses: null, key: null, mac: null, me: null, keep: true, busy: false, again: false, timer: 0 };
 const dbTE = new TextEncoder(),
   dbTD = new TextDecoder();
 const dbHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -146,16 +108,30 @@ async function dbDec(t) {
   const u = b64u8(t);
   return JSON.parse(dbTD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, DB.key, u.slice(12))));
 }
+// 로그인 표(세션) 보관: 「로그인 상태 유지」면 localStorage, 아니면 이 창을 닫을 때까지만(sessionStorage). 비밀번호는 보관하지 않음
+function dbSesStore(v) {
+  try {
+    sessionStorage.removeItem('dbSes');
+    lsDel('dbSes');
+    if (v) (DB.keep ? localStorage : sessionStorage).setItem('dbSes', JSON.stringify(v));
+  } catch (e) {}
+}
+function dbSesLoad() {
+  try {
+    return JSON.parse(sessionStorage.getItem('dbSes') || lsGet('dbSes', 'null'));
+  } catch (e) {
+    return null;
+  }
+}
 function dbSetSes(j) {
   DB.ses = j
     ? {
         access_token: j.access_token,
         refresh_token: j.refresh_token,
-        exp: Date.now() + (j.expires_in || 3600) * 1000,
-        email: (j.user && j.user.email) || (DB.ses && DB.ses.email) || ''
+        exp: Date.now() + (j.expires_in || 3600) * 1000
       }
     : null;
-  lsSet('dbSes', JSON.stringify(DB.ses));
+  dbSesStore(DB.ses);
 }
 // Supabase가 돌려준 오류를 알아보기 쉬운 문구로 (원래 문구는 괄호 안에 남겨 문의할 때 쓰게 함)
 function dbErr(status, j, path) {
@@ -163,18 +139,30 @@ function dbErr(status, j, path) {
   const code = String((j && (j.error_code || j.code)) || ''),
     t = raw + ' ' + code;
   let k = '';
-  if (/invalid_credentials|Invalid login credentials/i.test(t)) k = '이메일 또는 비밀번호가 맞지 않습니다';
+  const pay = (t.match(/PAY_[A-Z_]+/) || [''])[0];
+  if (pay) k = DB_PAY_ERR[pay] || '';
+  else if (/invalid_credentials|Invalid login credentials/i.test(t)) k = '이름 또는 비밀번호가 맞지 않습니다';
   else if (/email_not_confirmed|Email not confirmed/i.test(t))
-    k = '이메일 인증이 끝나지 않은 계정입니다 — Supabase Authentication → Users에서 계정을 만들 때 「Auto Confirm User」를 체크하세요';
+    k = '계정 확인이 끝나지 않았습니다 — Supabase Authentication → Sign In / Providers → Email에서 「Confirm email」을 끄세요';
+  else if (/signup.*disabled|Signups not allowed/i.test(t))
+    k = '계정을 만들 수 없습니다 — Supabase Authentication → Sign In / Providers에서 「Allow new users to sign up」을 켜세요';
+  else if (/already registered|user_already_exists|pay_staff_name_key/i.test(t))
+    k = '같은 이름의 계정이 이미 있습니다 — 「홍길동2」처럼 구분해서 넣으세요';
+  else if (/same_password|should be different/i.test(t)) k = '지금 비밀번호와 다른 비밀번호를 정하세요';
+  else if (/weak_password|Password should/i.test(t)) k = '비밀번호가 너무 짧거나 단순합니다';
+  else if (/email_address_invalid|email.*invalid/i.test(t))
+    k = '이 이름으로는 계정을 만들 수 없습니다(계정 주소가 거부됨) — 이 문구를 그대로 알려 주세요';
   else if (/secret API key|service_role/i.test(t)) k = 'secret 키는 브라우저에서 쓸 수 없습니다 — API Key에 publishable(또는 anon) 키를 넣으세요';
   else if (/Invalid API key|No API key|apikey/i.test(t))
     k = 'API Key가 맞지 않습니다 — Project Settings → API Keys의 publishable(또는 anon) 키를 넣으세요';
   else if (/refresh_token|Refresh Token/i.test(t) || (status === 400 && /grant_type=refresh_token/.test(path || '')))
-    k = '로그인이 만료되었습니다 — 비밀번호를 다시 입력하고 [연결]을 누르세요';
+    k = '로그인이 만료되었습니다 — 다시 로그인하세요';
   else if (/PGRST205|42P01|Could not find the table|does not exist/i.test(t))
     k = '표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요';
-  else if (/42501|permission denied|row-level security/i.test(t)) k = '권한이 없습니다 — 초기 설정 SQL을 다시 실행하세요';
-  else if (/PGRST301|PGRST302|JWT|token is expired/i.test(t)) k = '로그인이 만료되었습니다 — 비밀번호를 다시 입력하고 [연결]을 누르세요';
+  else if (/PGRST202|Could not find the function/i.test(t))
+    k = '서버 설정이 예전 것입니다 — 연결 설정의 [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 다시 실행하세요';
+  else if (/42501|permission denied|row-level security/i.test(t)) k = '권한이 없습니다 — 역할(열람자) 또는 접근 사업을 관리자에게 확인하세요';
+  else if (/PGRST301|PGRST302|JWT|token is expired/i.test(t)) k = '로그인이 만료되었습니다 — 다시 로그인하세요';
   else if (/over_request_rate_limit|rate limit/i.test(t) || status === 429) k = '요청이 너무 많습니다 — 잠시 뒤 다시 시도하세요';
   else if (status === 404) k = 'Project URL이 맞지 않습니다 — https://(프로젝트 ID).supabase.co 형식으로 넣으세요';
   else if (status === 413) k = '한 번에 올릴 자료가 너무 큽니다';
@@ -185,6 +173,14 @@ function dbErr(status, j, path) {
   e.code = code;
   return e;
 }
+const DB_PAY_ERR = {
+  PAY_ADMIN_ONLY: '관리자만 할 수 있습니다',
+  PAY_LAST_ADMIN: '마지막 관리자는 역할을 내리거나 사용 중지할 수 없습니다 — 먼저 다른 직원을 관리자로 지정하세요',
+  PAY_NOT_EMPTY: '이미 등록된 직원이 있습니다 — 관리자에게 계정을 요청하세요',
+  PAY_NO_USER: '계정을 찾지 못했습니다',
+  PAY_SAME_PW: '초기 비밀번호와 다른 비밀번호를 정하세요',
+  PAY_LOGIN: '로그인이 필요합니다'
+};
 async function dbRefresh() {
   dbSetSes(
     await dbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: DB.ses.refresh_token }) }, false)
@@ -192,7 +188,7 @@ async function dbRefresh() {
 }
 async function dbFetch(path, opt = {}, auth = true, retried = false) {
   if (auth) {
-    if (!DB.ses) throw new Error('로그인이 필요합니다 — [연결]을 눌러 다시 로그인하세요');
+    if (!DB.ses) throw new Error('로그인이 만료되었습니다 — 다시 로그인하세요');
     if (DB.ses.exp - Date.now() < 60000) await dbRefresh();
   }
   let r;
@@ -325,12 +321,17 @@ async function dbUpsert(table, rows) {
 async function dbDelete(table, ids) {
   for (let i = 0; i < ids.length; i += 100) await dbFetch(`/rest/v1/${table}?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' });
 }
-const dbOn = () => !!(DB.cfg && DB.ses && DB.key);
+// 동기화할 수 있는 상태: 연결 설정 + 로그인 + 암호 문구 + 직원 목록에 있고 초기 비밀번호를 바꿈
+const dbOn = () => !!(DB.cfg && DB.ses && DB.key && DB.me && DB.me.active && !DB.me.must_change);
+const dbCan = b => !!DB.me && (DB.me.role === 'admin' || !b || (DB.me.biz || []).includes(b)); // 이 사업의 자료를 볼 수 있는가
+const dbWriter = () => !!DB.me && DB.me.role !== 'viewer'; // 서버에 올릴 수 있는가(열람자는 받기만)
+// 상태 글: 계정 단추 아래 줄 + 연결 설정 창. bad = 오류
 function dbStatus(t, bad) {
-  $('dbState').textContent = t;
-  $('dbBtn').className = 'dbbtn' + (bad ? ' bad' : dbOn() ? ' on' : '');
+  DB.bad = !!bad;
+  DB.note = t;
   $('dbMsg').textContent = t;
-  $('dbMsg').style.color = bad ? '#dc2626' : '';
+  $('dbMsg').classList.toggle('bad', !!bad);
+  if (typeof accDraw === 'function') accDraw();
 }
 function dbQueue() {
   if (!dbOn()) return;
@@ -399,13 +400,14 @@ async function dbSync(auto) {
   DB.busy = true;
   dbStatus('DB 동기화 중…');
   try {
+    await dbMeCheck(); // 역할 · 접근 사업 · 사용 중지 · 비밀번호 초기화가 그 사이 바뀌었는지(19c) — 막힌 계정은 여기서 멈춤
     let S = (await idb.get('dbSynced').catch(() => null)) || {};
     if (S.url !== DB.cfg.url) S = { url: DB.cfg.url, apps: {}, cvs: {}, store: {} }; // 다른 프로젝트로 바꾸면 처음부터
     const now = new Date().toISOString(),
-      by = DB.ses.email;
-    // 신청서
+      by = DB.me.name;
+    // 신청서 (접근할 수 있는 사업 것만)
     const LA = new Map();
-    for (const a of aisw.apps) LA.set(await dbSha('app|' + a.id), a);
+    for (const a of aisw.apps) if (dbCan(appBiz(a))) LA.set(await dbSha('app|' + a.id), a);
     const PA = await dbPlan(await dbAll('pay_apps'), LA, S.apps, dbRowObj);
     // 강사 이력 (행 id = 주민등록번호를 암호 문구로 바꾼 값)
     const cvId = async j => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('cv|' + j)));
@@ -429,6 +431,11 @@ async function dbSync(auto) {
         P.drop = [];
       }
     }
+    if (!dbWriter())
+      for (const P of [PA, PC]) {
+        P.up = [];
+        P.del = [];
+      } // 열람자는 받기만
     // 평문 열(name·birth·role·program·place·amt)은 비워서 올림 — 예전 행도 덮어써서 지워짐
     const blankA = { name: null, birth: null, role: null, program: null, place: null, amt: null };
     const rowsA = [];
@@ -471,20 +478,23 @@ async function dbSync(auto) {
     const t = new Date(),
       sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length + R.sent,
       gotAll = got + R.got;
+    DB.syncAt = `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
+    DB.tail = (R.wait ? ` · 받을 자료 ${R.wait}건` : '') + (R.big.length ? ' · 올리지 못한 자료 있음' : '');
     if (R.reload) {
       dbStatus(`다른 PC의 자료 ${R.got}건을 받았습니다 — 화면을 다시 엽니다…`);
       dbsReload();
     } else
       dbStatus(
-        `DB 연결됨 · ${pad2(t.getHours())}:${pad2(t.getMinutes())} 동기화` +
+        `DB 연결됨 · ${DB.syncAt} 동기화` +
           (sent || gotAll ? ` (올림 ${sent} · 받음 ${gotAll})` : '') +
-          (R.wait ? ` · 받을 자료 ${R.wait}건 — [지금 동기화]` : '') +
+          (R.wait ? ` · 받을 자료 ${R.wait}건 — 계정 단추의 [지금 동기화]` : '') +
           (R.big.length ? ` · 너무 커서 올리지 못함: ${R.big.map(l => dbsLabel(l.key, l.obj)).join(', ')}` : ''),
         R.big.length > 0
       );
   } catch (e) {
     console.error(e);
     idb.frozen = false;
+    if (/로그인이 만료/.test(e.message || '')) dbSignOut();
     dbStatus('DB 오류: ' + (e.message || e), true);
   }
   DB.busy = false;
@@ -493,124 +503,3 @@ async function dbSync(auto) {
     dbQueue();
   }
 }
-async function dbConnect() {
-  const url = dbNormUrl($('dbUrl').value),
-    key = $('dbKey').value.replace(/\s+/g, ''),
-    email = $('dbEmail').value.trim(),
-    pw = $('dbPw').value,
-    pass = $('dbPass').value;
-  if (!/^https:\/\/[^/]+$/.test(url) || !key) {
-    dbStatus('Project URL(https://(프로젝트 ID).supabase.co)과 API Key를 입력하세요', true);
-    return;
-  }
-  $('dbUrl').value = url;
-  $('dbKey').value = key;
-  const role = dbKeyRole(key);
-  if (role === 'secret' || role === 'service_role') {
-    dbStatus('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요', true);
-    return;
-  }
-  if (!email || !pw) {
-    dbStatus('이메일과 비밀번호를 입력하세요', true);
-    return;
-  }
-  if (pass.length < 8) {
-    dbStatus('암호 문구는 8자 이상으로 정하세요', true);
-    return;
-  }
-  if (!window.crypto || !crypto.subtle) {
-    dbStatus('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)', true);
-    return;
-  }
-  dbStatus('연결 중…');
-  DB.key = DB.mac = null;
-  try {
-    DB.cfg = { url, key };
-    dbSetSes(await dbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: pw }) }, false));
-    await dbKeys(pass, url);
-    // 암호 문구 확인: 처음 연결한 사람이 정한 문구와 같아야 함
-    let meta;
-    try {
-      meta = await dbFetch('/rest/v1/pay_meta?select=v&k=eq.check');
-    } catch (e) {
-      throw /표를 찾지|권한이/.test(e.message) || e.status !== 404
-        ? e
-        : new Error('표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요 (' + e.message + ')');
-    }
-    if (meta.length) {
-      try {
-        await dbDec(meta[0].v);
-      } catch (e) {
-        DB.key = DB.mac = null;
-        throw new Error('암호 문구가 다릅니다 (처음 연결할 때 정한 문구를 입력하세요)');
-      }
-    } else
-      await dbFetch('/rest/v1/pay_meta', {
-        method: 'POST',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ k: 'check', v: await dbEnc({ ok: 1 }) })
-      });
-    lsSet('dbCfg', JSON.stringify(DB.cfg));
-    lsSet('dbPass', pass);
-    $('dbPw').value = '';
-    dbStatus('DB 연결됨');
-    dbOpenCheck();
-    await dbSync(true);
-  } catch (e) {
-    DB.key = DB.mac = null;
-    dbSetSes(null);
-    dbStatus('연결 실패: ' + (e.message || e), true);
-  }
-}
-// 누구나 가입할 수 있게 열린 프로젝트면 경고: 가입한 사람은 「로그인한 직원」으로 취급되어 암호문을 읽고 지울 수 있음
-async function dbOpenCheck() {
-  let open = false;
-  try {
-    const st = await dbFetch('/auth/v1/settings', {}, false);
-    open = !!st && st.disable_signup === false;
-  } catch (e) {}
-  $('dbWarn').hidden = !open;
-}
-async function dbStart() {
-  // 시작할 때: 지난번 연결을 이어서
-  try {
-    DB.cfg = JSON.parse(lsGet('dbCfg', 'null'));
-    DB.ses = JSON.parse(lsGet('dbSes', 'null'));
-  } catch (e) {}
-  const pass = lsGet('dbPass', '');
-  if (DB.cfg) {
-    $('dbUrl').value = DB.cfg.url;
-    $('dbKey').value = DB.cfg.key;
-  }
-  if (DB.ses) $('dbEmail').value = DB.ses.email || '';
-  if (!DB.cfg || !DB.ses || !pass || !window.crypto || !crypto.subtle) return;
-  try {
-    await dbKeys(pass, DB.cfg.url);
-    $('dbPass').value = pass;
-    dbStatus('DB 연결됨');
-    dbOpenCheck();
-    await dbSync(true);
-  } catch (e) {
-    if (/로그인이 만료/.test(e.message)) dbSetSes(null);
-    dbStatus('DB 오류: ' + (e.message || e), true);
-  }
-}
-$('dbBtn').addEventListener('click', () => $('dbDlg').showModal());
-$('dbConnect').addEventListener('click', dbConnect);
-$('dbSyncNow').addEventListener('click', () => (dbOn() ? dbSync(true) : dbStatus('먼저 연결하세요', true)));
-$('dbOff').addEventListener('click', () => {
-  DB.key = DB.mac = null;
-  dbSetSes(null);
-  lsSet('dbPass', '');
-  $('dbPass').value = '';
-  dbStatus('DB 미연결 (이 PC의 자료는 그대로 남습니다)');
-  $('dbState').textContent = 'DB 미연결';
-});
-$('dbSqlCopy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(DB_SQL);
-    dbStatus('초기 설정 SQL을 복사했습니다 — Supabase의 SQL Editor에 붙여 넣고 실행하세요');
-  } catch (e) {
-    prompt('아래 내용을 복사하세요', DB_SQL);
-  }
-});

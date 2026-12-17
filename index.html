@@ -283,7 +283,11 @@
     #side #modes { flex-direction: row; flex-wrap: wrap; }
     #side #modes .navg { width: 100%; margin: 11px 6px 2px; }
     #side #modes label { padding: 6px 12px; }
-    #side .sidefoot { display: none; }
+    #side .sidefoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; padding: 10px 14px 12px; }
+    #side .sidefoot .dbbtn { width: auto; margin: 0; }
+    #side .sidefoot .accwrap { margin: 0; min-width: 240px; }
+    #side .sidefoot .accmenu { bottom: auto; top: calc(100% + 8px); }
+    #side .sidefoot .ver { margin: 0 0 0 auto; }
   }
   @media print { #side { display: none !important; } #app { display: block; } #main { overflow: visible; } }
 
@@ -319,11 +323,32 @@
   #appPartSel { display: inline-flex; margin-top: 10px; }
   #appPartSel label { padding: 6px 18px; font-size: 13.5px; }
 
-  /* 데이터베이스 연결 */
-  .dbbtn { display: flex; align-items: center; gap: 7px; width: 100%; margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.2); color: rgba(255,255,255,.8); font-size: 11.5px; font-weight: 600; text-align: left; box-shadow: none; border: 0; cursor: pointer; }
-  .dbbtn i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.35); }
-  .dbbtn.on i { background: #4ade80; } .dbbtn.bad i { background: #f87171; }
+  /* 왼쪽 메뉴 아래 단추: 백업 · 계정 (어두운 바탕 위 흰 단추 — 고대비) */
+  .dbbtn { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 8px; padding: 9px 12px; border-radius: 10px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 600; text-align: left; box-shadow: none; border: 0; cursor: pointer; transition: transform .12s ease-out; }
+  .dbbtn:hover { background: var(--hs-50); }
+  .dbbtn:active, .accbtn:active { transform: scale(.97); }
+  .dbbtn i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--mute); }
   .dbbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .accwrap { position: relative; margin: 0 0 8px; }
+  .accbtn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 14px 6px 7px; border-radius: 999px; background: #fff; color: var(--ink); text-align: left; box-shadow: none; border: 0; cursor: pointer; transition: transform .12s ease-out; }
+  .accbtn:hover { background: var(--hs-50); }
+  .accbtn:focus-visible, .dbbtn:focus-visible { outline: 3px solid #FFD9A8; outline-offset: 2px; }
+  .acc-av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--hs); color: #fff; font-size: 16px; font-weight: 700; }
+  .acc-av.lock::before { content: ''; width: 14px; height: 11px; border-radius: 3px; background: #fff; box-shadow: 0 -7px 0 -3px var(--hs), 0 -7px 0 -1px #fff; margin-top: 6px; }
+  .accbtn.bad .acc-av { background: var(--danger); }
+  .acc-t { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+  .acc-t b { font-size: 15px; font-weight: 700; color: #1F1819; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acc-t small { font-size: 12px; color: #4A3F40; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .accbtn.on .acc-t small::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #177052; margin-right: 5px; }
+  .accbtn.bad .acc-t small { color: #A1160C; }
+  .accmenu { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 60; display: grid; padding: 6px; border-radius: 12px; background: #fff; border: 1px solid #B9ACAB; box-shadow: 0 14px 34px rgba(30,10,10,.35); }
+  .accmenu[hidden] { display: none; }
+  .accmenu button { padding: 11px 12px; border: 0; border-radius: 8px; background: none; color: #1F1819; font-size: 14px; font-weight: 500; text-align: left; box-shadow: none; cursor: pointer; }
+  .accmenu button:hover, .accmenu button:focus-visible { background: var(--hs-100); outline: none; }
+  .accmenu button.dg { color: #A1160C; }
+  .accmenu hr { border: 0; border-top: 1px solid #D6CCCB; margin: 4px 6px; }
+  .roband { margin: 0; padding: 9px 28px; background: #FEF3C7; color: #5F370E; font-size: 13.5px; font-weight: 600; border-bottom: 1px solid #E7C873; }
+  @media print { .roband { display: none; } }
   /* 처리 현황 */
   #paper.statp { background: none; box-shadow: none; padding: 0; font-family: inherit; }
   .stat { font-size: 13.5px; color: var(--ink); }
@@ -763,7 +788,7 @@
   .stat .st-gh .st-x { padding: 3px 9px; font-size: 12px; }
   /* 백업 */
   .bkbtn span small { opacity: .75; font-weight: 500; margin-left: 4px; }
-  .bkbtn.warn i { background: #fbbf24; }
+  .bkbtn.warn i { background: #B45309; }
   #bkDlg { border: 0; border-radius: 14px; padding: 22px 24px; width: min(540px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   #bkDlg::backdrop { background: rgba(30,10,10,.45); }
   #bkDlg h3 { margin: 0 0 6px; font-size: 17px; color: var(--hs-d); }
@@ -787,17 +812,78 @@
   #bkDlg .bkask span { width: 100%; font-size: 12.5px; }
   #bkDlg .bkask input { flex: 1; min-width: 220px; padding: 6px 9px; font-family: Consolas, 'D2Coding', monospace; }
   #bkMsg { min-height: 18px; margin: 10px 0 8px; font-size: 12.5px; }
-  #dbDlg { border: 0; border-radius: 14px; padding: 22px 24px; width: min(520px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
-  #dbDlg::backdrop { background: rgba(30,10,10,.45); }
-  #dbDlg h3 { margin: 0 0 6px; font-size: 17px; color: var(--hs-d); }
-  #dbDlg .dbnote { margin: 0 0 12px; font-size: 12.5px; color: var(--mute); line-height: 1.5; }
-  #dbDlg label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 9px; }
-  #dbDlg label input { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 7px 9px; font-size: 13px; }
-  #dbDlg .dbwarn { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #78350f; font-size: 12.5px; line-height: 1.5; }
-  #dbMsg { min-height: 18px; font-size: 12.5px; margin: 4px 0 10px; }
-  #dbDlg .dbact { display: flex; flex-wrap: wrap; gap: 6px; }
-  #dbDlg .dbact button { padding: 7px 13px; font-size: 13px; }
-  @media print { #dbDlg { display: none; } }
+  /* 연결 설정 · 로그인 · 비밀번호 · 직원 관리 창 (같은 틀) */
+  .acdlg { border: 0; border-radius: 16px; padding: 24px 26px; width: min(520px, 92vw); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .acdlg.lg { width: min(420px, 92vw); }
+  .acdlg.st { width: min(860px, 94vw); }
+  .acdlg::backdrop { background: rgba(30,10,10,.5); }
+  .acdlg[open] { animation: acIn .18s ease-out; }
+  @keyframes acIn { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+  @media (prefers-reduced-motion: reduce) { .acdlg[open] { animation: none; } .dbbtn, .accbtn { transition: none; } }
+  .acdlg h3 { margin: 0 0 6px; font-size: 19px; color: var(--hs-d); }
+  .acdlg .dbnote { margin: 0 0 14px; font-size: 13px; color: #5A4E4F; line-height: 1.6; }
+  .acdlg .fld { display: grid; gap: 5px; margin: 0 0 13px; }
+  .acdlg .fld label, .acdlg legend { font-size: 13.5px; font-weight: 700; }
+  .acdlg .fld input, .acdlg .fld select { width: 100%; box-sizing: border-box; height: 46px; padding: 0 13px; font-size: 15px; border: 1px solid #A99C9B; border-radius: 12px; background: #fff; color: var(--ink); }
+  .acdlg .fld input:focus, .acdlg .fld select:focus { outline: none; border-color: var(--hs); box-shadow: 0 0 0 3px rgba(137,23,26,.22); }
+  .acdlg .pwbox { position: relative; }
+  .acdlg .pwbox input { padding-right: 68px; }
+  .acdlg .eye { position: absolute; right: 5px; top: 5px; height: 36px; min-width: 54px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--hs-50); color: var(--hs-d); font-size: 12.5px; font-weight: 700; box-shadow: none; }
+  .acdlg .eye:hover { background: var(--hs-100); }
+  .acmsg { min-height: 20px; font-size: 13px; margin: 4px 0 12px; line-height: 1.5; color: #3B3132; }
+  .acmsg.bad, .lg-err { color: #A1160C; font-weight: 600; }
+  .lg-err { min-height: 0; margin: -4px 0 10px; font-size: 13px; line-height: 1.5; }
+  .lg-err:empty { display: none; }
+  .lg-caps { margin: -6px 0 10px; font-size: 12.5px; font-weight: 600; color: #8A4B08; }
+  .lg-opt { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 2px 0 16px; font-size: 13.5px; }
+  .lg-opt label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
+  .lg-go { width: 100%; height: 48px; border-radius: 12px; font-size: 15.5px; font-weight: 700; }
+  .lg-go:active { transform: scale(.98); }
+  .lg-sub { margin: 12px 0 0; font-size: 12.5px; color: #5A4E4F; line-height: 1.7; text-align: center; }
+  .linkbtn { padding: 2px 4px; border: 0; background: none; box-shadow: none; color: var(--hs-d); font-size: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .lg-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 12.5px; color: #5A4E4F; }
+  .lg-recent #lgRecentList { display: contents; }
+  .lg-chip { display: inline-flex; align-items: center; border: 1px solid #A99C9B; border-radius: 999px; background: #fff; max-width: 100%; }
+  .lg-chip button { border: 0; background: none; box-shadow: none; color: var(--ink); cursor: pointer; }
+  .lg-pick { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 4px; font-size: 13.5px; font-weight: 600; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px 0 0 999px; }
+  .lg-pick i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--hs); color: #fff; font-size: 12px; font-style: normal; font-weight: 700; }
+  .lg-x { width: 30px; height: 32px; padding: 0; font-size: 16px; color: #5A4E4F; border-radius: 0 999px 999px 0; }
+  .lg-chip button:hover { background: var(--hs-50); }
+  .dbact { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dbact button { padding: 9px 15px; font-size: 13.5px; }
+  .st-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .st-head h3 { margin: 0; }
+  .st-head span { font-size: 13px; color: #5A4E4F; }
+  .st-head button { margin-left: auto; padding: 7px 14px; }
+  .st-wrap { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .st-t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+  .st-t thead th { position: sticky; top: 0; z-index: 1; background: var(--hs-50); color: #3B3132; font-size: 12.5px; text-align: left; padding: 8px 10px; border-bottom: 1px solid #D6CCCB; white-space: nowrap; }
+  .st-t td, .st-t tbody th { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; }
+  .st-t tbody th { font-weight: 700; max-width: 150px; overflow-wrap: anywhere; }
+  .st-t tbody th small { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--hs-100); color: var(--hs-d); font-size: 11.5px; }
+  .st-t select { height: 34px; padding: 0 8px; font-size: 13.5px; border: 1px solid #A99C9B; border-radius: 8px; }
+  .st-biz label, .st-nb label { display: inline-flex; align-items: center; gap: 5px; margin: 2px 12px 2px 0; min-height: 26px; cursor: pointer; }
+  .st-all { color: #5A4E4F; }
+  .st-s { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .st-s.ok { background: #DDF3E7; color: #0F5A3F; } .st-s.wait { background: #FEF3C7; color: #6B3F06; } .st-s.off { background: #ECE7E6; color: #4A3F40; }
+  .st-act { white-space: nowrap; }
+  .st-act button { padding: 6px 10px; font-size: 12.5px; margin-right: 4px; }
+  @media (max-width: 640px) {
+    .acdlg { padding: 18px 16px; }
+    .st-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .st-t, .st-t tbody, .st-t tr, .st-t td, .st-t tbody th { display: block; max-width: none; }
+    .st-t tr { padding: 10px 12px; border-bottom: 1px solid #D6CCCB; }
+    .st-t td, .st-t tbody th { padding: 4px 0; border: 0; }
+    .st-t tbody th { font-size: 15px; }
+    .st-biz label { display: flex; margin-right: 0; }
+  }
+  .st-add { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; margin: 4px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .st-add .fld { margin: 0; flex: 1 1 150px; }
+  .st-add .fld:nth-child(2) { flex: 0 0 120px; }
+  .st-nb { border: 0; padding: 0; margin: 0; font-size: 13.5px; }
+  .st-nb legend { padding: 0; margin-bottom: 5px; }
+  .st-add > button { height: 46px; padding: 0 18px; border-radius: 12px; font-weight: 700; }
+  @media print { .acdlg { display: none; } }
 
 /* 개인별 지급신청서: 넣을 서류 */
 .hw-parts { display: inline-flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 3px 10px; border: 1px solid #E5DCCF; border-radius: 8px; background: #fff; font-size: 13px; }
@@ -897,9 +983,10 @@
       <label><input type="radio" name="mode" value="stat">처리 현황</label>
     </div>
   </nav>
-  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><button type="button" id="dbBtn" class="dbbtn" title="데이터베이스(Supabase) 연결"><i></i><span id="dbState">DB 미연결</span></button><div class="ver" id="verSide"></div></div>
+  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><div class="accwrap"><div id="accMenu" class="accmenu" role="menu" aria-label="계정" hidden><button type="button" role="menuitem" id="accPw" data-acc="pw">비밀번호 변경</button><button type="button" role="menuitem" id="accStaff" data-acc="staff">직원 관리</button><button type="button" role="menuitem" data-acc="sync">지금 동기화</button><button type="button" role="menuitem" data-acc="cfg">연결 설정</button><hr><button type="button" role="menuitem" data-acc="out">로그아웃</button><button type="button" role="menuitem" class="dg" data-acc="forget">이 PC에서 연결 지우기</button></div><button type="button" id="dbBtn" class="accbtn" aria-expanded="false"><span class="acc-av lock" id="accAv" aria-hidden="true"></span><span class="acc-t"><b id="accName">데이터베이스 연결</b><small id="dbState">자료는 이 PC에만 저장됩니다</small></span></button></div><div class="ver" id="verSide"></div></div>
 </aside>
 <main id="main">
+<div id="roBand" class="roband" role="status" hidden>열람 전용 계정입니다. 이 PC에서 고친 내용은 데이터베이스에 저장되지 않고, 다른 PC의 내용으로 바뀔 수 있습니다.</div>
 <div class="panel">
   <div id="pageHead">
     <div class="ph-l"><img id="bizLogo" alt=""><div id="phStep"></div><div class="ph-n"><span id="phName"></span><span id="phTip"></span></div>
@@ -1216,30 +1303,64 @@
     <div class="bkrow" style="justify-content:flex-end"><button type="submit" class="ghost">닫기</button></div>
   </form>
 </dialog>
-<dialog id="dbDlg">
+<dialog id="dbDlg" class="acdlg" aria-labelledby="dbTitle">
   <form method="dialog" id="dbForm">
-    <h3>데이터베이스 연결 (Supabase)</h3>
-    <p class="dbnote">등록한 지급신청서·강사 이력과 작업 자료(수기 입력 기안·강사 명부·서명, 불러온 기안, 처리 현황·예산, 등록한 양식)를 여러 PC가 함께 씁니다. 이름·개인식별번호·계좌번호·금액 등 내용 전부를 이 PC에서 암호 문구로 암호화한 뒤 저장하고, 푸는 것도 각 PC에서만 합니다. 서버에는 암호문만 남습니다. 월별 지급 이력의 저장 파일 내용은 올리지 않습니다(저장한 PC에서만 내려받기).</p>
-    <p class="dbwarn" id="dbWarn" role="alert" hidden>이 Supabase 프로젝트는 누구나 계정을 만들 수 있게 열려 있습니다. Authentication → Sign In / Providers에서 「Allow new users to sign up」을 끄세요(직원 계정은 관리 화면에서 직접 만듭니다).</p>
-    <label>Project URL <input type="text" id="dbUrl" autocomplete="off" spellcheck="false"></label>
-    <label>API Key (anon / publishable) <input type="text" id="dbKey" autocomplete="off" spellcheck="false"></label>
-    <label>이메일 <input type="email" id="dbEmail" autocomplete="username"></label>
-    <label>비밀번호 <input type="password" id="dbPw" autocomplete="current-password"></label>
-    <label>암호 문구 (직원 공용 · 분실 시 서버 자료 복구 불가) <input type="password" id="dbPass" autocomplete="off"></label>
-    <div id="dbMsg"></div>
+    <h3 id="dbTitle">연결 설정 (Supabase)</h3>
+    <p class="dbnote">PC마다 처음 한 번만 넣습니다. 등록한 지급신청서·강사 이력과 작업 자료(수기 입력 기안·강사 명부·서명, 불러온 기안, 처리 현황·예산, 등록한 양식)를 여러 PC가 함께 씁니다. 내용 전부를 이 PC에서 암호 문구로 암호화한 뒤 저장하고, 서버에는 암호문만 남습니다. 월별 지급 이력의 저장 파일 내용은 올리지 않습니다(저장한 PC에서만 내려받기).</p>
+    <div class="fld"><label for="dbUrl">Project URL</label><input type="text" id="dbUrl" autocomplete="off" spellcheck="false" placeholder="https://(프로젝트 ID).supabase.co"></div>
+    <div class="fld"><label for="dbKey">API Key (publishable / anon)</label><input type="text" id="dbKey" autocomplete="off" spellcheck="false"></div>
+    <div class="fld"><label for="dbPass">암호 문구 (직원 공용 · 분실 시 서버 자료 복구 불가)</label><div class="pwbox"><input type="password" id="dbPass" autocomplete="off"><button type="button" class="eye" data-eye="dbPass" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <div id="dbMsg" class="acmsg" role="status"></div>
     <div class="dbact">
-      <button type="button" id="dbConnect">연결</button>
-      <button type="button" id="dbSyncNow" class="ghost">지금 동기화</button>
-      <button type="button" id="dbOff" class="ghost">연결 해제</button>
+      <button type="submit" id="dbSave">저장</button>
       <button type="button" id="dbSqlCopy" class="ghost">초기 설정 SQL 복사</button>
       <button type="submit" class="ghost">닫기</button>
     </div>
   </form>
 </dialog>
+<dialog id="lgDlg" class="acdlg lg" aria-labelledby="lgTitle">
+  <form id="lgForm" novalidate>
+    <h3 id="lgTitle">로그인</h3>
+    <p class="dbnote">호서대학교 강사료·자문료 통합 처리 시스템</p>
+    <div id="lgRecent" class="lg-recent" hidden><span>최근 로그인</span><span id="lgRecentList"></span></div>
+    <div class="fld"><label for="lgName">이름</label><input type="text" id="lgName" autocomplete="username" spellcheck="false"></div>
+    <div class="fld"><label for="lgPw">비밀번호</label><div class="pwbox"><input type="password" id="lgPw" autocomplete="current-password"><button type="button" class="eye" data-eye="lgPw" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <p id="lgCaps" class="lg-caps" hidden>Caps Lock이 켜져 있습니다</p>
+    <p id="lgErr" class="lg-err" role="alert"></p>
+    <div class="lg-opt"><label><input type="checkbox" id="lgKeep" checked>로그인 상태 유지</label><label><input type="checkbox" id="lgRem" checked>이름 기억하기</label></div>
+    <button type="submit" id="lgGo" class="lg-go">로그인</button>
+    <p class="lg-sub">비밀번호를 잊었으면 관리자에게 초기화를 요청하세요. <button type="button" class="linkbtn" id="lgCfg">연결 설정</button> <button type="button" class="linkbtn" onclick="this.closest('dialog').close()">닫기</button></p>
+  </form>
+</dialog>
+<dialog id="pwDlg" class="acdlg lg" aria-labelledby="pwTitle">
+  <form id="pwForm" novalidate>
+    <h3 id="pwTitle">새 비밀번호 정하기</h3>
+    <p class="dbnote" id="pwNote"></p>
+    <div class="fld" id="pwCurRow"><label for="pwCur">지금 비밀번호</label><div class="pwbox"><input type="password" id="pwCur" autocomplete="current-password"><button type="button" class="eye" data-eye="pwCur" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <div class="fld"><label for="pwNew">새 비밀번호 (8자 이상)</label><div class="pwbox"><input type="password" id="pwNew" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <div class="fld"><label for="pwNew2">한 번 더 입력</label><div class="pwbox"><input type="password" id="pwNew2" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew2" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <p id="pwErr" class="lg-err" role="alert"></p>
+    <button type="submit" id="pwSave" class="lg-go">비밀번호 저장</button>
+    <p class="lg-sub"><button type="button" class="linkbtn" id="pwCancel">닫기</button></p>
+  </form>
+</dialog>
+<dialog id="stDlg" class="acdlg st" aria-labelledby="stTitle">
+  <div class="st-head"><h3 id="stTitle">직원 관리</h3><span id="stCount"></span><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>
+  <div class="st-wrap" tabindex="0" role="region" aria-label="직원 목록"><table class="st-t"><thead><tr><th scope="col">이름</th><th scope="col">역할</th><th scope="col">접근 사업</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead><tbody id="stBody"></tbody></table></div>
+  <div id="stMsg" class="acmsg" role="status"></div>
+  <form id="stForm" class="st-add">
+    <div class="fld"><label for="stNewName">새 직원 이름</label><input type="text" id="stNewName" autocomplete="off" spellcheck="false" placeholder="홍길동"></div>
+    <div class="fld"><label for="stNewRole">역할</label><select id="stNewRole"><option value="editor">담당자</option><option value="viewer">열람자</option><option value="admin">관리자</option></select></div>
+    <fieldset class="st-nb"><legend>접근 사업</legend><div id="stNewBiz"></div></fieldset>
+    <button type="submit" id="stAddBtn">계정 만들기</button>
+  </form>
+  <p class="dbnote">초기 비밀번호는 0000입니다. 본인이 처음 로그인해 새 비밀번호를 정해야 자료가 열립니다. 역할: 관리자(전체 + 직원 관리) · 담당자(접근 사업의 자료 읽기·쓰기) · 열람자(읽기만).</p>
+</dialog>
+
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.17-4';
+const APP_VERSION = '2026.12.17-5';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -12604,51 +12725,13 @@ function hwOnceRefresh() {
     if (e.key === 'Escape') hide();
   });
 })();
-/* ---------- 데이터베이스(Supabase) 연동: 등록 신청서·강사 이력 + 작업 자료(19b)를 여러 PC가 함께 사용 ----------
-   - 표: pay_apps(신청서 1건 = 1행), pay_cvs(강사 이력), pay_store(수기 입력·불러온 기안·처리 현황·양식 — 19b), pay_meta(암호 문구 확인용). 초기 설정 SQL은 DB_SQL
-   - 권한: 모든 표에 RLS, 로그인한 직원(authenticated)만 읽기·쓰기, anon은 권한 없음. 프로젝트의 「새 사용자 가입」이 열려 있으면 연결 창에 경고(dbOpenCheck)
-   - 서버에는 암호문만: 신청서·이력의 내용 전부(이름·생년월일·주민등록번호·계좌·금액 …)를 암호 문구에서 만든 키(AES-GCM)로 암호화해 secret 열에만 저장.
-     평문으로 남는 것은 동기화에 필요한 행 id(무작위 해시)·biz·ym·kind·수정 시각뿐. 복호화는 각 PC 브라우저에서만(키는 서버로 가지 않음)
-   - 예전 방식(이름 등 평문 열이 채워진 행)은 동기화할 때 암호문으로 다시 올리고 평문 열을 비움(dbLegacy)
+/* ---------- 데이터베이스(Supabase) 연동: 여러 PC가 같은 자료를 함께 사용 ----------
+   파일 나눔: 19(이 파일) 통신 · 암호화 · 신청서/강사 이력 동기화 → 19a 초기 설정 SQL → 19b 작업 자료 동기화(pay_store) → 19c 연결 설정 · 로그인 · 계정 · 직원 관리
+   - 서버에는 암호문만: 내용 전부를 암호 문구에서 만든 키(AES-GCM)로 암호화해 secret 열에만 저장. 평문은 행 id(해시)·사업 구분(biz)·연월·수정한 사람 이름뿐.
+     복호화는 각 PC 브라우저에서만(키는 서버로 가지 않음). 예전 방식(평문 열이 채워진) 신청서 행은 동기화할 때 암호문으로 다시 올림(dbLegacy)
+   - 권한: 서버(RLS)가 역할·접근 사업으로 막음(19a). 화면은 같은 기준으로 미리 걸러 보냄 — DB.me = {name, role, biz[]}, dbCan(사업) · dbWriter()
    - 동기화: 이 PC에서 마지막으로 맞춘 상태(dbSynced)와 비교해 새로 생긴 것·바뀐 것·지운 것을 양쪽에 반영 */
-const DB = { cfg: null, ses: null, key: null, mac: null, busy: false, again: false, timer: 0 };
-const DB_SQL = `-- 호서대학교 강사료·자문료 통합 처리 시스템: Supabase 초기 설정 (SQL Editor에서 한 번 실행)
-create table if not exists public.pay_apps (
-  id text primary key, biz text not null, ym text not null, kind text not null,
-  name text, birth text, role text, program text, place text, amt bigint,
-  data jsonb not null, secret text,
-  updated_at timestamptz not null default now(), updated_by text
-);
-create table if not exists public.pay_cvs (
-  id text primary key, name text, data jsonb not null, secret text,
-  updated_at timestamptz not null default now(), updated_by text
-);
-create table if not exists public.pay_meta ( k text primary key, v text not null );
--- 작업 자료(수기 입력 · 불러온 기안 · 처리 현황 · 양식): 행마다 암호문 하나, 한 행은 12MB까지
-create table if not exists public.pay_store (
-  id text primary key, rev text not null,
-  secret text not null check (length(secret) < 12000000),
-  updated_at timestamptz not null default now(), updated_by text
-);
-alter table public.pay_store enable row level security;
-drop policy if exists "staff all" on public.pay_store;
-create policy "staff all" on public.pay_store for all to authenticated using (true) with check (true);
-grant select, insert, update, delete on public.pay_store to authenticated;
-revoke all on public.pay_store from anon;
-alter table public.pay_apps enable row level security;
-alter table public.pay_cvs enable row level security;
-alter table public.pay_meta enable row level security;
-drop policy if exists "staff all" on public.pay_apps;
-drop policy if exists "staff all" on public.pay_cvs;
-drop policy if exists "staff all" on public.pay_meta;
-create policy "staff all" on public.pay_apps for all to authenticated using (true) with check (true);
-create policy "staff all" on public.pay_cvs for all to authenticated using (true) with check (true);
-create policy "staff all" on public.pay_meta for all to authenticated using (true) with check (true);
-grant select, insert, update, delete on public.pay_apps, public.pay_cvs, public.pay_meta to authenticated;
-revoke all on public.pay_apps, public.pay_cvs, public.pay_meta from anon;
--- 내용은 모두 암호문(secret)이라 서버에서 이름·금액으로 모아 보는 표는 두지 않음 (예전 pay_monthly 보기는 지움)
-drop view if exists public.pay_monthly;
-`;
+const DB = { cfg: null, ses: null, key: null, mac: null, me: null, keep: true, busy: false, again: false, timer: 0 };
 const dbTE = new TextEncoder(),
   dbTD = new TextDecoder();
 const dbHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -12692,16 +12775,30 @@ async function dbDec(t) {
   const u = b64u8(t);
   return JSON.parse(dbTD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, DB.key, u.slice(12))));
 }
+// 로그인 표(세션) 보관: 「로그인 상태 유지」면 localStorage, 아니면 이 창을 닫을 때까지만(sessionStorage). 비밀번호는 보관하지 않음
+function dbSesStore(v) {
+  try {
+    sessionStorage.removeItem('dbSes');
+    lsDel('dbSes');
+    if (v) (DB.keep ? localStorage : sessionStorage).setItem('dbSes', JSON.stringify(v));
+  } catch (e) {}
+}
+function dbSesLoad() {
+  try {
+    return JSON.parse(sessionStorage.getItem('dbSes') || lsGet('dbSes', 'null'));
+  } catch (e) {
+    return null;
+  }
+}
 function dbSetSes(j) {
   DB.ses = j
     ? {
         access_token: j.access_token,
         refresh_token: j.refresh_token,
-        exp: Date.now() + (j.expires_in || 3600) * 1000,
-        email: (j.user && j.user.email) || (DB.ses && DB.ses.email) || ''
+        exp: Date.now() + (j.expires_in || 3600) * 1000
       }
     : null;
-  lsSet('dbSes', JSON.stringify(DB.ses));
+  dbSesStore(DB.ses);
 }
 // Supabase가 돌려준 오류를 알아보기 쉬운 문구로 (원래 문구는 괄호 안에 남겨 문의할 때 쓰게 함)
 function dbErr(status, j, path) {
@@ -12709,18 +12806,30 @@ function dbErr(status, j, path) {
   const code = String((j && (j.error_code || j.code)) || ''),
     t = raw + ' ' + code;
   let k = '';
-  if (/invalid_credentials|Invalid login credentials/i.test(t)) k = '이메일 또는 비밀번호가 맞지 않습니다';
+  const pay = (t.match(/PAY_[A-Z_]+/) || [''])[0];
+  if (pay) k = DB_PAY_ERR[pay] || '';
+  else if (/invalid_credentials|Invalid login credentials/i.test(t)) k = '이름 또는 비밀번호가 맞지 않습니다';
   else if (/email_not_confirmed|Email not confirmed/i.test(t))
-    k = '이메일 인증이 끝나지 않은 계정입니다 — Supabase Authentication → Users에서 계정을 만들 때 「Auto Confirm User」를 체크하세요';
+    k = '계정 확인이 끝나지 않았습니다 — Supabase Authentication → Sign In / Providers → Email에서 「Confirm email」을 끄세요';
+  else if (/signup.*disabled|Signups not allowed/i.test(t))
+    k = '계정을 만들 수 없습니다 — Supabase Authentication → Sign In / Providers에서 「Allow new users to sign up」을 켜세요';
+  else if (/already registered|user_already_exists|pay_staff_name_key/i.test(t))
+    k = '같은 이름의 계정이 이미 있습니다 — 「홍길동2」처럼 구분해서 넣으세요';
+  else if (/same_password|should be different/i.test(t)) k = '지금 비밀번호와 다른 비밀번호를 정하세요';
+  else if (/weak_password|Password should/i.test(t)) k = '비밀번호가 너무 짧거나 단순합니다';
+  else if (/email_address_invalid|email.*invalid/i.test(t))
+    k = '이 이름으로는 계정을 만들 수 없습니다(계정 주소가 거부됨) — 이 문구를 그대로 알려 주세요';
   else if (/secret API key|service_role/i.test(t)) k = 'secret 키는 브라우저에서 쓸 수 없습니다 — API Key에 publishable(또는 anon) 키를 넣으세요';
   else if (/Invalid API key|No API key|apikey/i.test(t))
     k = 'API Key가 맞지 않습니다 — Project Settings → API Keys의 publishable(또는 anon) 키를 넣으세요';
   else if (/refresh_token|Refresh Token/i.test(t) || (status === 400 && /grant_type=refresh_token/.test(path || '')))
-    k = '로그인이 만료되었습니다 — 비밀번호를 다시 입력하고 [연결]을 누르세요';
+    k = '로그인이 만료되었습니다 — 다시 로그인하세요';
   else if (/PGRST205|42P01|Could not find the table|does not exist/i.test(t))
     k = '표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요';
-  else if (/42501|permission denied|row-level security/i.test(t)) k = '권한이 없습니다 — 초기 설정 SQL을 다시 실행하세요';
-  else if (/PGRST301|PGRST302|JWT|token is expired/i.test(t)) k = '로그인이 만료되었습니다 — 비밀번호를 다시 입력하고 [연결]을 누르세요';
+  else if (/PGRST202|Could not find the function/i.test(t))
+    k = '서버 설정이 예전 것입니다 — 연결 설정의 [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 다시 실행하세요';
+  else if (/42501|permission denied|row-level security/i.test(t)) k = '권한이 없습니다 — 역할(열람자) 또는 접근 사업을 관리자에게 확인하세요';
+  else if (/PGRST301|PGRST302|JWT|token is expired/i.test(t)) k = '로그인이 만료되었습니다 — 다시 로그인하세요';
   else if (/over_request_rate_limit|rate limit/i.test(t) || status === 429) k = '요청이 너무 많습니다 — 잠시 뒤 다시 시도하세요';
   else if (status === 404) k = 'Project URL이 맞지 않습니다 — https://(프로젝트 ID).supabase.co 형식으로 넣으세요';
   else if (status === 413) k = '한 번에 올릴 자료가 너무 큽니다';
@@ -12731,6 +12840,14 @@ function dbErr(status, j, path) {
   e.code = code;
   return e;
 }
+const DB_PAY_ERR = {
+  PAY_ADMIN_ONLY: '관리자만 할 수 있습니다',
+  PAY_LAST_ADMIN: '마지막 관리자는 역할을 내리거나 사용 중지할 수 없습니다 — 먼저 다른 직원을 관리자로 지정하세요',
+  PAY_NOT_EMPTY: '이미 등록된 직원이 있습니다 — 관리자에게 계정을 요청하세요',
+  PAY_NO_USER: '계정을 찾지 못했습니다',
+  PAY_SAME_PW: '초기 비밀번호와 다른 비밀번호를 정하세요',
+  PAY_LOGIN: '로그인이 필요합니다'
+};
 async function dbRefresh() {
   dbSetSes(
     await dbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: DB.ses.refresh_token }) }, false)
@@ -12738,7 +12855,7 @@ async function dbRefresh() {
 }
 async function dbFetch(path, opt = {}, auth = true, retried = false) {
   if (auth) {
-    if (!DB.ses) throw new Error('로그인이 필요합니다 — [연결]을 눌러 다시 로그인하세요');
+    if (!DB.ses) throw new Error('로그인이 만료되었습니다 — 다시 로그인하세요');
     if (DB.ses.exp - Date.now() < 60000) await dbRefresh();
   }
   let r;
@@ -12871,12 +12988,17 @@ async function dbUpsert(table, rows) {
 async function dbDelete(table, ids) {
   for (let i = 0; i < ids.length; i += 100) await dbFetch(`/rest/v1/${table}?id=in.(${ids.slice(i, i + 100).join(',')})`, { method: 'DELETE' });
 }
-const dbOn = () => !!(DB.cfg && DB.ses && DB.key);
+// 동기화할 수 있는 상태: 연결 설정 + 로그인 + 암호 문구 + 직원 목록에 있고 초기 비밀번호를 바꿈
+const dbOn = () => !!(DB.cfg && DB.ses && DB.key && DB.me && DB.me.active && !DB.me.must_change);
+const dbCan = b => !!DB.me && (DB.me.role === 'admin' || !b || (DB.me.biz || []).includes(b)); // 이 사업의 자료를 볼 수 있는가
+const dbWriter = () => !!DB.me && DB.me.role !== 'viewer'; // 서버에 올릴 수 있는가(열람자는 받기만)
+// 상태 글: 계정 단추 아래 줄 + 연결 설정 창. bad = 오류
 function dbStatus(t, bad) {
-  $('dbState').textContent = t;
-  $('dbBtn').className = 'dbbtn' + (bad ? ' bad' : dbOn() ? ' on' : '');
+  DB.bad = !!bad;
+  DB.note = t;
   $('dbMsg').textContent = t;
-  $('dbMsg').style.color = bad ? '#dc2626' : '';
+  $('dbMsg').classList.toggle('bad', !!bad);
+  if (typeof accDraw === 'function') accDraw();
 }
 function dbQueue() {
   if (!dbOn()) return;
@@ -12945,13 +13067,14 @@ async function dbSync(auto) {
   DB.busy = true;
   dbStatus('DB 동기화 중…');
   try {
+    await dbMeCheck(); // 역할 · 접근 사업 · 사용 중지 · 비밀번호 초기화가 그 사이 바뀌었는지(19c) — 막힌 계정은 여기서 멈춤
     let S = (await idb.get('dbSynced').catch(() => null)) || {};
     if (S.url !== DB.cfg.url) S = { url: DB.cfg.url, apps: {}, cvs: {}, store: {} }; // 다른 프로젝트로 바꾸면 처음부터
     const now = new Date().toISOString(),
-      by = DB.ses.email;
-    // 신청서
+      by = DB.me.name;
+    // 신청서 (접근할 수 있는 사업 것만)
     const LA = new Map();
-    for (const a of aisw.apps) LA.set(await dbSha('app|' + a.id), a);
+    for (const a of aisw.apps) if (dbCan(appBiz(a))) LA.set(await dbSha('app|' + a.id), a);
     const PA = await dbPlan(await dbAll('pay_apps'), LA, S.apps, dbRowObj);
     // 강사 이력 (행 id = 주민등록번호를 암호 문구로 바꾼 값)
     const cvId = async j => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('cv|' + j)));
@@ -12975,6 +13098,11 @@ async function dbSync(auto) {
         P.drop = [];
       }
     }
+    if (!dbWriter())
+      for (const P of [PA, PC]) {
+        P.up = [];
+        P.del = [];
+      } // 열람자는 받기만
     // 평문 열(name·birth·role·program·place·amt)은 비워서 올림 — 예전 행도 덮어써서 지워짐
     const blankA = { name: null, birth: null, role: null, program: null, place: null, amt: null };
     const rowsA = [];
@@ -13017,20 +13145,23 @@ async function dbSync(auto) {
     const t = new Date(),
       sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length + R.sent,
       gotAll = got + R.got;
+    DB.syncAt = `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
+    DB.tail = (R.wait ? ` · 받을 자료 ${R.wait}건` : '') + (R.big.length ? ' · 올리지 못한 자료 있음' : '');
     if (R.reload) {
       dbStatus(`다른 PC의 자료 ${R.got}건을 받았습니다 — 화면을 다시 엽니다…`);
       dbsReload();
     } else
       dbStatus(
-        `DB 연결됨 · ${pad2(t.getHours())}:${pad2(t.getMinutes())} 동기화` +
+        `DB 연결됨 · ${DB.syncAt} 동기화` +
           (sent || gotAll ? ` (올림 ${sent} · 받음 ${gotAll})` : '') +
-          (R.wait ? ` · 받을 자료 ${R.wait}건 — [지금 동기화]` : '') +
+          (R.wait ? ` · 받을 자료 ${R.wait}건 — 계정 단추의 [지금 동기화]` : '') +
           (R.big.length ? ` · 너무 커서 올리지 못함: ${R.big.map(l => dbsLabel(l.key, l.obj)).join(', ')}` : ''),
         R.big.length > 0
       );
   } catch (e) {
     console.error(e);
     idb.frozen = false;
+    if (/로그인이 만료/.test(e.message || '')) dbSignOut();
     dbStatus('DB 오류: ' + (e.message || e), true);
   }
   DB.busy = false;
@@ -13039,127 +13170,175 @@ async function dbSync(auto) {
     dbQueue();
   }
 }
-async function dbConnect() {
-  const url = dbNormUrl($('dbUrl').value),
-    key = $('dbKey').value.replace(/\s+/g, ''),
-    email = $('dbEmail').value.trim(),
-    pw = $('dbPw').value,
-    pass = $('dbPass').value;
-  if (!/^https:\/\/[^/]+$/.test(url) || !key) {
-    dbStatus('Project URL(https://(프로젝트 ID).supabase.co)과 API Key를 입력하세요', true);
-    return;
-  }
-  $('dbUrl').value = url;
-  $('dbKey').value = key;
-  const role = dbKeyRole(key);
-  if (role === 'secret' || role === 'service_role') {
-    dbStatus('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요', true);
-    return;
-  }
-  if (!email || !pw) {
-    dbStatus('이메일과 비밀번호를 입력하세요', true);
-    return;
-  }
-  if (pass.length < 8) {
-    dbStatus('암호 문구는 8자 이상으로 정하세요', true);
-    return;
-  }
-  if (!window.crypto || !crypto.subtle) {
-    dbStatus('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)', true);
-    return;
-  }
-  dbStatus('연결 중…');
-  DB.key = DB.mac = null;
-  try {
-    DB.cfg = { url, key };
-    dbSetSes(await dbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: pw }) }, false));
-    await dbKeys(pass, url);
-    // 암호 문구 확인: 처음 연결한 사람이 정한 문구와 같아야 함
-    let meta;
-    try {
-      meta = await dbFetch('/rest/v1/pay_meta?select=v&k=eq.check');
-    } catch (e) {
-      throw /표를 찾지|권한이/.test(e.message) || e.status !== 404
-        ? e
-        : new Error('표를 찾지 못했습니다 — [초기 설정 SQL 복사] 후 Supabase SQL Editor에서 실행하세요 (' + e.message + ')');
-    }
-    if (meta.length) {
-      try {
-        await dbDec(meta[0].v);
-      } catch (e) {
-        DB.key = DB.mac = null;
-        throw new Error('암호 문구가 다릅니다 (처음 연결할 때 정한 문구를 입력하세요)');
-      }
-    } else
-      await dbFetch('/rest/v1/pay_meta', {
-        method: 'POST',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ k: 'check', v: await dbEnc({ ok: 1 }) })
-      });
-    lsSet('dbCfg', JSON.stringify(DB.cfg));
-    lsSet('dbPass', pass);
-    $('dbPw').value = '';
-    dbStatus('DB 연결됨');
-    dbOpenCheck();
-    await dbSync(true);
-  } catch (e) {
-    DB.key = DB.mac = null;
-    dbSetSes(null);
-    dbStatus('연결 실패: ' + (e.message || e), true);
-  }
-}
-// 누구나 가입할 수 있게 열린 프로젝트면 경고: 가입한 사람은 「로그인한 직원」으로 취급되어 암호문을 읽고 지울 수 있음
-async function dbOpenCheck() {
-  let open = false;
-  try {
-    const st = await dbFetch('/auth/v1/settings', {}, false);
-    open = !!st && st.disable_signup === false;
-  } catch (e) {}
-  $('dbWarn').hidden = !open;
-}
-async function dbStart() {
-  // 시작할 때: 지난번 연결을 이어서
-  try {
-    DB.cfg = JSON.parse(lsGet('dbCfg', 'null'));
-    DB.ses = JSON.parse(lsGet('dbSes', 'null'));
-  } catch (e) {}
-  const pass = lsGet('dbPass', '');
-  if (DB.cfg) {
-    $('dbUrl').value = DB.cfg.url;
-    $('dbKey').value = DB.cfg.key;
-  }
-  if (DB.ses) $('dbEmail').value = DB.ses.email || '';
-  if (!DB.cfg || !DB.ses || !pass || !window.crypto || !crypto.subtle) return;
-  try {
-    await dbKeys(pass, DB.cfg.url);
-    $('dbPass').value = pass;
-    dbStatus('DB 연결됨');
-    dbOpenCheck();
-    await dbSync(true);
-  } catch (e) {
-    if (/로그인이 만료/.test(e.message)) dbSetSes(null);
-    dbStatus('DB 오류: ' + (e.message || e), true);
-  }
-}
-$('dbBtn').addEventListener('click', () => $('dbDlg').showModal());
-$('dbConnect').addEventListener('click', dbConnect);
-$('dbSyncNow').addEventListener('click', () => (dbOn() ? dbSync(true) : dbStatus('먼저 연결하세요', true)));
-$('dbOff').addEventListener('click', () => {
-  DB.key = DB.mac = null;
-  dbSetSes(null);
-  lsSet('dbPass', '');
-  $('dbPass').value = '';
-  dbStatus('DB 미연결 (이 PC의 자료는 그대로 남습니다)');
-  $('dbState').textContent = 'DB 미연결';
-});
-$('dbSqlCopy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(DB_SQL);
-    dbStatus('초기 설정 SQL을 복사했습니다 — Supabase의 SQL Editor에 붙여 넣고 실행하세요');
-  } catch (e) {
-    prompt('아래 내용을 복사하세요', DB_SQL);
-  }
-});
+/* =====================================================================
+   Supabase 초기 설정 SQL (연결 설정 창의 [초기 설정 SQL 복사] — SQL Editor에서 한 번 실행, 다시 실행해도 자료는 그대로)
+   - 표: pay_staff(직원·역할·접근 사업) · pay_apps(신청서) · pay_cvs(강사 이력) · pay_store(작업 자료) · pay_meta(암호 문구 확인용)
+   - 권한(RBAC)은 서버가 지킴: 직원 목록에 있고(active) 초기 비밀번호를 바꾼 사람만 자료를 읽음, 쓰기는 관리자·담당자만,
+     행의 사업 구분(biz)이 그 직원의 접근 사업에 있어야 함(관리자는 전체, biz = '' 는 공용)
+   - 가입은 누구나 할 수 있지만(프로그램 안에서 계정을 만들려면 필요) 직원 목록에 없는 계정은 아무것도 못 함
+   - 직원 목록은 함수로만 바꿈(관리자만): pay_staff_add · pay_staff_set · pay_staff_reset. 첫 관리자는 목록이 비었을 때 pay_claim_admin
+   - 시험: tests/t_dbsql.py (PGlite로 이 SQL을 실제로 실행해 역할별 읽기·쓰기를 확인)
+   ===================================================================== */
+const DB_SQL = `-- 호서대학교 강사료·자문료 통합 처리 시스템: Supabase 초기 설정 (SQL Editor에서 한 번 실행)
+create table if not exists public.pay_staff (
+  uid uuid primary key, name text not null unique,
+  role text not null default 'editor' check (role in ('admin', 'editor', 'viewer')),
+  biz text[] not null default '{}', active boolean not null default true,
+  must_change boolean not null default true, init_pw text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(), updated_by text
+);
+create table if not exists public.pay_apps (
+  id text primary key, biz text not null, ym text not null, kind text not null,
+  name text, birth text, role text, program text, place text, amt bigint,
+  data jsonb not null, secret text,
+  updated_at timestamptz not null default now(), updated_by text
+);
+create table if not exists public.pay_cvs (
+  id text primary key, name text, data jsonb not null, secret text,
+  updated_at timestamptz not null default now(), updated_by text
+);
+create table if not exists public.pay_meta ( k text primary key, v text not null );
+-- 작업 자료(수기 입력 · 불러온 기안 · 처리 현황 · 양식): 행마다 암호문 하나(12MB까지), biz = 사업 구분('' 는 공용)
+create table if not exists public.pay_store (
+  id text primary key, rev text not null, biz text not null default '',
+  secret text not null check (length(secret) < 12000000),
+  updated_at timestamptz not null default now(), updated_by text
+);
+alter table public.pay_store add column if not exists biz text not null default '';
+
+-- 권한 확인 함수 (표의 규칙에서 씀)
+create or replace function public.pay_me() returns public.pay_staff
+  language sql stable security definer set search_path = '' as
+  $$ select s from public.pay_staff s where s.uid = auth.uid() $$;
+create or replace function public.pay_ok() returns boolean
+  language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.pay_staff s where s.uid = auth.uid() and s.active and not s.must_change) $$;
+create or replace function public.pay_admin() returns boolean
+  language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.pay_staff s where s.uid = auth.uid() and s.active and not s.must_change and s.role = 'admin') $$;
+create or replace function public.pay_read(b text) returns boolean
+  language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.pay_staff s where s.uid = auth.uid() and s.active and not s.must_change
+       and (s.role = 'admin' or coalesce(b, '') = '' or b = any (s.biz))) $$;
+create or replace function public.pay_write(b text) returns boolean
+  language sql stable security definer set search_path = '' as
+  $$ select exists (select 1 from public.pay_staff s where s.uid = auth.uid() and s.active and not s.must_change
+       and (s.role = 'admin' or (s.role = 'editor' and (coalesce(b, '') = '' or b = any (s.biz))))) $$;
+
+-- 직원 목록이 비었는가(첫 관리자 등록 안내용 — 로그인 전에도 물어볼 수 있음)
+create or replace function public.pay_setup_open() returns boolean
+  language sql stable security definer set search_path = '' as
+  $$ select not exists (select 1 from public.pay_staff) $$;
+-- 첫 관리자: 직원 목록이 비었을 때만
+create or replace function public.pay_claim_admin(p_name text) returns public.pay_staff
+  language plpgsql security definer set search_path = '' as $$
+declare r public.pay_staff;
+begin
+  if auth.uid() is null then raise exception 'PAY_LOGIN'; end if;
+  lock table public.pay_staff in exclusive mode;
+  if exists (select 1 from public.pay_staff) then raise exception 'PAY_NOT_EMPTY'; end if;
+  insert into public.pay_staff (uid, name, role, must_change, updated_by)
+    values (auth.uid(), btrim(p_name), 'admin', false, btrim(p_name)) returning * into r;
+  return r;
+end $$;
+-- 직원 추가(관리자): 프로그램이 만든 계정(p_uid)을 목록에 올림. 초기 비밀번호 상태로 시작
+create or replace function public.pay_staff_add(p_uid uuid, p_name text, p_role text, p_biz text[], p_init text) returns public.pay_staff
+  language plpgsql security definer set search_path = '' as $$
+declare r public.pay_staff;
+begin
+  if not public.pay_admin() then raise exception 'PAY_ADMIN_ONLY'; end if;
+  if not exists (select 1 from auth.users u where u.id = p_uid) then raise exception 'PAY_NO_USER'; end if;
+  update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where id = p_uid;
+  insert into public.pay_staff (uid, name, role, biz, must_change, init_pw, updated_by)
+    values (p_uid, btrim(p_name), p_role, coalesce(p_biz, '{}'), true, p_init, (public.pay_me()).name) returning * into r;
+  return r;
+end $$;
+-- 역할 · 접근 사업 · 사용 중지 바꾸기(관리자). 마지막 관리자는 내리거나 중지할 수 없음
+create or replace function public.pay_staff_set(p_uid uuid, p_role text, p_biz text[], p_active boolean) returns public.pay_staff
+  language plpgsql security definer set search_path = '' as $$
+declare r public.pay_staff;
+begin
+  if not public.pay_admin() then raise exception 'PAY_ADMIN_ONLY'; end if;
+  lock table public.pay_staff in exclusive mode;
+  if (p_role <> 'admin' or not p_active)
+     and not exists (select 1 from public.pay_staff s where s.uid <> p_uid and s.role = 'admin' and s.active) then
+    raise exception 'PAY_LAST_ADMIN';
+  end if;
+  update public.pay_staff set role = p_role, biz = coalesce(p_biz, '{}'), active = p_active,
+    updated_at = now(), updated_by = (public.pay_me()).name where uid = p_uid returning * into r;
+  if r.uid is null then raise exception 'PAY_NO_USER'; end if;
+  if not p_active then delete from auth.sessions where user_id = p_uid; end if;
+  return r;
+end $$;
+-- 비밀번호 초기화(관리자): 초기 비밀번호로 되돌리고 로그인된 PC를 모두 끊음
+create or replace function public.pay_staff_reset(p_uid uuid, p_init text) returns public.pay_staff
+  language plpgsql security definer set search_path = '' as $$
+declare r public.pay_staff;
+begin
+  if not public.pay_admin() then raise exception 'PAY_ADMIN_ONLY'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_init, extensions.gen_salt('bf')), updated_at = now() where id = p_uid;
+  delete from auth.sessions where user_id = p_uid;
+  update public.pay_staff set must_change = true, init_pw = p_init, updated_at = now(), updated_by = (public.pay_me()).name
+    where uid = p_uid returning * into r;
+  if r.uid is null then raise exception 'PAY_NO_USER'; end if;
+  return r;
+end $$;
+-- 새 비밀번호를 정한 뒤 부름: 아직 초기 비밀번호 그대로면 풀어 주지 않음
+create or replace function public.pay_pw_done() returns public.pay_staff
+  language plpgsql security definer set search_path = '' as $$
+declare r public.pay_staff; h text;
+begin
+  select * into r from public.pay_staff where uid = auth.uid();
+  if r.uid is null then raise exception 'PAY_NO_USER'; end if;
+  select u.encrypted_password into h from auth.users u where u.id = r.uid;
+  if r.init_pw is not null and h = extensions.crypt(r.init_pw, h) then raise exception 'PAY_SAME_PW'; end if;
+  update public.pay_staff set must_change = false, init_pw = null, updated_at = now() where uid = r.uid returning * into r;
+  return r;
+end $$;
+
+-- 표의 규칙(RLS): 모든 표에 켜고, 직원 확인 함수를 거친 요청만 통과
+alter table public.pay_staff enable row level security;
+alter table public.pay_apps enable row level security;
+alter table public.pay_cvs enable row level security;
+alter table public.pay_meta enable row level security;
+alter table public.pay_store enable row level security;
+do $$ declare t text; p record; begin
+  foreach t in array array['pay_staff', 'pay_apps', 'pay_cvs', 'pay_meta', 'pay_store'] loop
+    for p in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
+      execute format('drop policy %I on public.%I', p.policyname, t);
+    end loop;
+  end loop;
+end $$;
+create policy "staff read" on public.pay_staff for select to authenticated using (uid = auth.uid() or public.pay_admin());
+create policy "apps read" on public.pay_apps for select to authenticated using (public.pay_read(biz));
+create policy "apps add" on public.pay_apps for insert to authenticated with check (public.pay_write(biz));
+create policy "apps edit" on public.pay_apps for update to authenticated using (public.pay_write(biz)) with check (public.pay_write(biz));
+create policy "apps del" on public.pay_apps for delete to authenticated using (public.pay_write(biz));
+create policy "store read" on public.pay_store for select to authenticated using (public.pay_read(biz));
+create policy "store add" on public.pay_store for insert to authenticated with check (public.pay_write(biz));
+create policy "store edit" on public.pay_store for update to authenticated using (public.pay_write(biz)) with check (public.pay_write(biz));
+create policy "store del" on public.pay_store for delete to authenticated using (public.pay_write(biz));
+create policy "cvs read" on public.pay_cvs for select to authenticated using (public.pay_read(''));
+create policy "cvs add" on public.pay_cvs for insert to authenticated with check (public.pay_write(''));
+create policy "cvs edit" on public.pay_cvs for update to authenticated using (public.pay_write('')) with check (public.pay_write(''));
+create policy "cvs del" on public.pay_cvs for delete to authenticated using (public.pay_write(''));
+create policy "meta read" on public.pay_meta for select to authenticated using (public.pay_read(''));
+create policy "meta add" on public.pay_meta for insert to authenticated with check (public.pay_write(''));
+
+revoke all on public.pay_staff, public.pay_apps, public.pay_cvs, public.pay_meta, public.pay_store from anon, authenticated;
+grant select on public.pay_staff to authenticated;
+grant select, insert, update, delete on public.pay_apps, public.pay_cvs, public.pay_store to authenticated;
+grant select, insert on public.pay_meta to authenticated;
+revoke all on function public.pay_me(), public.pay_ok(), public.pay_admin(), public.pay_read(text), public.pay_write(text),
+  public.pay_setup_open(), public.pay_claim_admin(text), public.pay_staff_add(uuid, text, text, text[], text),
+  public.pay_staff_set(uuid, text, text[], boolean), public.pay_staff_reset(uuid, text), public.pay_pw_done() from public, anon;
+grant execute on function public.pay_me(), public.pay_ok(), public.pay_admin(), public.pay_read(text), public.pay_write(text),
+  public.pay_claim_admin(text), public.pay_staff_add(uuid, text, text, text[], text),
+  public.pay_staff_set(uuid, text, text[], boolean), public.pay_staff_reset(uuid, text), public.pay_pw_done() to authenticated;
+grant execute on function public.pay_setup_open() to anon, authenticated;
+-- 내용은 모두 암호문(secret)이라 서버에서 이름·금액으로 모아 보는 표는 두지 않음 (예전 pay_monthly 보기는 지움)
+drop view if exists public.pay_monthly;
+`;
 /* =====================================================================
    작업 자료 동기화 (Supabase 표 pay_store): 수기 입력 기안 · 불러온 기안 · 처리 현황 · 양식
    - 이 PC의 저장 자료(IndexedDB)를 작은 「단위」로 나눠 단위마다 한 행으로 올림 → 서로 다른 기안·달을 고치면 부딪치지 않음
@@ -13167,10 +13346,12 @@ $('dbSqlCopy').addEventListener('click', async () => {
        dr|기안id          불러온 기안 하나(이름·검토 상태 + 읽어 들인 시트 내용 buf)
        hg|사업|구분|연월   처리 현황 한 달의 파일 기록 등(기안별 명세를 뺀 나머지)
        hs|사업|구분|연월|기안  그 달 한 기안의 명세(spec)·직접 완료 표시(done)·보험료 제외(noIns)
-       ht|이름            처리 현황의 그 밖(alias·period·budget·rowMove …)
+       ht|이름|사업        처리 현황의 사업별 설정(alias·period·budget·rowMove), ht|이름 = 그 밖
        tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
      월별 지급 이력의 저장 파일 내용('hf:')은 올리지 않음(파일 이름 기록만)
-   - 서버 행 = { id: HMAC(단위 이름), rev: 올릴 때마다 바뀌는 표시, secret: 암호문({k: 단위 이름, v: 내용}) } — 평문은 없음
+   - 서버 행 = { id: HMAC(단위 이름), rev: 올릴 때마다 바뀌는 표시, biz: 사업 구분('' = 공용), secret: 암호문({k: 단위 이름, v: 내용}) }
+     평문은 사업 구분뿐(서버가 직원의 접근 사업으로 막는 데 씀 — 19a). 접근할 수 없는 사업의 단위는 올리지도 받지도 않음(dbsBiz · dbCan)
+   - 열람자(dbWriter 아님)는 받기만: 이 PC에서 고친 것은 올리지 않고, 서버와 다르면 서버 내용으로
    - 흐름: dbsLocal(나누기) → dbsPlan(서버와 비교) → dbsAsk(확인 창) → dbsPush(올리기) · 지우기 → dbsApply(받은 것을 IndexedDB에) → 화면 다시 열기
    - 같은 단위를 두 PC가 함께 고친 경우(충돌): 덮어쓰지 않고 물어봄(dbsAsk). 올릴 때도 서버 표시(rev)가 내가 본 그대로일 때만 바꿈(dbUpdateIf) —
      그 사이 다른 PC가 먼저 올렸으면 올리지 않고 곧바로 다시 맞춰 물어봄
@@ -13223,6 +13404,14 @@ function dbsUnpack(v) {
 const dbsWorkHas = w => !!(w && ((w.roster || []).length || Object.values(w.lessons || {}).some(L => (L || []).length)));
 const dbsGk = key => key.split('|').slice(1, 4).join('|'); // 'hs|nb|lec|2026-11|기안' → 'nb|lec|2026-11'
 const dbsGian = key => key.split('|').slice(4).join('|');
+const DBS_BY_BIZ = ['alias', 'period', 'budget', 'rowMove']; // 처리 현황에서 사업별로 나뉜 설정
+// 단위의 사업 구분('' = 공용: 대량청구 양식 · 사업별이 아닌 설정)
+function dbsBiz(key, o) {
+  const p = key.split('|');
+  if (p[0] === 'ws' || p[0] === 'dr') return (o && o.biz) || 'nb';
+  if (p[0] === 'hg' || p[0] === 'hs') return p[1];
+  return p[2] || '';
+}
 async function dbsLocal() {
   const L = new Map(),
     put = async (k, o) => L.set(k, await dbsPack(o)),
@@ -13246,7 +13435,11 @@ async function dbsLocal() {
   // 처리 현황
   const H = await get('payHist');
   if (H) {
-    for (const k of Object.keys(H)) if (k !== 'groups' && H[k] != null) await put('ht|' + k, H[k]);
+    for (const k of Object.keys(H)) {
+      if (k === 'groups' || H[k] == null) continue;
+      if (DBS_BY_BIZ.includes(k)) for (const [b, v] of Object.entries(H[k])) await put('ht|' + k + '|' + b, v);
+      else await put('ht|' + k, H[k]);
+    }
     for (const [gk, g] of Object.entries(H.groups || {})) {
       const { specs, done, noIns, ...rest } = g;
       await put('hg|' + gk, rest);
@@ -13268,7 +13461,12 @@ function dbsLabel(key, o) {
   if (kind === 'dr') return `불러온 기안 「${(o && o.name) || ''}」`;
   if (kind === 'hg') return `처리 현황 ${dbsGk(key).split('|')[2]} 파일 기록`;
   if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
-  if (kind === 'ht') return '처리 현황 설정(' + ({ budget: '예산', period: '운영 기간', alias: '기안 이름' }[key.slice(3)] || key.slice(3)) + ')';
+  if (kind === 'ht')
+    return (
+      '처리 현황 설정(' +
+      ({ budget: '예산', period: '운영 기간', alias: '기안 이름', rowMove: '줄 옮김' }[key.split('|')[1]] || key.split('|')[1]) +
+      ')'
+    );
   return key === 'tp|pay' ? '대량청구 양식' : '한글 양식';
 }
 const dbsNames = (list, n = 6) =>
@@ -13313,6 +13511,16 @@ async function dbsPlan(loc, prev) {
     else if (!l || (s && s.h === l.h)) P.take.push(it);
     else P.clash.push(it); // 양쪽에서 바뀜(또는 처음 맞추는 PC인데 서로 다름) → 덮어쓰지 않고 물어봄
   }
+  return P;
+}
+// 열람자: 올리거나 지우지 않고, 서버와 다른 것은 서버 내용으로
+function dbsReadOnly(P) {
+  if (dbWriter()) return P;
+  P.take.push(...P.clash);
+  P.back = P.del;
+  P.clash = [];
+  P.up = [];
+  P.del = [];
   return P;
 }
 /* --- 확인 창: 처음 맞출 때 서로 다른 항목 · 다른 PC에서 지운 것 · 한꺼번에 많이 지우는 것 · 받을 자료 --- */
@@ -13406,8 +13614,11 @@ async function dbsApply(list) {
         bufs.push([id, buf]);
       }
     } else if (kind === 'ht') {
-      if (v == null) delete H[id];
-      else H[id] = v;
+      const [, name, b] = key.split('|');
+      if (b === undefined) {
+        if (v == null) delete H[name];
+        else H[name] = v;
+      } else setOrDel(H, name, b, v);
     } else if (kind === 'hg') {
       const g = grp(dbsGk(key)),
         keep = { specs: g.specs, done: g.done, noIns: g.noIns };
@@ -13460,7 +13671,7 @@ async function dbsPush(P, loc, next, now, by, big) {
     };
   for (const id of P.up) {
     const l = loc.get(id),
-      row = { id, rev: dbsRev(), secret: await dbEnc({ k: l.key, v: l.obj }), updated_at: now, updated_by: by };
+      row = { id, rev: dbsRev(), biz: dbsBiz(l.key, l.obj), secret: await dbEnc({ k: l.key, v: l.obj }), updated_at: now, updated_by: by };
     if (row.secret.length > DBS.max) big.push(l);
     else if (!(id in P.rev)) fresh.push(row);
     else if (await dbUpdateIf('pay_store', row, P.rev[id])) done(row, l);
@@ -13473,9 +13684,9 @@ async function dbsPush(P, loc, next, now, by, big) {
 /* --- 동기화 한 번: S = 지난 동기화 기록(dbSynced), auto = 받을 자료를 묻지 않고 반영 --- */
 async function dbsSync(S, now, by, auto) {
   const loc = new Map(); // 행 id → {key, obj, h}
-  for (const [key, obj] of await dbsLocal()) loc.set(await dbsId(key), { key, obj, h: await dbsHash(obj) });
+  for (const [key, obj] of await dbsLocal()) if (dbCan(dbsBiz(key, obj))) loc.set(await dbsId(key), { key, obj, h: await dbsHash(obj) });
   const prev = S.store || {},
-    P = dbsAsk(await dbsPlan(loc, prev), loc, auto),
+    P = dbsAsk(dbsReadOnly(await dbsPlan(loc, prev)), loc, auto),
     next = P.next,
     big = [];
   // 지우지 않기로 한 것은 다시 받음
@@ -13527,6 +13738,588 @@ function dbsReload() {
 addEventListener('focus', () => {
   if (dbOn() && !DB.busy && Date.now() - (DB.at || 0) > 60000) dbSync();
 });
+/* =====================================================================
+   연결 설정 · 로그인 · 계정 · 직원 관리 (Supabase)
+   - 연결 설정(PC마다 한 번): Project URL · API Key · 암호 문구 → 이후에는 이름 · 비밀번호만
+   - 로그인: 이름 → 계정 주소(dbMail), 비밀번호 → 서버로 보내는 값(dbPwOf: 이름과 함께 해시 — 「0000」 같은 짧은 값도 쓸 수 있게).
+     비밀번호는 PC에 저장하지 않고 로그인 표(세션)만 보관(19 dbSesStore). 편의: 로그인 상태 유지 · 이름 기억 · 최근 로그인
+   - 계정: 관리자가 직원 관리에서 만듦(초기 비밀번호 DB_INIT_PW) → 본인이 처음 로그인해 새 비밀번호를 정해야 자료가 열림.
+     직원 목록이 비어 있으면 처음 로그인하는 사람이 관리자(dbFirstAdmin)
+   - 흐름: dbCfgSave → dbLogin → dbEnter(직원 확인 dbMeLoad → 새 비밀번호 pwOpen → 암호 문구 확인 dbPassCheck → 동기화)
+   - 화면: 계정 단추 accDraw · 메뉴 accMenu / 로그인 창 lg* / 비밀번호 창 pw* / 직원 관리 창 st*
+   ===================================================================== */
+const escA = s => esc(s).replace(/"/g, '&quot;'); // 속성 값에도 쓸 수 있게
+const DB_ROLE = { admin: '관리자', editor: '담당자', viewer: '열람자' };
+const DB_INIT_PW = '0000';
+const DB_MAIL_DOMAIN = 'vision.hoseo.edu'; // 계정 주소는 구분용일 뿐 메일을 보내지 않음(Supabase 「Confirm email」 끔)
+const dbNameNorm = n =>
+  String(n || '')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim();
+const dbMail = name => 'pay.' + dbHex(dbTE.encode(dbNameNorm(name))).slice(0, 56) + '@' + DB_MAIL_DOMAIN;
+const dbPwOf = async (name, pw) => 'hp1.' + (await dbSha(`hoseo-pay|${DB.cfg.url}|${dbNameNorm(name)}|${pw}`));
+const dbRpc = (fn, args = {}, auth = true) => dbFetch('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args) }, auth);
+const dbBizList = () => [...document.querySelectorAll('#bizSel input')].map(r => ({ k: r.value, n: r.parentNode.textContent.trim() }));
+const dbBizText = m =>
+  m.role === 'admin'
+    ? '전체'
+    : dbBizList()
+        .filter(b => (m.biz || []).includes(b.k))
+        .map(b => b.n)
+        .join(' · ') || '없음';
+
+/* ---------- 연결 설정 ---------- */
+async function dbCfgSave() {
+  const url = dbNormUrl($('dbUrl').value),
+    key = $('dbKey').value.replace(/\s+/g, ''),
+    pass = $('dbPass').value,
+    bad = t => dbStatus(t, true);
+  if (!/^https:\/\/[^/]+$/.test(url) || !key) return bad('Project URL(https://(프로젝트 ID).supabase.co)과 API Key를 입력하세요');
+  $('dbUrl').value = url;
+  $('dbKey').value = key;
+  if (/^(secret|service_role)$/.test(dbKeyRole(key)))
+    return bad('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요');
+  if (pass.length < 8) return bad('암호 문구는 8자 이상으로 정하세요');
+  if (!window.crypto || !crypto.subtle) return bad('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)');
+  const changed = DB.cfg && (DB.cfg.url !== url || lsGet('dbPass', '') !== pass);
+  busyBtn($('dbSave'));
+  try {
+    DB.cfg = { url, key };
+    await dbKeys(pass, url);
+    lsSet('dbCfg', JSON.stringify(DB.cfg));
+    lsSet('dbPass', pass);
+    if (changed) dbSignOut();
+    dbStatus('연결 설정을 저장했습니다');
+    if (DB.ses && DB.me) await dbEnter();
+    else {
+      $('dbDlg').close();
+      lgOpen();
+    }
+  } catch (e) {
+    bad('저장하지 못했습니다: ' + (e.message || e));
+  }
+  $('dbSave').disabled = false;
+  $('dbSave').textContent = '저장';
+}
+// 암호 문구 확인: 처음 연결한 사람이 정한 문구와 같아야 함(다르면 자료를 풀 수 없으므로 동기화하지 않음)
+async function dbPassCheck() {
+  const meta = await dbFetch('/rest/v1/pay_meta?select=v&k=eq.check');
+  if (meta.length) {
+    try {
+      await dbDec(meta[0].v);
+    } catch (e) {
+      throw new Error('암호 문구가 다릅니다 — [연결 설정]에서 처음 정한 암호 문구를 입력하세요');
+    }
+  } else if (dbWriter())
+    await dbFetch('/rest/v1/pay_meta', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ k: 'check', v: await dbEnc({ ok: 1 }) })
+    });
+}
+
+/* ---------- 로그인 ---------- */
+const dbToken = async (name, pw) =>
+  dbFetch(
+    '/auth/v1/token?grant_type=password',
+    { method: 'POST', body: JSON.stringify({ email: dbMail(name), password: await dbPwOf(name, pw) }) },
+    false
+  );
+async function dbSignUp(name, pw) {
+  const j = await dbFetch(
+    '/auth/v1/signup',
+    { method: 'POST', body: JSON.stringify({ email: dbMail(name), password: await dbPwOf(name, pw) }) },
+    false
+  );
+  const uid = (j && ((j.user && j.user.id) || j.id)) || '';
+  if (!uid) throw new Error('계정을 만들지 못했습니다');
+  return { uid, ses: j.access_token ? j : null };
+}
+// 직원 목록이 비어 있을 때: 지금 넣은 이름 · 비밀번호로 첫 관리자 등록
+async function dbFirstAdmin(name, pw) {
+  if (pw.length < 8) throw new Error('등록된 직원이 없습니다 — 첫 관리자로 등록하려면 비밀번호를 8자 이상으로 넣으세요');
+  if (!confirm(`등록된 직원이 없습니다.\n「${name}」님을 첫 관리자로 등록할까요?\n지금 입력한 비밀번호가 관리자 비밀번호가 됩니다.`)) return false;
+  const { ses } = await dbSignUp(name, pw);
+  dbSetSes(ses || (await dbToken(name, pw)));
+  DB.me = await dbRpc('pay_claim_admin', { p_name: name });
+  return true;
+}
+async function dbLogin(name, pw) {
+  name = dbNameNorm(name);
+  if (!DB.cfg || !DB.key) throw new Error('먼저 [연결 설정]을 하세요');
+  if (!name || !pw) throw new Error('이름과 비밀번호를 입력하세요');
+  try {
+    dbSetSes(await dbToken(name, pw));
+  } catch (e) {
+    if (!/맞지 않습니다/.test(e.message)) throw e;
+    const open = await dbRpc('pay_setup_open', {}, false).catch(() => false);
+    if (open !== true || !(await dbFirstAdmin(name, pw))) throw e;
+  }
+  lgRemember(name);
+  await dbEnter(pw);
+}
+// 서버의 직원 목록에서 내 줄(없으면 null)
+async function dbMeLoad() {
+  const m = await dbRpc('pay_me');
+  DB.me = m && m.uid ? m : null;
+  return DB.me;
+}
+// 동기화할 때마다: 내 계정이 그 사이 바뀌었는지 서버에서 다시 확인. 막힌 계정이면 동기화하지 않음
+// (막힌 계정에는 서버가 빈 목록을 주므로, 확인 없이 맞추면 「다른 PC에서 지운 자료」로 잘못 볼 수 있음)
+async function dbMeCheck() {
+  const me = await dbMeLoad();
+  if (!me || !me.active) {
+    dbSignOut();
+    throw new Error(me ? '사용 중지된 계정입니다 — 관리자에게 문의하세요' : '직원 목록에 없는 계정입니다 — 관리자에게 등록을 요청하세요');
+  }
+  if (me.must_change) {
+    pwOpen(true);
+    throw new Error('비밀번호가 초기화되었습니다 — 새 비밀번호를 정하세요');
+  }
+  dbBizAllow();
+}
+// 로그인한 뒤: 직원 확인 → (초기 비밀번호면 새 비밀번호) → 암호 문구 확인 → 동기화. curPw = 방금 넣은 비밀번호(새 비밀번호 창에서 비교용)
+async function dbEnter(curPw) {
+  const me = await dbMeLoad();
+  if (!me) {
+    dbSignOut();
+    throw new Error('직원 목록에 없는 계정입니다 — 관리자에게 등록을 요청하세요');
+  }
+  if (!me.active) {
+    dbSignOut();
+    throw new Error('사용 중지된 계정입니다 — 관리자에게 문의하세요');
+  }
+  accDraw();
+  if (me.must_change) return pwOpen(true, curPw);
+  await dbPassCheck();
+  ['lgDlg', 'pwDlg', 'dbDlg'].forEach(id => $(id).open && $(id).close());
+  dbBizAllow();
+  dbStatus('DB 연결됨');
+  await dbSync(true);
+}
+function dbSignOut() {
+  DB.me = null;
+  dbSetSes(null);
+  DB.syncAt = DB.tail = '';
+  dbBizAllow();
+  accDraw();
+}
+// 시작할 때: 지난번 연결 · 로그인을 이어서
+async function dbStart() {
+  DB.keep = lsGet('lgKeep', '1') === '1';
+  try {
+    DB.cfg = JSON.parse(lsGet('dbCfg', 'null'));
+  } catch (e) {}
+  DB.ses = dbSesLoad();
+  const pass = lsGet('dbPass', '');
+  if (DB.cfg) {
+    $('dbUrl').value = DB.cfg.url;
+    $('dbKey').value = DB.cfg.key;
+    $('dbPass').value = pass;
+  }
+  accDraw();
+  if (!DB.cfg || !pass || !window.crypto || !crypto.subtle) return;
+  try {
+    await dbKeys(pass, DB.cfg.url);
+    if (DB.ses) await dbEnter();
+  } catch (e) {
+    if (/로그인이 만료|직원 목록|사용 중지/.test(e.message)) dbSignOut();
+    dbStatus(e.message || String(e), true);
+  }
+}
+// 접근할 수 없는 사업은 사업 선택 줄에서 숨김(로그인 전에는 모두 보임 — 이 PC의 자료만 다룸)
+function dbBizAllow() {
+  let first = '';
+  document.querySelectorAll('#bizSel label').forEach(l => {
+    const k = l.querySelector('input').value,
+      ok = !DB.me || dbCan(k);
+    l.hidden = !ok;
+    if (ok && !first) first = k;
+  });
+  if (DB.me && first && !dbCan(biz) && typeof setBiz === 'function') setBiz(first);
+  $('roBand').hidden = !(DB.me && DB.me.role === 'viewer');
+}
+
+/* ---------- 비밀번호 ---------- */
+// forced = 초기 비밀번호 상태(바꿔야 자료가 열림). 직접 바꿀 때는 지금 비밀번호를 먼저 확인
+function pwOpen(forced, curPw) {
+  $('pwDlg').dataset.forced = forced ? '1' : '';
+  $('pwDlg').dataset.cur = curPw || '';
+  $('pwTitle').textContent = forced ? '새 비밀번호 정하기' : '비밀번호 변경';
+  $('pwNote').textContent = forced
+    ? '초기 비밀번호로는 자료를 열 수 없습니다. 새 비밀번호를 정하면 동기화가 시작됩니다.'
+    : '새 비밀번호로 바꾸면 다른 PC에서는 다시 로그인해야 합니다.';
+  $('pwCurRow').hidden = !!forced;
+  ['pwCur', 'pwNew', 'pwNew2'].forEach(id => ($(id).value = ''));
+  lgErr('pwErr', '');
+  if ($('lgDlg').open) $('lgDlg').close();
+  if (!$('pwDlg').open) $('pwDlg').showModal();
+  $(forced ? 'pwNew' : 'pwCur').focus();
+}
+async function pwSave() {
+  const D = $('pwDlg'),
+    forced = !!D.dataset.forced,
+    a = $('pwNew').value,
+    name = DB.me.name;
+  if (a.length < 8) return lgErr('pwErr', '새 비밀번호는 8자 이상으로 정하세요', 'pwNew');
+  if (a !== $('pwNew2').value) return lgErr('pwErr', '두 칸의 비밀번호가 서로 다릅니다', 'pwNew2');
+  if (a === DB_INIT_PW || a === D.dataset.cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
+  busyBtn($('pwSave'));
+  try {
+    if (!forced) dbSetSes(await dbToken(name, $('pwCur').value)); // 지금 비밀번호 확인
+    await dbFetch('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: await dbPwOf(name, a) }) });
+    if (forced) await dbRpc('pay_pw_done');
+    dbSetSes(await dbToken(name, a)); // 비밀번호를 바꾸면 예전 로그인 표가 끊길 수 있어 새로 받음
+    D.close();
+    showMsg('비밀번호를 바꿨습니다.');
+    if (forced) await dbEnter();
+  } catch (e) {
+    lgErr('pwErr', /맞지 않습니다/.test(e.message) ? '지금 비밀번호가 맞지 않습니다' : e.message || String(e), forced ? 'pwNew' : 'pwCur');
+  }
+  $('pwSave').disabled = false;
+  $('pwSave').textContent = '비밀번호 저장';
+}
+
+/* ---------- 로그인 창 ---------- */
+const lgReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 칸 아래 오류 글 + 그 칸으로 초점 + 살짝 흔들림
+function lgErr(id, t, focusId) {
+  const e = $(id);
+  e.textContent = t;
+  if (!t) return;
+  if (focusId) $(focusId).focus();
+  const dlg = e.closest('dialog');
+  if (dlg && !lgReduced() && dlg.animate)
+    dlg.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 240 });
+}
+function lgRemember(name) {
+  if (lsGet('lgRemember', '1') !== '1') {
+    lsDel('lgLast');
+    return;
+  }
+  lsSet('lgLast', name);
+  lsSetJson('lgRecent', [name, ...lgRecent().filter(n => n !== name)].slice(0, 3));
+}
+const lgRecent = () => {
+  const a = lsJson('lgRecent');
+  return Array.isArray(a) ? a : [];
+};
+function lgRecentDraw() {
+  const a = lgRecent();
+  $('lgRecent').hidden = !a.length;
+  $('lgRecentList').innerHTML = a
+    .map(
+      n =>
+        `<span class="lg-chip"><button type="button" class="lg-pick" data-pick="${escA(n)}"><i aria-hidden="true">${escA(n.slice(0, 1))}</i>${escA(n)}</button><button type="button" class="lg-x" data-forget="${escA(n)}" aria-label="${escA(n)} 기억 지우기">×</button></span>`
+    )
+    .join('');
+}
+function lgOpen() {
+  if (!DB.cfg || !DB.key) return dbCfgOpen();
+  $('lgName').value = lsGet('lgLast', '');
+  $('lgPw').value = '';
+  $('lgKeep').checked = lsGet('lgKeep', '1') === '1';
+  $('lgRem').checked = lsGet('lgRemember', '1') === '1';
+  $('lgCaps').hidden = true;
+  lgErr('lgErr', '');
+  lgRecentDraw();
+  if (!$('lgDlg').open) $('lgDlg').showModal();
+  $($('lgName').value ? 'lgPw' : 'lgName').focus();
+}
+async function lgSubmit(e) {
+  e.preventDefault();
+  const b = $('lgGo');
+  lgErr('lgErr', '');
+  lsSet('lgKeep', $('lgKeep').checked ? '1' : '0');
+  lsSet('lgRemember', $('lgRem').checked ? '1' : '0');
+  DB.keep = $('lgKeep').checked;
+  busyBtn(b, '확인 중…');
+  try {
+    await dbLogin($('lgName').value, $('lgPw').value);
+  } catch (err) {
+    lgErr('lgErr', /맞지 않습니다/.test(err.message) ? '이름 또는 비밀번호가 맞지 않습니다.' : err.message || String(err), 'lgPw');
+    $('lgPw').select();
+  }
+  b.disabled = false;
+  b.textContent = '로그인';
+}
+function dbCfgOpen() {
+  if ($('lgDlg').open) $('lgDlg').close();
+  $('dbMsg').textContent = DB.cfg ? '' : 'PC마다 처음 한 번만 넣습니다. 저장한 뒤에는 이름과 비밀번호로 로그인합니다.';
+  $('dbMsg').classList.remove('bad');
+  $('dbDlg').showModal();
+}
+
+/* ---------- 계정 단추 · 메뉴 ---------- */
+function accDraw() {
+  const me = DB.me,
+    on = dbOn(),
+    t = DB.note || '';
+  $('dbBtn').className = 'accbtn' + (DB.bad ? ' bad' : on ? ' on' : '');
+  $('accAv').textContent = DB.bad ? '!' : me ? me.name.slice(0, 1) : '';
+  $('accAv').classList.toggle('lock', !me && !DB.bad);
+  $('accName').textContent = me ? me.name + '님' : DB.cfg ? '로그인' : '데이터베이스 연결';
+  const sub = DB.bad
+    ? t
+    : me
+      ? on
+        ? DB_ROLE[me.role] + (DB.syncAt ? ` · ${DB.syncAt} 동기화` : '') + (DB.tail || '')
+        : t || '확인 중…'
+      : '자료는 이 PC에만 저장됩니다';
+  $('dbState').textContent = sub;
+  $('dbBtn').title = DB.bad ? t : me ? `${me.name} · ${DB_ROLE[me.role]} · 접근 사업: ${dbBizText(me)}` : '';
+  $('dbBtn').setAttribute('aria-haspopup', me ? 'menu' : 'dialog');
+  $('accStaff').hidden = !(me && me.role === 'admin' && on);
+  $('accPw').hidden = !on;
+}
+function accMenu(open) {
+  const m = $('accMenu');
+  m.hidden = !open;
+  $('dbBtn').setAttribute('aria-expanded', String(!!open));
+  if (open) {
+    if (!lgReduced() && m.animate)
+      m.animate(
+        [
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 140, easing: 'ease-out' }
+      );
+    m.querySelector('button:not([hidden])').focus();
+  }
+}
+const ACC_ACT = {
+  pw: () => pwOpen(false),
+  staff: () => stOpen(),
+  sync: () => dbSync(true),
+  cfg: () => dbCfgOpen(),
+  out: () => {
+    if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인할 때까지 동기화하지 않습니다.')) return;
+    dbSignOut();
+    dbStatus('로그아웃했습니다');
+  },
+  forget: () => {
+    if (
+      !confirm('이 PC에서 연결을 지울까요?\nProject URL · API Key · 암호 문구 · 로그인 기억을 모두 지웁니다. 이 PC에 저장된 자료는 그대로 남습니다.')
+    )
+      return;
+    if (!confirm('다시 쓰려면 연결 설정을 처음부터 넣어야 합니다. 계속할까요?')) return;
+    dbSignOut();
+    ['dbCfg', 'dbPass', 'lgLast', 'lgRecent'].forEach(lsDel);
+    DB.cfg = DB.key = DB.mac = null;
+    ['dbUrl', 'dbKey', 'dbPass'].forEach(id => ($(id).value = ''));
+    dbStatus('이 PC의 연결 설정을 지웠습니다');
+  }
+};
+
+/* ---------- 직원 관리 (관리자) ---------- */
+let stRows = [];
+const stMsg = (t, bad) => {
+  $('stMsg').textContent = t;
+  $('stMsg').classList.toggle('bad', !!bad);
+};
+async function stLoad() {
+  stRows = await dbFetch('/rest/v1/pay_staff?select=uid,name,role,biz,active,must_change&order=name');
+  stDraw();
+}
+function stDraw() {
+  const B = dbBizList(),
+    admins = stRows.filter(r => r.role === 'admin' && r.active).length;
+  $('stCount').textContent = `${stRows.length}명 · 관리자 ${admins}명`;
+  $('stBody').innerHTML = stRows
+    .map(r => {
+      const self = r.uid === DB.me.uid,
+        state = !r.active ? ['off', '사용 중지'] : r.must_change ? ['wait', '비밀번호 변경 전'] : ['ok', '사용 중'];
+      return `<tr data-uid="${escA(r.uid)}"><th scope="row">${escA(r.name)}${self ? '<small>본인</small>' : ''}</th>
+<td><select data-st="role" aria-label="${escA(r.name)} 역할"${self ? ' disabled' : ''}>${Object.entries(DB_ROLE)
+        .map(([k, n]) => `<option value="${k}"${k === r.role ? ' selected' : ''}>${n}</option>`)
+        .join('')}</select></td>
+<td class="st-biz">${
+        r.role === 'admin'
+          ? '<span class="st-all">전체</span>'
+          : B.map(
+              b =>
+                `<label><input type="checkbox" data-st="biz" value="${escA(b.k)}"${(r.biz || []).includes(b.k) ? ' checked' : ''}>${escA(b.n)}</label>`
+            ).join('')
+      }</td>
+<td><span class="st-s ${state[0]}">${state[1]}</span></td>
+<td class="st-act">${
+        self
+          ? ''
+          : `<button type="button" class="ghost" data-st="reset">초기화</button><button type="button" class="ghost" data-st="active">${r.active ? '중지' : '다시 사용'}</button>`
+      }</td></tr>`;
+    })
+    .join('');
+  $('stNewBiz').innerHTML = B.map((b, i) => `<label><input type="checkbox" value="${escA(b.k)}"${i ? '' : ' checked'}>${escA(b.n)}</label>`).join('');
+}
+async function stOpen() {
+  stMsg('불러오는 중…');
+  $('stBody').innerHTML = '';
+  $('stDlg').showModal();
+  try {
+    await stLoad();
+    stMsg('');
+  } catch (e) {
+    stMsg(e.message || String(e), true);
+  }
+}
+// 바꾸기 · 초기화 · 중지: 확인 창 → 「저장 중…」 → 서버 함수 → 목록 다시
+async function stChange(el) {
+  const r = stRows.find(x => x.uid === el.closest('tr').dataset.uid),
+    kind = el.dataset.st,
+    tr = el.closest('tr'),
+    next = { role: r.role, biz: [...tr.querySelectorAll('[data-st=biz]:checked')].map(c => c.value), active: r.active };
+  if (r.role === 'admin') next.biz = r.biz || [];
+  let ask = '',
+    call = () => dbRpc('pay_staff_set', { p_uid: r.uid, p_role: next.role, p_biz: next.biz, p_active: next.active });
+  if (kind === 'role') {
+    next.role = el.value;
+    ask = `「${r.name}」의 역할을 ${DB_ROLE[r.role]} → ${DB_ROLE[next.role]}(으)로 바꿀까요?`;
+  } else if (kind === 'biz') ask = `「${r.name}」의 접근 사업을 「${dbBizText({ role: next.role, biz: next.biz })}」(으)로 바꿀까요?`;
+  else if (kind === 'active') {
+    next.active = !r.active;
+    ask = r.active
+      ? `「${r.name}」 계정을 사용 중지할까요?\n로그인된 PC가 모두 끊기고, 다시 사용으로 바꿀 때까지 자료를 볼 수 없습니다.`
+      : `「${r.name}」 계정을 다시 사용할까요?`;
+  } else {
+    ask = `「${r.name}」의 비밀번호를 초기 비밀번호(${DB_INIT_PW})로 되돌릴까요?\n로그인된 PC가 모두 끊기고, 본인이 다시 로그인해 새 비밀번호를 정해야 합니다.`;
+    call = async () => dbRpc('pay_staff_reset', { p_uid: r.uid, p_init: await dbPwOf(r.name, DB_INIT_PW) });
+  }
+  if (!confirm(ask)) return stDraw();
+  stMsg('저장 중…');
+  try {
+    await call();
+    await stLoad();
+    stMsg(kind === 'reset' ? `「${r.name}」의 비밀번호를 ${DB_INIT_PW}(으)로 되돌렸습니다.` : '저장했습니다.');
+  } catch (e) {
+    stDraw();
+    stMsg(e.message || String(e), true);
+  }
+}
+async function stAdd(e) {
+  e.preventDefault();
+  const name = dbNameNorm($('stNewName').value),
+    role = $('stNewRole').value,
+    bizs = [...$('stNewBiz').querySelectorAll('input:checked')].map(c => c.value);
+  if (!name) return stMsg('이름을 입력하세요', true);
+  if (stRows.some(r => r.name === name)) return stMsg('같은 이름의 직원이 있습니다 — 「홍길동2」처럼 구분해서 넣으세요', true);
+  if (role !== 'admin' && !bizs.length) return stMsg('접근할 사업을 하나 이상 고르세요', true);
+  if (
+    !confirm(
+      `「${name}」 계정을 만들까요?\n역할: ${DB_ROLE[role]} · 접근 사업: ${dbBizText({ role, biz: bizs })}\n초기 비밀번호는 ${DB_INIT_PW}입니다.`
+    )
+  )
+    return;
+  busyBtn($('stAddBtn'));
+  stMsg('저장 중…');
+  try {
+    const init = await dbPwOf(name, DB_INIT_PW),
+      { uid } = await dbSignUp(name, DB_INIT_PW);
+    await dbRpc('pay_staff_add', { p_uid: uid, p_name: name, p_role: role, p_biz: bizs, p_init: init });
+    $('stNewName').value = '';
+    await stLoad();
+    stMsg(`「${name}」 계정을 만들었습니다. 초기 비밀번호 ${DB_INIT_PW}(으)로 처음 로그인해 새 비밀번호를 정하도록 알려 주세요.`);
+  } catch (err) {
+    stMsg(err.message || String(err), true);
+  }
+  $('stAddBtn').disabled = false;
+  $('stAddBtn').textContent = '계정 만들기';
+}
+
+/* ---------- 동작 연결 ---------- */
+$('dbBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!DB.cfg || !DB.key) return dbCfgOpen();
+  if (!DB.me) return lgOpen();
+  accMenu($('accMenu').hidden);
+});
+$('accMenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-acc]');
+  if (!b) return;
+  accMenu(false);
+  ACC_ACT[b.dataset.acc]();
+});
+document.addEventListener('click', e => {
+  if (!$('accMenu').hidden && !e.target.closest('#accMenu')) accMenu(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('accMenu').hidden) {
+    accMenu(false);
+    $('dbBtn').focus();
+  }
+});
+$('dbForm').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.id === 'dbSave') {
+    e.preventDefault();
+    dbCfgSave();
+  }
+});
+$('dbSqlCopy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(DB_SQL);
+    dbStatus('초기 설정 SQL을 복사했습니다 — Supabase의 SQL Editor에 붙여 넣고 실행하세요');
+  } catch (e) {
+    prompt('아래 내용을 복사하세요', DB_SQL);
+  }
+});
+$('lgForm').addEventListener('submit', lgSubmit);
+$('lgCfg').addEventListener('click', dbCfgOpen);
+$('lgRecentList').addEventListener('click', e => {
+  const p = e.target.closest('[data-pick]'),
+    f = e.target.closest('[data-forget]');
+  if (p) {
+    $('lgName').value = p.dataset.pick;
+    $('lgPw').focus();
+  } else if (f) {
+    lsSetJson(
+      'lgRecent',
+      lgRecent().filter(n => n !== f.dataset.forget)
+    );
+    if (lsGet('lgLast', '') === f.dataset.forget) lsDel('lgLast');
+    lgRecentDraw();
+  }
+});
+['keydown', 'keyup'].forEach(ev =>
+  $('lgPw').addEventListener(ev, e => {
+    if (e.getModifierState) $('lgCaps').hidden = !e.getModifierState('CapsLock');
+  })
+);
+$('pwForm').addEventListener('submit', e => {
+  e.preventDefault();
+  pwSave();
+});
+$('pwDlg').addEventListener('cancel', e => {
+  if ($('pwDlg').dataset.forced && !confirm('새 비밀번호를 정하지 않으면 자료를 열 수 없습니다. 닫고 로그아웃할까요?')) return e.preventDefault();
+  if ($('pwDlg').dataset.forced) dbSignOut();
+});
+$('pwCancel').addEventListener('click', () => {
+  if ($('pwDlg').dataset.forced) {
+    if (!confirm('새 비밀번호를 정하지 않으면 자료를 열 수 없습니다. 닫고 로그아웃할까요?')) return;
+    dbSignOut();
+  }
+  $('pwDlg').close();
+});
+// 비밀번호 보기 단추(로그인 · 새 비밀번호 · 암호 문구 공통)
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-eye]');
+  if (!b) return;
+  const i = $(b.dataset.eye),
+    show = i.type === 'password';
+  i.type = show ? 'text' : 'password';
+  b.setAttribute('aria-pressed', String(show));
+  b.setAttribute('aria-label', show ? '숨기기' : '보기');
+  b.textContent = show ? '숨기기' : '보기';
+  i.focus();
+});
+$('stBody').addEventListener('change', e => {
+  if (e.target.dataset.st) stChange(e.target);
+});
+$('stBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-st]');
+  if (b) stChange(b);
+});
+$('stForm').addEventListener('submit', stAdd);
 /* =====================================================================
    월별 지급 이력: 파일을 저장할 때마다 (사업 · 강사료/자문료 · 귀속 연월) 기록 안의 「기안」별로
    지급 명세(사람별 청구액·공제·실지급액, 수업별 줄)와 저장한 파일을 함께 남김

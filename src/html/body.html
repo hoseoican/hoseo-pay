@@ -29,9 +29,10 @@
       <label><input type="radio" name="mode" value="stat">처리 현황</label>
     </div>
   </nav>
-  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><button type="button" id="dbBtn" class="dbbtn" title="데이터베이스(Supabase) 연결"><i></i><span id="dbState">DB 미연결</span></button><div class="ver" id="verSide"></div></div>
+  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><div class="accwrap"><div id="accMenu" class="accmenu" role="menu" aria-label="계정" hidden><button type="button" role="menuitem" id="accPw" data-acc="pw">비밀번호 변경</button><button type="button" role="menuitem" id="accStaff" data-acc="staff">직원 관리</button><button type="button" role="menuitem" data-acc="sync">지금 동기화</button><button type="button" role="menuitem" data-acc="cfg">연결 설정</button><hr><button type="button" role="menuitem" data-acc="out">로그아웃</button><button type="button" role="menuitem" class="dg" data-acc="forget">이 PC에서 연결 지우기</button></div><button type="button" id="dbBtn" class="accbtn" aria-expanded="false"><span class="acc-av lock" id="accAv" aria-hidden="true"></span><span class="acc-t"><b id="accName">데이터베이스 연결</b><small id="dbState">자료는 이 PC에만 저장됩니다</small></span></button></div><div class="ver" id="verSide"></div></div>
 </aside>
 <main id="main">
+<div id="roBand" class="roband" role="status" hidden>열람 전용 계정입니다. 이 PC에서 고친 내용은 데이터베이스에 저장되지 않고, 다른 PC의 내용으로 바뀔 수 있습니다.</div>
 <div class="panel">
   <div id="pageHead">
     <div class="ph-l"><img id="bizLogo" alt=""><div id="phStep"></div><div class="ph-n"><span id="phName"></span><span id="phTip"></span></div>
@@ -348,24 +349,58 @@
     <div class="bkrow" style="justify-content:flex-end"><button type="submit" class="ghost">닫기</button></div>
   </form>
 </dialog>
-<dialog id="dbDlg">
+<dialog id="dbDlg" class="acdlg" aria-labelledby="dbTitle">
   <form method="dialog" id="dbForm">
-    <h3>데이터베이스 연결 (Supabase)</h3>
-    <p class="dbnote">등록한 지급신청서·강사 이력과 작업 자료(수기 입력 기안·강사 명부·서명, 불러온 기안, 처리 현황·예산, 등록한 양식)를 여러 PC가 함께 씁니다. 이름·개인식별번호·계좌번호·금액 등 내용 전부를 이 PC에서 암호 문구로 암호화한 뒤 저장하고, 푸는 것도 각 PC에서만 합니다. 서버에는 암호문만 남습니다. 월별 지급 이력의 저장 파일 내용은 올리지 않습니다(저장한 PC에서만 내려받기).</p>
-    <p class="dbwarn" id="dbWarn" role="alert" hidden>이 Supabase 프로젝트는 누구나 계정을 만들 수 있게 열려 있습니다. Authentication → Sign In / Providers에서 「Allow new users to sign up」을 끄세요(직원 계정은 관리 화면에서 직접 만듭니다).</p>
-    <label>Project URL <input type="text" id="dbUrl" autocomplete="off" spellcheck="false"></label>
-    <label>API Key (anon / publishable) <input type="text" id="dbKey" autocomplete="off" spellcheck="false"></label>
-    <label>이메일 <input type="email" id="dbEmail" autocomplete="username"></label>
-    <label>비밀번호 <input type="password" id="dbPw" autocomplete="current-password"></label>
-    <label>암호 문구 (직원 공용 · 분실 시 서버 자료 복구 불가) <input type="password" id="dbPass" autocomplete="off"></label>
-    <div id="dbMsg"></div>
+    <h3 id="dbTitle">연결 설정 (Supabase)</h3>
+    <p class="dbnote">PC마다 처음 한 번만 넣습니다. 등록한 지급신청서·강사 이력과 작업 자료(수기 입력 기안·강사 명부·서명, 불러온 기안, 처리 현황·예산, 등록한 양식)를 여러 PC가 함께 씁니다. 내용 전부를 이 PC에서 암호 문구로 암호화한 뒤 저장하고, 서버에는 암호문만 남습니다. 월별 지급 이력의 저장 파일 내용은 올리지 않습니다(저장한 PC에서만 내려받기).</p>
+    <div class="fld"><label for="dbUrl">Project URL</label><input type="text" id="dbUrl" autocomplete="off" spellcheck="false" placeholder="https://(프로젝트 ID).supabase.co"></div>
+    <div class="fld"><label for="dbKey">API Key (publishable / anon)</label><input type="text" id="dbKey" autocomplete="off" spellcheck="false"></div>
+    <div class="fld"><label for="dbPass">암호 문구 (직원 공용 · 분실 시 서버 자료 복구 불가)</label><div class="pwbox"><input type="password" id="dbPass" autocomplete="off"><button type="button" class="eye" data-eye="dbPass" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <div id="dbMsg" class="acmsg" role="status"></div>
     <div class="dbact">
-      <button type="button" id="dbConnect">연결</button>
-      <button type="button" id="dbSyncNow" class="ghost">지금 동기화</button>
-      <button type="button" id="dbOff" class="ghost">연결 해제</button>
+      <button type="submit" id="dbSave">저장</button>
       <button type="button" id="dbSqlCopy" class="ghost">초기 설정 SQL 복사</button>
       <button type="submit" class="ghost">닫기</button>
     </div>
   </form>
 </dialog>
+<dialog id="lgDlg" class="acdlg lg" aria-labelledby="lgTitle">
+  <form id="lgForm" novalidate>
+    <h3 id="lgTitle">로그인</h3>
+    <p class="dbnote">호서대학교 강사료·자문료 통합 처리 시스템</p>
+    <div id="lgRecent" class="lg-recent" hidden><span>최근 로그인</span><span id="lgRecentList"></span></div>
+    <div class="fld"><label for="lgName">이름</label><input type="text" id="lgName" autocomplete="username" spellcheck="false"></div>
+    <div class="fld"><label for="lgPw">비밀번호</label><div class="pwbox"><input type="password" id="lgPw" autocomplete="current-password"><button type="button" class="eye" data-eye="lgPw" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <p id="lgCaps" class="lg-caps" hidden>Caps Lock이 켜져 있습니다</p>
+    <p id="lgErr" class="lg-err" role="alert"></p>
+    <div class="lg-opt"><label><input type="checkbox" id="lgKeep" checked>로그인 상태 유지</label><label><input type="checkbox" id="lgRem" checked>이름 기억하기</label></div>
+    <button type="submit" id="lgGo" class="lg-go">로그인</button>
+    <p class="lg-sub">비밀번호를 잊었으면 관리자에게 초기화를 요청하세요. <button type="button" class="linkbtn" id="lgCfg">연결 설정</button> <button type="button" class="linkbtn" onclick="this.closest('dialog').close()">닫기</button></p>
+  </form>
+</dialog>
+<dialog id="pwDlg" class="acdlg lg" aria-labelledby="pwTitle">
+  <form id="pwForm" novalidate>
+    <h3 id="pwTitle">새 비밀번호 정하기</h3>
+    <p class="dbnote" id="pwNote"></p>
+    <div class="fld" id="pwCurRow"><label for="pwCur">지금 비밀번호</label><div class="pwbox"><input type="password" id="pwCur" autocomplete="current-password"><button type="button" class="eye" data-eye="pwCur" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <div class="fld"><label for="pwNew">새 비밀번호 (8자 이상)</label><div class="pwbox"><input type="password" id="pwNew" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <div class="fld"><label for="pwNew2">한 번 더 입력</label><div class="pwbox"><input type="password" id="pwNew2" autocomplete="new-password"><button type="button" class="eye" data-eye="pwNew2" aria-pressed="false" aria-label="보기">보기</button></div></div>
+    <p id="pwErr" class="lg-err" role="alert"></p>
+    <button type="submit" id="pwSave" class="lg-go">비밀번호 저장</button>
+    <p class="lg-sub"><button type="button" class="linkbtn" id="pwCancel">닫기</button></p>
+  </form>
+</dialog>
+<dialog id="stDlg" class="acdlg st" aria-labelledby="stTitle">
+  <div class="st-head"><h3 id="stTitle">직원 관리</h3><span id="stCount"></span><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>
+  <div class="st-wrap" tabindex="0" role="region" aria-label="직원 목록"><table class="st-t"><thead><tr><th scope="col">이름</th><th scope="col">역할</th><th scope="col">접근 사업</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead><tbody id="stBody"></tbody></table></div>
+  <div id="stMsg" class="acmsg" role="status"></div>
+  <form id="stForm" class="st-add">
+    <div class="fld"><label for="stNewName">새 직원 이름</label><input type="text" id="stNewName" autocomplete="off" spellcheck="false" placeholder="홍길동"></div>
+    <div class="fld"><label for="stNewRole">역할</label><select id="stNewRole"><option value="editor">담당자</option><option value="viewer">열람자</option><option value="admin">관리자</option></select></div>
+    <fieldset class="st-nb"><legend>접근 사업</legend><div id="stNewBiz"></div></fieldset>
+    <button type="submit" id="stAddBtn">계정 만들기</button>
+  </form>
+  <p class="dbnote">초기 비밀번호는 0000입니다. 본인이 처음 로그인해 새 비밀번호를 정해야 자료가 열립니다. 역할: 관리자(전체 + 직원 관리) · 담당자(접근 사업의 자료 읽기·쓰기) · 열람자(읽기만).</p>
+</dialog>
+
 
