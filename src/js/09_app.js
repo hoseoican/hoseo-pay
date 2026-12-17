@@ -522,6 +522,8 @@ async function fillPayTemplate(tplBuf, rows) {
   if (missing.length) throw new Error('양식 1행에서 열을 찾지 못했습니다: ' + missing.join(', '));
   const valuesFor = p => payValues(p, C);
   const managed = Object.values(C).filter(Boolean);
+  // 글자 칸은 엑셀처럼 공유 문자열(t="s")로 — 산학종합정보시스템은 셀 안 글자(inlineStr)를 읽지 못함(예전 2행 소득상세·청구내역)
+  const sst = await sstOpen(zip);
 
   // sheetData의 행을 다시 만든다
   const sdm = sx.match(/<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>|<sheetData\s*\/>/);
@@ -583,8 +585,9 @@ async function fillPayTemplate(tplBuf, rows) {
           return v.type === 'n' ? `<c r="${ref}"${sAttr}>${f}<v>${v.val}</v></c>` : `<c r="${ref}"${sAttr} t="str">${f}<v>${xesc(v.val)}</v></c>`;
         }
         if (!v || v.val === '' || v.val === null || v.val === undefined) return `<c r="${ref}"${sAttr}/>`;
-        return v.type === 'n'
-          ? `<c r="${ref}"${sAttr}><v>${v.val}</v></c>`
+        if (v.type === 'n') return `<c r="${ref}"${sAttr}><v>${v.val}</v></c>`;
+        return sst
+          ? `<c r="${ref}"${sAttr} t="s"><v>${sst.add(v.val)}</v></c>`
           : `<c r="${ref}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${xesc(v.val)}</t></is></c>`;
       })
       .join('');
@@ -603,6 +606,7 @@ async function fillPayTemplate(tplBuf, rows) {
   const dim = `A1:${colLetter(Math.max(head.length, 26) - 1)}${lastRow}`;
   sx = sx.replace(sdm[0], `<sheetData>${parts.join('')}</sheetData>`).replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="${dim}"/>`);
   zip.file(sheetPath, sx);
+  if (sst) sst.save();
 
   // 열 때 수식을 다시 계산하도록
   let wx = wbXml;
@@ -655,6 +659,34 @@ async function stripVba(zip) {
   zip.file('[Content_Types].xml', ct);
 }
 
+// 공유 문자열 표(sharedStrings.xml)에 글자를 더함: add(글자) → 번호, save()로 파일에 씀. 양식에 표가 없으면 null(셀 안 글자로)
+async function sstOpen(zip) {
+  const f = zip.file('xl/sharedStrings.xml');
+  if (!f) return null;
+  const xml = await f.async('string');
+  const m = xml.match(/^([\s\S]*?<sst\b[^>]*>)([\s\S]*?)<\/sst>\s*$/) || xml.match(/^([\s\S]*?<sst\b[^>]*)\/>\s*$/);
+  if (!m) return null;
+  const head = m[0].endsWith('/>') ? m[1] + '>' : m[1],
+    body = m[0].endsWith('/>') ? '' : m[2];
+  let n = [...body.matchAll(/<si\b[^>]*?(?:\/>|>[\s\S]*?<\/si>)/g)].length;
+  const idx = new Map(),
+    more = [];
+  return {
+    add(t) {
+      t = String(t);
+      if (!idx.has(t)) {
+        idx.set(t, n++);
+        more.push(`<si><t xml:space="preserve">${xesc(t)}</t></si>`);
+      }
+      return idx.get(t);
+    },
+    save() {
+      if (!more.length) return;
+      const h = head.replace(/\bcount="\d+"/, `count="${n}"`).replace(/\buniqueCount="\d+"/, `uniqueCount="${n}"`);
+      zip.file('xl/sharedStrings.xml', h + body + more.join('') + '</sst>');
+    }
+  };
+}
 async function pruneSharedStrings(zip) {
   const sstFile = zip.file('xl/sharedStrings.xml');
   if (!sstFile) return;
