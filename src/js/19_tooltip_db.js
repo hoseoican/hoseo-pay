@@ -272,21 +272,47 @@ async function dbRows(table, ids) {
   for (let i = 0; i < ids.length; i += 20) out.push(...(await dbFetch(`/rest/v1/${table}?select=*&id=in.(${ids.slice(i, i + 20).join(',')})`)));
   return out;
 }
-// 큰 행이 섞여도 한 번에 보내는 양이 2MB쯤을 넘지 않게 나눠 올림
-async function dbUpsertSized(table, rows) {
+// 큰 행이 섞여도 한 번에 보내는 양이 2MB쯤을 넘지 않게 나눔
+function dbChunks(rows) {
+  const out = [];
   let part = [],
     size = 0;
   for (const r of rows) {
     const n = (r.secret || '').length;
     if (part.length && (size + n > 2e6 || part.length >= 100)) {
-      await dbUpsert(table, part);
+      out.push(part);
       part = [];
       size = 0;
     }
     part.push(r);
     size += n;
   }
-  if (part.length) await dbUpsert(table, part);
+  if (part.length) out.push(part);
+  return out;
+}
+// 새 행 넣기: 그 사이 다른 PC가 같은 id를 넣었으면 건드리지 않음 → 실제로 넣은 id들을 돌려줌
+async function dbInsertNew(table, rows) {
+  const ok = [];
+  for (const part of dbChunks(rows))
+    ok.push(
+      ...(
+        await dbFetch(`/rest/v1/${table}?select=id`, {
+          method: 'POST',
+          headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+          body: JSON.stringify(part)
+        })
+      ).map(r => r.id)
+    );
+  return ok;
+}
+// 있는 행 바꾸기: 서버의 표시(rev)가 내가 본 것과 같을 때만 → 그 사이 다른 PC가 바꿨으면 false
+async function dbUpdateIf(table, row, rev) {
+  const r = await dbFetch(`/rest/v1/${table}?id=eq.${row.id}&rev=eq.${encodeURIComponent(rev)}&select=id`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(row)
+  });
+  return r.length > 0;
 }
 async function dbUpsert(table, rows) {
   for (let i = 0; i < rows.length; i += 200)
@@ -441,6 +467,7 @@ async function dbSync(auto) {
     const R = await dbsSync(S, now, by, auto === true);
     await idb.set('dbSynced', { url: DB.cfg.url, apps: PA.next, cvs: PC.next, store: R.next }, true);
     DB.at = Date.now();
+    if (R.again) DB.again = true; // 올리는 사이 다른 PC가 먼저 바꾼 것이 있음 → 다시 맞춰서 물어봄
     const t = new Date(),
       sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length + R.sent,
       gotAll = got + R.got;

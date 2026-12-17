@@ -1,7 +1,7 @@
 """Supabase 작업 자료 동기화(pay_store): PC 두 대가 가짜 Supabase 서버(네트워크 요청을 가로챔)에 연결.
 PC1의 수기 입력 기안(명부·서명·수업)·불러온 기안(시트 내용)·처리 현황(명세·보험료 제외·예산)·한글 양식이 암호문으로만 올라가고,
 PC2가 연결하면 그대로 받아 화면을 다시 엶. 이후 PC2에서 고친 것 → PC1이 확인 창을 거쳐 받음, PC1에서 지운 명세 → PC2에서 확인 후 지워짐.
-같은 내용을 되풀이해 올리지 않음(다시 동기화해도 서버 표시 rev가 그대로). 가입이 열린 프로젝트는 경고(가짜 자료)"""
+같은 내용을 되풀이해 올리지 않음(다시 동기화해도 서버 표시 rev가 그대로). 두 PC가 같은 기안을 함께 고치면 덮어쓰지 않고 확인 창(받기 / 올리기), 서버 표시가 달라진 행은 바꾸지 않음. 가입이 열린 프로젝트는 경고(가짜 자료)"""
 import sys, os, json, re; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from urllib.parse import urlparse, parse_qs
 from serve import start, route, target
@@ -16,7 +16,7 @@ def supa(r):
     if q.headers.get('authorization') != 'Bearer tok': CFG['anon'] += 1; return js({'message': 'permission denied', 'code': '42501'}, 401)
     t = path.rsplit('/', 1)[1]; tb = T[t]; pk = 'k' if t == 'pay_meta' else 'id'
     ids = None
-    if 'id' in qs: ids = re.match(r'in\.\((.*)\)', qs['id'][0]).group(1).split(',')
+    if 'id' in qs: v = qs['id'][0]; ids = [v[3:]] if v.startswith('eq.') else re.match(r'in\.\((.*)\)', v).group(1).split(',')
     if 'k' in qs: ids = [qs['k'][0][3:]]
     if q.method == 'GET':
         rows = [tb[i] for i in sorted(tb) if ids is None or i in ids]
@@ -25,9 +25,15 @@ def supa(r):
         if sel != '*': rows = [{k: x.get(k) for k in sel.split(',')} for x in rows]
         return js(rows)
     if q.method == 'POST':
-        b = json.loads(q.post_data); b = b if isinstance(b, list) else [b]
-        for x in b: tb[x[pk]] = {**tb.get(x[pk], {}), **x}
-        return js(None, 201)
+        b = json.loads(q.post_data); b = b if isinstance(b, list) else [b]; pref = q.headers.get('prefer', ''); new = []
+        for x in b:
+            if 'ignore-duplicates' in pref and x[pk] in tb: continue
+            tb[x[pk]] = {**tb.get(x[pk], {}), **x}; new.append({'id': x[pk]})
+        return js(new if 'representation' in pref else None, 201)
+    if q.method == 'PATCH':   # 조건(id·rev)이 맞는 행만 바꿈
+        b = json.loads(q.post_data); hit = [i for i in ids if i in tb and ('rev' not in qs or tb[i]['rev'] == qs['rev'][0][3:])]
+        for i in hit: tb[i] = {**tb[i], **b}
+        return js([{'id': i} for i in hit])
     if q.method == 'DELETE':
         for i in ids or []: tb.pop(i, None)
         return js(None, 204)
@@ -60,10 +66,10 @@ STATE = """async()=>{ const ws = await idb.get('workSets'), dr = await idb.get('
 srv = start(target(), 8796)
 try:
   with sync_playwright() as p:
-    b = p.chromium.launch(); errs = []; dialogs = []
+    b = p.chromium.launch(); errs = []; dialogs = []; SAY = {'clash': True}   # clash: 충돌 창에서 [확인](다른 PC 내용 받기) / False = [취소](이 PC 내용 올리기)
     def pc():
         ctx = b.new_context(); route(ctx); ctx.route('https://fakeprojectid0000abcd.supabase.co/**', supa); pg = ctx.new_page()
-        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: (dialogs.append(d.message.split('\n')[0]), d.accept()))
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: (dialogs.append(d.message.replace('\n', ' / ')[:150]), d.dismiss() if ('함께 고쳐' in d.message and not SAY['clash']) else d.accept()))
         pg.goto('http://localhost:8796/index.html'); pg.wait_for_timeout(1500); return pg
     # PC1: 자료를 넣고 연결
     p1 = pc(); p1.evaluate(SEED); p1.reload(); p1.wait_for_timeout(1500)
@@ -86,7 +92,7 @@ try:
     p2.evaluate("dbSync(true)"); p2.wait_for_timeout(1500); p1.evaluate("dbSync(true)"); p1.wait_for_timeout(1500)
     same = revs == {i: x['rev'] for i, x in T['pay_store'].items()}; print('다시 동기화해도 서버 그대로:', same); assert same
     # PC2에서 수업 금액을 고침 → 자동으로 올라감 → PC1은 확인 창을 거쳐 받음
-    p2.evaluate("""async()=>{ const it = wsets.list.find(x => x.id === 'w1'); it.work.lessons['2026-11'][0].amt = 45000; wsetsPersist(); }"""); p2.wait_for_timeout(4000)
+    p2.evaluate("""async()=>{ work.lessons['2026-11'][0].amt = 45000; saveWork(); }"""); p2.wait_for_timeout(4000)
     n = sum(1 for i in revs if T['pay_store'][i]['rev'] != revs[i]); print('PC2가 올린 행:', n); assert n == 1
     dialogs.clear(); p1.evaluate("dbSync()"); p1.wait_for_timeout(4000)
     s1 = p1.evaluate(STATE); print('PC1 확인 창:', dialogs, '| 받은 금액', s1['ws'][6]); assert s1['ws'][6] == 45000 and any('다른 PC에서 바뀐 자료 1건' in d for d in dialogs)
@@ -95,6 +101,19 @@ try:
     print('서버 행(지운 뒤):', len(T['pay_store'])); assert len(T['pay_store']) == 6
     dialogs.clear(); p2.evaluate("dbSync(true)"); p2.wait_for_timeout(4000)
     s2 = p2.evaluate(STATE); print('PC2 확인 창:', dialogs, '| 남은 명세', s2['specs']); assert s2['specs'] == ['집합형돌봄'] and any('다른 PC에서 지운 자료 1건' in d for d in dialogs)
+    # 충돌 1: 두 PC가 같은 기안을 함께 고침 → 나중 PC에 확인 창, [확인] = 먼저 올린 내용을 받음(덮어쓰지 않음)
+    EDIT = "async v => { work.lessons['2026-11'][0].amt = v; saveWork(); }"
+    p1.evaluate(EDIT, 50000); p1.wait_for_timeout(4000)
+    dialogs.clear(); p2.evaluate(EDIT, 60000); p2.wait_for_timeout(6000)
+    s2 = p2.evaluate(STATE); c = [d for d in dialogs if '함께 고쳐' in d]; print('충돌 창(받기):', c, '| PC2 금액', s2['ws'][6]); assert len(c) == 1 and 'staff@example.com' in c[0] and s2['ws'][6] == 50000
+    # 충돌 2: [취소] = 이 PC 내용을 올림 → 다른 PC가 받으면 그 내용
+    p1.evaluate(EDIT, 70000); p1.wait_for_timeout(4000)
+    SAY['clash'] = False; dialogs.clear(); p2.evaluate(EDIT, 80000); p2.wait_for_timeout(5000)
+    c = [d for d in dialogs if '함께 고쳐' in d]; p1.evaluate("dbSync(true)"); p1.wait_for_timeout(4000); s1 = p1.evaluate(STATE)
+    print('충돌 창(올리기):', len(c), '| PC1이 받은 금액', s1['ws'][6]); assert len(c) == 1 and s1['ws'][6] == 80000
+    # 올리는 순간 서버 표시(rev)가 달라져 있으면 바꾸지 않음
+    r = p1.evaluate("async()=>{ const id = (await dbMeta('pay_store'))[0].id; return [await dbUpdateIf('pay_store', {id, rev: 'x1', secret: 'zz'}, '틀린표시'), (await dbInsertNew('pay_store', [{id, rev: 'x2', secret: 'zz'}])).length]; }")
+    print('표시가 다른 행 바꾸기 · 이미 있는 행 새로 넣기:', r); assert r == [False, 0] and all(x['secret'] != 'zz' for x in T['pay_store'].values())
     print('로그인 없이 표에 접근한 요청:', CFG['anon']); assert CFG['anon'] == 0
     print('errors', errs); b.close()
 finally: srv.kill()

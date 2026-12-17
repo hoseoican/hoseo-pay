@@ -9,7 +9,9 @@
        tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
      월별 지급 이력의 저장 파일 내용('hf:')은 올리지 않음(파일 이름 기록만)
    - 서버 행 = { id: HMAC(단위 이름), rev: 올릴 때마다 바뀌는 표시, secret: 암호문({k: 단위 이름, v: 내용}) } — 평문은 없음
-   - 흐름: dbsLocal(나누기) → dbsPlan(서버와 비교) → dbsAsk(확인 창) → 올리기·지우기 → dbsApply(받은 것을 IndexedDB에) → 화면 다시 열기
+   - 흐름: dbsLocal(나누기) → dbsPlan(서버와 비교) → dbsAsk(확인 창) → dbsPush(올리기) · 지우기 → dbsApply(받은 것을 IndexedDB에) → 화면 다시 열기
+   - 같은 단위를 두 PC가 함께 고친 경우(충돌): 덮어쓰지 않고 물어봄(dbsAsk). 올릴 때도 서버 표시(rev)가 내가 본 그대로일 때만 바꿈(dbUpdateIf) —
+     그 사이 다른 PC가 먼저 올렸으면 올리지 않고 곧바로 다시 맞춰 물어봄
      받은 자료는 화면의 여러 변수에 흩어져 있어 하나씩 고치지 않고 IndexedDB에 쓴 뒤 화면을 다시 엶(그동안 idb.frozen으로 다른 저장을 막음)
    ===================================================================== */
 const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6 };
@@ -115,11 +117,12 @@ const dbsNames = (list, n = 6) =>
 
 /* --- 비교: 서버의 표시(rev)와 이 PC의 내용(h)을 지난 동기화 기록(prev)과 견줌 --- */
 async function dbsPlan(loc, prev) {
-  const P = { up: [], del: [], take: [], drop: [], clash: [], next: {} },
+  const P = { up: [], del: [], take: [], drop: [], clash: [], next: {}, rev: {} }, // rev = 지금 서버의 표시(올릴 때 견줌)
     need = [],
     seen = new Set();
   for (const r of await dbMeta('pay_store')) {
     seen.add(r.id);
+    P.rev[r.id] = r.rev;
     const l = loc.get(r.id),
       s = prev[r.id],
       rCh = !s || s.rev !== r.rev,
@@ -143,22 +146,24 @@ async function dbsPlan(loc, prev) {
     }
     const l = loc.get(r.id),
       s = prev[r.id],
-      it = { id: r.id, key: o.k, obj: o.v, h: await dbsHash(o.v), rev: r.rev };
+      it = { id: r.id, key: o.k, obj: o.v, h: await dbsHash(o.v), rev: r.rev, by: r.updated_by || '' };
     if (l && l.h === it.h) P.next[r.id] = { h: it.h, rev: r.rev, key: o.k };
     else if (!l || (s && s.h === l.h)) P.take.push(it);
-    else if (s)
-      P.up.push(r.id); // 양쪽에서 바뀜 → 나중에 저장한 이 PC 내용으로
-    else P.clash.push(it); // 처음 맞추는 PC인데 같은 항목이 서로 다름 → 물어봄
+    else P.clash.push(it); // 양쪽에서 바뀜(또는 처음 맞추는 PC인데 서로 다름) → 덮어쓰지 않고 물어봄
   }
   return P;
 }
 /* --- 확인 창: 처음 맞출 때 서로 다른 항목 · 다른 PC에서 지운 것 · 한꺼번에 많이 지우는 것 · 받을 자료 --- */
 function dbsAsk(P, loc, auto) {
-  if (P.clash.length) {
+  // 같은 항목을 양쪽에서 고침: 하나씩 물어봄(어느 쪽을 골라도 다른 쪽 내용은 사라지므로)
+  for (const it of P.clash) {
     const db = confirm(
-      `이 PC와 데이터베이스에 같은 항목 ${P.clash.length}건의 내용이 서로 다릅니다.\n${dbsNames(P.clash)}\n\n[확인] 데이터베이스 내용으로 맞춤\n[취소] 이 PC 내용을 데이터베이스에 올림`
+      `${dbsLabel(it.key, it.obj)}\n이 PC와 다른 PC${it.by ? `(${it.by})` : ''}에서 함께 고쳐 내용이 서로 다릅니다.\n\n[확인] 다른 PC가 올린 내용을 받음 — 이 PC에서 고친 내용은 사라집니다\n[취소] 이 PC 내용을 올림 — 다른 PC가 올린 내용은 사라집니다`
     );
-    P.clash.forEach(it => (db ? P.take.push(it) : P.up.push(it.id)));
+    if (db) {
+      P.take.push(it);
+      P.must = true; // 받기로 했으니 아래에서 다시 묻지 않음
+    } else P.up.push(it.id);
   }
   if (
     P.drop.length &&
@@ -180,8 +185,8 @@ function dbsAsk(P, loc, auto) {
   }
   // 받을 자료: 반영하려면 화면을 다시 열어야 함 → 시작·연결·[지금 동기화]가 아니면 물어봄(취소하면 5분 뒤 다시)
   P.pend = P.take.length + P.drop.length;
-  P.apply = !!P.pend;
-  if (P.pend && !auto) {
+  P.apply = !!P.pend && dbsReloads() < 3;
+  if (P.apply && !auto && !P.must) {
     if (Date.now() < DBS.askAt) P.apply = false;
     else if (
       !confirm(
@@ -283,6 +288,26 @@ async function dbsApply(list) {
   if (touched.has('tp|pay')) await (pt ? idb.set('payTemplate', pt, true) : idb.del('payTemplate', true));
   if ([...touched].some(k => /^tp\|hw/.test(k))) await idb.set('hwpOutTpl', hw, true);
 }
+/* --- 올리기: 새 단위는 넣고, 있던 단위는 서버 표시(rev)가 내가 본 그대로일 때만 바꿈. 돌려주는 값 = {n: 올린 수, lost: 다른 PC가 먼저 바꿔 못 올린 수} --- */
+async function dbsPush(P, loc, next, now, by, big) {
+  const fresh = [],
+    out = { n: 0, lost: 0 },
+    done = (r, l) => {
+      next[r.id] = { h: l.h, rev: r.rev, key: l.key };
+      out.n++;
+    };
+  for (const id of P.up) {
+    const l = loc.get(id),
+      row = { id, rev: dbsRev(), secret: await dbEnc({ k: l.key, v: l.obj }), updated_at: now, updated_by: by };
+    if (row.secret.length > DBS.max) big.push(l);
+    else if (!(id in P.rev)) fresh.push(row);
+    else if (await dbUpdateIf('pay_store', row, P.rev[id])) done(row, l);
+    else out.lost++;
+  }
+  const ok = new Set(await dbInsertNew('pay_store', fresh));
+  fresh.forEach(r => (ok.has(r.id) ? done(r, loc.get(r.id)) : out.lost++));
+  return out;
+}
 /* --- 동기화 한 번: S = 지난 동기화 기록(dbSynced), auto = 받을 자료를 묻지 않고 반영 --- */
 async function dbsSync(S, now, by, auto) {
   const loc = new Map(); // 행 id → {key, obj, h}
@@ -290,7 +315,6 @@ async function dbsSync(S, now, by, auto) {
   const prev = S.store || {},
     P = dbsAsk(await dbsPlan(loc, prev), loc, auto),
     next = P.next,
-    rows = [],
     big = [];
   // 지우지 않기로 한 것은 다시 받음
   if (P.back && P.back.length) {
@@ -303,23 +327,12 @@ async function dbsSync(S, now, by, auto) {
     }
     P.apply = true;
   }
-  for (const id of P.up) {
-    const l = loc.get(id),
-      rev = dbsRev(),
-      secret = await dbEnc({ k: l.key, v: l.obj });
-    if (secret.length > DBS.max) {
-      big.push(l);
-      continue;
-    }
-    rows.push({ id, rev, secret, updated_at: now, updated_by: by });
-    next[id] = { h: l.h, rev, key: l.key };
-  }
-  await dbUpsertSized('pay_store', rows);
+  const sent = await dbsPush(P, loc, next, now, by, big);
   await dbDelete(
     'pay_store',
     P.del.map(x => x.id)
   );
-  const res = { next, sent: rows.length + P.del.length, got: 0, wait: 0, reload: false, big };
+  const res = { next, sent: sent.n + P.del.length, got: 0, wait: 0, reload: false, big, again: sent.lost > 0 };
   if (P.apply) {
     idb.frozen = true; // 화면의 예전 내용이 받은 자료를 덮어쓰지 않게(화면을 다시 열 때까지)
     await dbsApply([...P.take, ...P.drop.map(x => ({ key: x.key, obj: null }))]);
@@ -335,17 +348,17 @@ async function dbsSync(S, now, by, auto) {
   }
   return res;
 }
-// 받은 자료를 반영한 뒤 화면 다시 열기 (되풀이해서 다시 열리지 않게 20초 안에는 한 번만)
-function dbsReload() {
-  let last = 0;
+// 받은 자료를 반영한 뒤 화면 다시 열기. 되풀이해서 열리는 일이 없게 1분 안에 3번까지만 — 넘으면 받기를 미룸(dbsAsk)
+function dbsReloads(add) {
+  let a = [];
   try {
-    last = +sessionStorage.getItem('dbsReload') || 0;
-    sessionStorage.setItem('dbsReload', String(Date.now()));
+    a = JSON.parse(sessionStorage.getItem('dbsReload') || '[]').filter(t => Date.now() - t < 60000);
+    if (add) sessionStorage.setItem('dbsReload', JSON.stringify([...a, Date.now()]));
   } catch (e) {}
-  if (Date.now() - last < 20000) {
-    dbStatus('다른 PC의 자료를 받았습니다 — 화면을 새로 고치면(F5) 보입니다');
-    return;
-  }
+  return a.length;
+}
+function dbsReload() {
+  dbsReloads(true);
   setTimeout(() => DBS.reload(), 900);
 }
 // 창으로 돌아오면 다른 PC에서 바뀐 것이 있는지 확인(1분에 한 번까지)
