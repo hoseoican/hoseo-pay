@@ -1,4 +1,4 @@
-"""화면 점검(회귀 시험 아님): 로그인 · 연결 설정 · 새 비밀번호 · 직원 관리 창과 계정 단추를 axe-core(WCAG 2 AA)로 검사하고,
+"""화면 점검(회귀 시험 아님): 로그인 · 연결 설정 · 새 비밀번호 · 직원 관리 · 사업 관리 창과 계정 단추를 axe-core(WCAG 2 AA)로 검사하고,
 긴 이름 · 직원 40명 · 좁은 폭(1280 · 1000 · 390)에서 창이 화면 밖으로 넘치는지 확인.  python3 tests/audit_auth.py"""
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve import start, route, target, OUT, L
@@ -31,7 +31,9 @@ try:
         check('계정 단추(로그인 후)', '.sidefoot')
         pg.evaluate("()=>{ $('dbBtn').click(); }"); pg.wait_for_timeout(300); check('계정 메뉴', '.accwrap', 'menu')
         pg.evaluate("()=>{ document.querySelector('[data-acc=staff]').click(); }"); pg.wait_for_timeout(900); check('직원 관리(41명)', '#stDlg', 'staff')
-        pg.evaluate("()=>{ $('stDlg').close(); pwOpen(false); lgErr('pwErr', '두 칸의 비밀번호가 서로 다릅니다'); }"); pg.wait_for_timeout(300); check('비밀번호 변경', '#pwDlg', 'pw')
+        pg.evaluate("()=>{ $('stDlg').close(); document.querySelector('[data-acc=biz]').click(); }"); pg.wait_for_timeout(300)
+        pg.evaluate("()=>{ $('bmAdd').click(); $('bm_name').value = '아주 긴 이름의 시험 사업 '.repeat(4); }"); check('사업 관리(추가)', '#bmDlg', 'biz')
+        pg.evaluate("()=>{ $('bmDlg').close(); pwOpen(false); lgErr('pwErr', '두 칸의 비밀번호가 서로 다릅니다'); }"); pg.wait_for_timeout(300); check('비밀번호 변경', '#pwDlg', 'pw')
         pg.evaluate("()=>{ $('pwDlg').close(); DB.me.role = 'viewer'; dbBizAllow(); }"); check('열람 전용 띠', '#roBand')
         ctx.close()
     b.close()

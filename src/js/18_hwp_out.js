@@ -8,9 +8,9 @@ let hwpOutTpl = {}; // { nb: {name, buf}, aisw: {name, buf} } — 사용자가 �
 // 기본 양식(내장, 초등돌봄·교육·AISW 공통 — 2026.12.04-10 사용자 확인 「빈 한글 양식은 동일」): 사용자가 보낸 빈 인건비 지급 신청서(.hwpx)에서 「강사 수업 보고」와 로고 그림을 뺀 것 (개인정보 없음)
 const HWP_TPL_NB_B64 = '@@asset:assets/hwp_template_nb.hwpx@@';
 function builtinHwpTpl(b) {
-  if (b !== 'nb' && b !== 'aisw') return null;
+  if (!bizOk(b)) return null;
   const u = b64u8(HWP_TPL_NB_B64);
-  return { name: `${b === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육'} 인건비 지급 신청서 (기본 양식)`, buf: u.buffer, builtin: true };
+  return { name: `${bizCfg(b).name} 인건비 지급 신청서 (기본 양식)`, buf: u.buffer, builtin: true };
 }
 const curHwpTpl = () => hwpOutTpl[biz] || builtinHwpTpl(biz);
 idb
@@ -575,7 +575,7 @@ function hwOutValues(p) {
     addr: String(p.addr || '')
       .replace(/,?\n/g, ', ')
       .replace(/,\s*,/g, ','),
-    content: biz === 'aisw' && p.src ? String(p.content ?? '') : p.content,
+    content: bizApp() && p.src ? String(p.content ?? '') : p.content,
     basis: p.basis,
     amt: `${Number(p.amt).toLocaleString('ko-KR')}원`,
     acct: `${p.bank} ${p.acct}`.trim(),
@@ -592,9 +592,9 @@ function hwOutValues(p) {
     program: p.programs || '',
     roleLines: p.roleLines || null,
     isFee: (p.kindLabel || '강사료') !== '강사료',
-    // AISW: 등록한 지급신청서 자료는 내용 칸을 신청서에 적힌 그대로(asIs), 수기 입력·엑셀은 양식 문구의 사업 이름을 디지털새싹으로(bizTag)
-    asIs: biz === 'aisw' && !!p.src,
-    bizTag: biz === 'aisw' ? '디지털새싹' : ''
+    // 지급신청서가 주 자료인 사업(AISW): 등록한 신청서 자료는 내용 칸을 신청서에 적힌 그대로(asIs), 수기 입력·엑셀은 양식 문구의 사업 이름을 사업 설정표의 말로(bizTag)
+    asIs: bizApp() && !!p.src,
+    bizTag: bizCfg().hwpTag
   };
 }
 function hwOutRows() {

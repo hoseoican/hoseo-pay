@@ -22,8 +22,7 @@ function acqDefaults() {
     $('acqM').value = m;
     acqTitleDirty = false;
   }
-  if (!acqTitleDirty)
-    $('acqTitle').value = `${biz === 'aisw' ? '디지털새싹' : '초등돌봄·교육 방과후학교'} 강사료 집행현황(${parseInt($('acqM').value, 10) || ''}월)`;
+  if (!acqTitleDirty) $('acqTitle').value = `${bizCfg().acqHead} 강사료 집행현황(${parseInt($('acqM').value, 10) || ''}월)`;
 }
 $('acqTitle').addEventListener('input', () => {
   acqTitleDirty = true;

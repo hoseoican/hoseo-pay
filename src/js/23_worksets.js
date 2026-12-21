@@ -368,10 +368,12 @@ function revFlow() {
     } catch (e) {}
     const fs = { hwp: nA ? `${aiswYM().m}월 신청서 ${nA}건` : '', edit: nL ? `수업 ${nL}건` : '', ros: nR ? `강사 ${nR}명` : '' };
     const onOf = m => (m === 'hwp' ? mode === 'hwp' : mode === 'edit' && (m === 'ros') === (editView === 'ros'));
-    el.innerHTML = REG.map(
-      ([m, grp, name], i) =>
-        `<button type="button" data-rev="${m}" class="${onOf(m) ? 'on' : ''}${fs[m] ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${esc(fs[m])}</span></button>`
-    ).join('');
+    el.innerHTML = REG.filter(([m]) => bizWayOk(m))
+      .map(
+        ([m, grp, name], i) =>
+          `<button type="button" data-rev="${m}" class="${onOf(m) ? 'on' : ''}${fs[m] ? ' done' : ''}"><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${esc(fs[m])}</span></button>`
+      )
+      .join('');
     return;
   }
   const show = isReview(mode) && !isFee();

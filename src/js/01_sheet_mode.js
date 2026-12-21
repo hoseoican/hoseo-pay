@@ -119,12 +119,12 @@ const BIZ_LOGO = {
   aisw: ['data:image/png;base64,@@asset:assets/logo_biz_aisw.png@@', 'AI·SW교육센터']
 };
 function showBizLogo() {
-  const l = BIZ_LOGO[biz] || BIZ_LOGO.nb,
+  const l = BIZ_LOGO[bizCfg().logo] || BIZ_LOGO.nb,
     im = document.getElementById('bizLogo');
   if (im) {
     im.src = l[0];
     im.alt = l[1];
-    im.className = 'biz-' + biz;
+    im.className = 'biz-' + bizCfg().logo;
   }
 }
 var MODE_META = {
@@ -157,7 +157,11 @@ function updateDropText() {
     $('dropText').textContent = '기존 강사료 엑셀 · 백업 파일 · 강사 카드(PDF) 업로드';
   } else {
     d.classList.toggle('loaded', !!singleText);
-    $('dropText').textContent = singleText || '강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)';
+    $('dropText').textContent =
+      singleText ||
+      (bizCfg().ways.xls
+        ? '강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)'
+        : `[${bizName()}] 엑셀 불러오기를 쓰지 않는 사업입니다 — 자료 등록에서 입력하세요`);
   }
   updCloseBtn();
 }
@@ -210,7 +214,13 @@ document.querySelectorAll('#modes input').forEach(r =>
         return;
       }
     }
-    if (e.isTrusted && r.closest('#navReg') && lastReg !== 'hwp' && !isFee()) {
+    if (
+      e.isTrusted &&
+      r.closest('#navReg') &&
+      !isFee() &&
+      (lastReg !== 'hwp' || !bizWayOk('hwp')) &&
+      bizWayOk(lastReg === 'hwp' ? 'edit' : lastReg)
+    ) {
       // 왼쪽 「자료 등록」 → 마지막에 보던 화면
       const t = document.querySelector(`#modes input[value="${lastReg}"]`);
       if (t) {
@@ -228,7 +238,7 @@ document.querySelectorAll('#modes input').forEach(r =>
         return;
       }
     }
-    if (biz === 'aisw') {
+    if (bizApp()) {
       if (r.value !== 'hwp') maybeApplyAisw();
     } else if (r.value !== 'edit' && r.value !== 'hwp') {
       if (srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw();
@@ -418,5 +428,5 @@ function loadNote() {
     $('note').value = noteMemo[sn];
     return;
   }
-  $('note').value = srcHwp && biz === 'aisw' ? '' : NOTE_DEFAULT; // AISW 한글 신청서 자료는 안내 문구 없이 시작
+  $('note').value = srcHwp && bizApp() ? '' : NOTE_DEFAULT; // AISW 한글 신청서 자료는 안내 문구 없이 시작
 }

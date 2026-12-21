@@ -1,5 +1,5 @@
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.21-2';
+const APP_VERSION = '2026.12.21-3';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -71,7 +71,7 @@ window.addEventListener('error', e => showErr(e.error || e.message));
 window.addEventListener('unhandledrejection', e => showErr(e.reason));
 let wb = null;
 let mode = 'info';
-// 사업 구분: nb = 초등돌봄·교육, aisw = AISW교육센터(디지털새싹) / srcHwp = 지금 표가 한글 신청서 자료로 만들어졌는지(늘봄·AISW 공통)
+// 사업 구분: nb = 앵커늘봄학교 고도화 1권역, aisw = AISW교육센터, 그 밖 = 사업 관리에서 만든 사업(설정은 bizCfg — 00b) / srcHwp = 지금 표가 한글 신청서 자료로 만들어졌는지(늘봄·AISW 공통)
 let biz = 'nb',
   srcHwp = false,
   aiswLoaded = false,
@@ -125,7 +125,7 @@ function titleAuto() {
     .trim();
   if (wb && base && !srcInternal && !srcHwp) return base;
   const { y, m } = curYM();
-  return `${y}년 ${m}월 ${biz === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육'} 강사료`;
+  return `${y}년 ${m}월 ${bizCfg().word} 강사료`;
 }
 function curTitle() {
   const t = titleUser ?? titleAuto();

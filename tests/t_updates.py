@@ -10,7 +10,7 @@ print('changes.json 맨 위 판 = version.json:', log[0]['v'], ver); assert log[
 srv = start(target(), 8804)
 try:
   with sync_playwright() as p:
-    b = p.chromium.launch(); ctx = b.new_context(); route(ctx); errs = []
+    b = p.chromium.launch(); ctx = b.new_context(); route(ctx, upd=True); errs = []
     newest = {'v': ver}
     ctx.route('**/version.json*', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(newest)))
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))

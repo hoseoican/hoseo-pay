@@ -24,7 +24,7 @@ const dbNameNorm = n =>
 const dbMail = name => 'pay.' + dbHex(dbTE.encode(dbNameNorm(name))).slice(0, 56) + '@' + DB_MAIL_DOMAIN;
 const dbPwOf = async (name, pw) => 'hp1.' + (await dbSha(`hoseo-pay|${DB.cfg.url}|${dbNameNorm(name)}|${pw}`));
 const dbRpc = (fn, args = {}, auth = true) => dbFetch('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(args) }, auth);
-const dbBizList = () => [...document.querySelectorAll('#bizSel input')].map(r => ({ k: r.value, n: r.parentNode.textContent.trim() }));
+const dbBizList = () => BIZ.map(x => ({ k: x.key, n: x.name + (x.on ? '' : ' (종료)') })); // 사업 설정표(00b)
 const dbBizText = m =>
   m.role === 'admin'
     ? '전체'
@@ -207,13 +207,8 @@ async function dbStart() {
 }
 // 접근할 수 없는 사업은 사업 선택 줄에서 숨김(로그인 전에는 모두 보임 — 이 PC의 자료만 다룸)
 function dbBizAllow() {
-  let first = '';
-  document.querySelectorAll('#bizSel label').forEach(l => {
-    const k = l.querySelector('input').value,
-      ok = !DB.me || dbCan(k);
-    l.hidden = !ok;
-    if (ok && !first) first = k;
-  });
+  bizSelDraw(); // 00b: 접근할 수 있는 사업만 그림
+  const first = (BIZ.find(x => x.on && dbCan(x.key)) || BIZ.find(x => dbCan(x.key)) || {}).key;
   if (DB.me && first && !dbCan(biz) && typeof setBiz === 'function') setBiz(first);
   $('roBand').hidden = !(DB.me && DB.me.role === 'viewer');
 }
@@ -287,9 +282,7 @@ function gateHide() {
 }
 // 왼쪽 면: 사업 · 버전
 function gateDraw() {
-  $('gateBiz').innerHTML = dbBizList()
-    .map(b => `<span>${escA(b.n.replace(/\s*\(.*\)$/, ''))}</span>`)
-    .join('');
+  $('gateBiz').innerHTML = [...new Set(BIZ.filter(x => x.on).map(x => x.group || x.name))].map(g => `<span>${escA(g)}</span>`).join(''); // 진행 중인 사업의 묶음
   $('gateVer').textContent = '버전 ' + APP_VERSION;
 }
 
@@ -448,7 +441,7 @@ function accDraw() {
   $('dbState').textContent = sub;
   $('dbBtn').title = DB.bad ? t : me ? `${me.name} · ${DB_ROLE[me.role]} · 접근 사업: ${dbBizText(me)}` : '';
   $('dbBtn').setAttribute('aria-haspopup', me ? 'menu' : 'dialog');
-  $('accStaff').hidden = !(me && me.role === 'admin' && on);
+  $('accStaff').hidden = $('accBiz').hidden = !(me && me.role === 'admin' && on);
   $('accPw').hidden = !on;
   $('dbBtn').classList.toggle('off', !!DB.offline);
   $('accSync').textContent = DB.offline ? '다시 연결' : '지금 동기화';
@@ -473,6 +466,7 @@ function accMenu(open) {
 const ACC_ACT = {
   pw: () => pwOpen(false),
   staff: () => stOpen(),
+  biz: () => bmOpen(),
   sync: () => (DB.offline ? dbReconnect() : dbSync(true)),
   cfg: () => dbCfgOpen(),
   upd: () => updListOpen(),

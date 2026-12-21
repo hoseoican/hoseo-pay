@@ -552,7 +552,7 @@ async function gianTidyOpen(preset) {
   const ymsTxt = o => (o.yms.size ? srMonths([...o.yms]) : '–');
   const d = dlgGet('tmDlg');
   d.classList.add('tidy');
-  const bizName = biz === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육';
+  const bizName = bizCfg().name;
   d.innerHTML = `<h3>기안 정리 <small>${esc(bizName)} · 강사료</small></h3>
     <p class="td-sub">같은 기안을 체크하고 남길 이름을 고르면 처리 현황 기록·수기 수업·강사 명부·엑셀 파일이 한 기안으로 합쳐집니다.</p>
     <input type="search" id="tdQ" placeholder="기안 이름 찾기 (예: 월봉, 여름방학)" autocomplete="off">

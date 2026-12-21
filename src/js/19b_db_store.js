@@ -7,6 +7,7 @@
        hs|사업|구분|연월|기안  그 달 한 기안의 명세(spec)·직접 완료 표시(done)·보험료 제외(noIns)
        ht|이름|사업        처리 현황의 사업별 설정(alias·period·budget·rowMove), ht|이름 = 그 밖
        tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
+       bz|list            사업 설정표(00b) — 사업 구분 '@cfg' = 모든 직원이 읽고 관리자만 씀(19a)
        sg|사업|해시        강사 명부의 서명 그림 하나(기안에는 'sg:해시'만 남김 — 강사가 많은 기안도 한 행에 들어가게, 같은 서명은 한 번만).
                           내용이 같으면 이름도 같아 바뀌는 일이 없으므로 표시 rev = 'sg', 지우거나 미리 받지 않고 기안을 받을 때 필요한 것만 꺼냄(dbsSigFill)
      월별 지급 이력의 저장 파일 내용('hf:')은 올리지 않음(파일 이름 기록만)
@@ -20,7 +21,7 @@
    ===================================================================== */
 const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6, sigMin: 1000 };
 const dbsIsSig = key => key.slice(0, 3) === 'sg|';
-const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl)$/.test(k) || /^dbuf:/.test(k);
+const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList)$/.test(k) || /^dbuf:/.test(k);
 const dbsId = async key => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('st|' + key)));
 const dbsRev = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const dbsHash = async o => dbSha(dbStable(o));
@@ -70,6 +71,7 @@ const DBS_BY_BIZ = ['alias', 'period', 'budget', 'rowMove']; // 처리 현황에
 // 단위의 사업 구분('' = 공용: 대량청구 양식 · 사업별이 아닌 설정)
 function dbsBiz(key, o) {
   const p = key.split('|');
+  if (p[0] === 'bz') return '@cfg';
   if (p[0] === 'ws' || p[0] === 'dr') return (o && o.biz) || 'nb';
   if (p[0] === 'hg' || p[0] === 'hs') return p[1];
   return p[2] || '';
@@ -109,6 +111,9 @@ async function dbsLocal() {
         await put('hs|' + gk + '|' + gian, { spec: (specs || {})[gian], done: (done || {})[gian], noIns: (noIns || {})[gian] });
     }
   }
+  // 사업 설정표(관리자가 고친 적이 있을 때만)
+  const bl = await get('bizList');
+  if (Array.isArray(bl) && bl.length) await put('bz|list', bl);
   // 양식
   const pt = await get('payTemplate');
   if (pt && pt.buf) await put('tp|pay', pt);
@@ -157,6 +162,7 @@ function dbsLabel(key, o) {
   if (kind === 'hg') return `처리 현황 ${dbsGk(key).split('|')[2]} 파일 기록`;
   if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
   if (kind === 'sg') return '강사 서명';
+  if (kind === 'bz') return '사업 설정표';
   if (kind === 'ht')
     return (
       '처리 현황 설정(' +
@@ -279,6 +285,7 @@ async function dbsApply(list) {
     hw = { ...((await get('hwpOutTpl')) || {}) },
     touched = new Set(),
     bufs = [];
+  let bzList = null;
   let pt;
   H.groups = H.groups || {};
   const grp = gk => {
@@ -330,6 +337,8 @@ async function dbsApply(list) {
       const g = grp(dbsGk(key)),
         gian = dbsGian(key);
       ['spec', 'done', 'noIns'].forEach(f => setOrDel(g, f === 'spec' ? 'specs' : f, gian, v ? v[f] : null));
+    } else if (kind === 'bz') {
+      if (v) bzList = v;
     } else if (key === 'tp|pay') pt = v;
     else if (kind === 'tp') {
       if (v) hw[key.slice(6)] = v;
@@ -358,6 +367,10 @@ async function dbsApply(list) {
       if (!(g.files || []).length && !some(g.specs) && !some(g.done) && !some(g.noIns) && !g.spec) delete H.groups[gk];
     });
     await idb.set('payHist', H, true);
+  }
+  if (bzList) {
+    await idb.set('bizList', bzList, true);
+    bizSetList(bzList, false);
   }
   if (touched.has('tp|pay')) await (pt ? idb.set('payTemplate', pt, true) : idb.del('payTemplate', true));
   if ([...touched].some(k => /^tp\|hw/.test(k))) await idb.set('hwpOutTpl', hw, true);

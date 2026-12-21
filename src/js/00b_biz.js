@@ -1,0 +1,115 @@
+/* =====================================================================
+   사업 설정표: 사업마다 달라지는 것을 한곳에 (화면 곳곳에서 biz === 'aisw' 로 나누던 것을 bizCfg()로)
+   - 기본 두 사업(nb = 앵커늘봄학교 고도화 1권역, aisw = AISW교육센터)은 BIZ_BASE, 관리자가 고친 값 · 새로 만든 사업은 bizList(IndexedDB, 서버 동기화 19b 'bz|list')
+   - 자료의 사업 열쇠(nb · aisw · 새 사업 b…)는 바꾸지 않음 — 이름 · 설정만 여기서 바꿈
+   - 문구 안의 {연도}는 지금 달의 연도(bizText)
+   - 사업 관리 화면은 19f_bizmgr.js
+   ===================================================================== */
+const BIZ_FIELDS = {
+  group: '묶음',
+  name: '이름',
+  full: '정식 명칭',
+  word: '파일 · 제목에 쓰는 짧은 이름',
+  appLec: '지급신청서 제목(강사료)',
+  appFee: '지급신청서 제목(자문료)',
+  payFmt: '대량청구 청구내역 서식(강사료)',
+  payFeeFmt: '대량청구 청구내역 서식(자문료)',
+  acqHead: '집행현황(취득신고) 제목 앞말',
+  org: '지급신청서 소속 기본값'
+};
+const BIZ_BASE = {
+  nb: {
+    key: 'nb',
+    group: '초등돌봄·교육',
+    name: '앵커늘봄학교 고도화 1권역',
+    full: '앵커늘봄학교 고도화 1권역',
+    word: '초등돌봄·교육',
+    ways: { xls: true, man: true, app: true },
+    app: false, // 강사료 자료를 주로 한글 지급신청서로 받는가(지급신청서 자료를 먼저 적용)
+    ins: true, // 산재 · 고용보험 공제
+    mark: 'O', // 지급신청서 비고 확인 표시
+    appLec: '(2차년도)앵커 늘봄학교 고도화 방과후강사 인건비 지급 신청서', // 사업명 「앵커 늘봄학교 고도화」는 고유명사
+    appFee: '(2차년도)앵커 늘봄학교 고도화 자문료 지급 신청서',
+    payFmt: '<25.P4C.25.N2>_{지출일}_앵커늘봄_외부인건비(지자체)_{월}월_{이름}({학급}_2학기)',
+    payFeeFmt: '<25.P4C.25.N2>_{지출일}_앵커늘봄_자문료(지자체)_{월}월_{이름}',
+    acqHead: '초등돌봄·교육 방과후학교',
+    org: '프리랜서',
+    hwpTag: '', // 개인별 한글 신청서 「내용」의 사업 이름을 바꿀 말(빈칸 = 양식 그대로)
+    logo: 'nb',
+    on: true,
+    order: 10
+  },
+  aisw: {
+    key: 'aisw',
+    group: 'AISW교육센터',
+    name: 'AISW교육센터',
+    full: 'AISW교육센터',
+    word: 'AISW교육센터',
+    ways: { xls: true, man: true, app: true },
+    app: true,
+    ins: false,
+    mark: '○',
+    appLec: '{연도}년 디지털새싹 강사 인건비 지급 신청서',
+    appFee: '{연도}년 디지털새싹 자문료 지급 신청서',
+    payFmt: '{연도}년 디지털새싹 {월}월 외부강사료',
+    payFeeFmt: '{연도}년 디지털새싹 {월}월 자문료',
+    acqHead: '디지털새싹',
+    org: '',
+    hwpTag: '디지털새싹',
+    logo: 'aisw',
+    on: true,
+    order: 90
+  }
+};
+// 처음 쓰는 사업 설정표: 기본 두 사업 + 초등돌봄·교육 세부 사업 두 개(1권역 설정을 복사해 이름만 바꿈 — 관리자가 사업 관리에서 고침)
+const BIZ_SEED = [
+  { from: 'nb', key: 'vac', name: '방학집중형', full: '2026년 초등학교 방과후 프로그램 공급사업(방학집중형)', word: '방학집중형', order: 20 },
+  { from: 'nb', key: 'rural', name: '소외지역형', full: '2027년 초등학교 방과후 프로그램 공급사업(소외지역형)', word: '소외지역형', order: 30 }
+];
+// 사업 설정표 = 저장해 둔 목록(없으면 기본) — 화면이 바로 쓸 수 있게 localStorage에도 사본(bizListC), 원본은 IndexedDB 'bizList'
+function bizSeed() {
+  return [BIZ_BASE.nb, ...BIZ_SEED.map(({ from, ...s }) => ({ ...JSON.parse(JSON.stringify(BIZ_BASE[from])), hwpTag: '', ...s })), BIZ_BASE.aisw];
+}
+function bizNorm(list) {
+  const out = (Array.isArray(list) && list.length ? list : bizSeed()).map(x => {
+    const base = BIZ_BASE[x.key] || BIZ_BASE.nb;
+    return { ...base, ...x, ways: { ...base.ways, ...(x.ways || {}) } };
+  });
+  ['nb', 'aisw'].forEach(k => out.some(x => x.key === k) || out.push({ ...BIZ_BASE[k] })); // 기본 두 사업은 지울 수 없음
+  return out.sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+let BIZ = bizNorm(lsJson('bizListC'));
+const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ[0];
+const bizApp = (b = biz) => !!bizCfg(b).app; // 강사료 자료를 주로 지급신청서로(예전 biz === 'aisw' 자리)
+const bizText = t => String(t || '').replace(/\{연도\}/g, typeof aiswYM === 'function' ? aiswYM().y : new Date().getFullYear());
+const bizOk = b => BIZ.some(x => x.key === b);
+// 처리 방식(사업 관리에서 고름): 자료 등록 단계 막대 · 왼쪽 「자료 등록」이 고른 방식만. 자문료는 늘 지급신청서 등록(자문료는 수기 입력이 없음)
+const bizWayOk = m => (m === 'hwp' ? isFee() || bizCfg().ways.app : m === 'edit' || m === 'ros' ? !isFee() && bizCfg().ways.man : true);
+function bizSetList(list, save = true) {
+  BIZ = bizNorm(list);
+  lsSetJson('bizListC', BIZ);
+  if (save) return idb.set('bizList', BIZ);
+}
+// 왼쪽 「사업 구분」: 묶음별로, 종료된 사업은 접어 둠
+function bizSelDraw() {
+  let me = null; // 19c가 아직 안 읽혔으면(시작 순서) 거르지 않음
+  try {
+    me = DB.me;
+  } catch (e) {}
+  const can = x => !me || dbCan(x.key), // 로그인했으면 접근할 수 있는 사업만
+    live = BIZ.filter(x => x.on && can(x)),
+    ended = BIZ.filter(x => !x.on && can(x)),
+    groups = [...new Set(live.map(x => x.group || ''))];
+  const lab = x =>
+    `<label${x.key === biz ? ' class="on"' : ''}><input type="radio" name="biz" value="${esc(x.key)}"${x.key === biz ? ' checked' : ''}>${esc(x.name)}</label>`;
+  $('bizSel').innerHTML =
+    groups
+      .map(g => {
+        const items = live.filter(x => (x.group || '') === g);
+        return (g && items.some(x => x.name !== g) ? `<span class="bz-g">${esc(g)}</span>` : '') + items.map(lab).join(''); // 묶음 이름 = 사업 이름 하나뿐이면 제목 생략
+      })
+      .join('') +
+    (ended.length
+      ? `<details class="bz-end"${ended.some(x => x.key === biz) ? ' open' : ''}><summary>종료된 사업 ${ended.length}개</summary>${ended.map(lab).join('')}</details>`
+      : '');
+}

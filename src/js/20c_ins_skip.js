@@ -4,7 +4,7 @@
    - insOn() 하나로 판단 → 일괄등록 표·저장 파일·인력 등록·처리 현황 기록이 모두 따라감
    - 같은 달 다른 기안의 보험료 합산(보험료 집계 「합산」·처리 현황 명세)에서도 이 기안 금액은 뺌
    ===================================================================== */
-const insBiz = () => biz !== 'aisw'; // 사업 자체가 산재·고용보험 공제 대상인가 (AISW는 아님)
+const insBiz = () => bizCfg().ins; // 사업 자체가 산재·고용보험 공제 대상인가 (사업 설정표 00b — AISW는 아님)
 function insSkipOf(b, ym, gk) {
   const g = HIST && HIST.groups && HIST.groups[histKey(b, 'lec', ym)];
   return !!(g && g.noIns && g.noIns[gk || '']);

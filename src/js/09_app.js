@@ -23,7 +23,7 @@ function appDefaults() {
 }
 let appPart = 'lec'; // 지급 구분(모든 화면 공통): lec = 강사료, fee = 자문료(지급신청서의 지급구분 ☑ 가 강사료가 아닌 것)
 const isFee = () => appPart === 'fee';
-const bizName = () => (biz === 'aisw' ? 'AISW교육센터' : '초등돌봄·교육');
+const bizName = () => bizCfg().name;
 const FEE_MODES = ['stat', 'hwp', 'pay', 'app', 'reg']; // 자문료에서 쓰는 화면
 const kindApps = () => curApps().filter(a => !!a.fee === isFee());
 function feePeopleNow() {
@@ -36,7 +36,7 @@ function feePeopleNow() {
 const appTitleKey = () => bk(appPart === 'fee' ? 'appFeeTitle' : 'appTitle');
 function appTitleDef() {
   if (appPart !== 'fee') return appDef().title;
-  return biz === 'aisw' ? `${aiswYM().y}년 디지털새싹 자문료 지급 신청서` : '(2차년도)앵커 늘봄학교 고도화 자문료 지급 신청서'; // 사업명 「앵커 늘봄학교 고도화」는 고유명사
+  return bizText(bizCfg().appFee); // 사업 설정표(00b)
 }
 // 예전 기본 제목이 그대로 기억돼 있으면 지금 기본 제목으로 (직접 고친 제목은 그대로)
 const APP_OLD_TITLES = {
@@ -351,10 +351,9 @@ function renderApp() {
   if (!wb && !isFee()) {
     paper.innerHTML = '';
     msg.style.color = '';
-    msg.textContent =
-      biz === 'aisw'
-        ? '「지급신청서 등록」 메뉴에 인건비 지급 신청서(.hwpx·.hwp)를 넣으세요.'
-        : '강사료 엑셀 파일을 맨 위 칸에 불러오세요(또는 「수기 입력」·「지급신청서 등록」에서 자료 적용).';
+    msg.textContent = bizApp()
+      ? '「지급신청서 등록」 메뉴에 인건비 지급 신청서(.hwpx·.hwp)를 넣으세요.'
+      : '강사료 엑셀 파일을 맨 위 칸에 불러오세요(또는 「수기 입력」·「지급신청서 등록」에서 자료 적용).';
     return;
   }
   const built = buildAppRows();
@@ -387,7 +386,7 @@ function renderApp() {
       .join('')}
       <tr class="sum"><td class="c" colspan="11">합계 (${rows.length}${srcHwp ? '건' : '명'})</td><td class="num">${won(tot)}</td></tr></tbody></table>
     <div style="text-align:center;margin-top:12px;line-height:1.9">위와 같이 인건비 지급 신청서를 제출합니다.<br>${esc(appDateText())}<br>${esc($('appBoss').value)}</div>
-    <div class="hint tip" tabindex="0" style="margin-top:6px">비고는 모두 「${biz === 'aisw' ? '○' : 'O'}」 · ${srcHwp ? '신청서 1건당 1줄 · 지급금액 = 신청서 금액' : '지급금액 = 청구액(차감 반영)'}<i class="ti">i</i><span class="tipbody">비고(인건비신청서·개인정보동의서)는 모두 「${biz === 'aisw' ? '○' : 'O'}」로 들어갑니다. ${srcHwp ? '한글 신청서 자료는 신청서 1건마다 한 줄씩(이름순) 들어가고, 소속·내용·산출근거는 신청서에 적힌 대로 가져옵니다. 강사 인적사항·월별 출강 내역에서 체크를 해제한 사람·수업은 빠집니다.' : '지급금액은 강사 정보의 청구액(차감 반영)이 숫자로 들어갑니다.'}</span></div>`;
+    <div class="hint tip" tabindex="0" style="margin-top:6px">비고는 모두 「${bizCfg().mark}」 · ${srcHwp ? '신청서 1건당 1줄 · 지급금액 = 신청서 금액' : '지급금액 = 청구액(차감 반영)'}<i class="ti">i</i><span class="tipbody">비고(인건비신청서·개인정보동의서)는 모두 「${bizCfg().mark}」로 들어갑니다. ${srcHwp ? '한글 신청서 자료는 신청서 1건마다 한 줄씩(이름순) 들어가고, 소속·내용·산출근거는 신청서에 적힌 대로 가져옵니다. 강사 인적사항·월별 출강 내역에서 체크를 해제한 사람·수업은 빠집니다.' : '지급금액은 강사 정보의 청구액(차감 반영)이 숫자로 들어갑니다.'}</span></div>`;
   paper.querySelectorAll('input[data-org]').forEach(el =>
     el.addEventListener('change', () => {
       const v = el.value.trim(),
@@ -408,7 +407,7 @@ async function exportApp() {
   await xgReady(); // 다른 기안과 함께 지급할 금액을 다 읽은 뒤(22b)
   if (!wb && !isFee()) {
     alert(
-      biz === 'aisw'
+      bizApp()
         ? '「지급신청서 등록」 메뉴에 인건비 지급 신청서(.hwpx·.hwp)를 먼저 넣으세요.'
         : '강사료 엑셀 파일을 먼저 불러오세요(또는 「수기 입력」·「지급신청서 등록」에서 자료 적용).'
     );
@@ -437,7 +436,7 @@ async function exportApp() {
       ].forEach(([c, w]) => {
         sx = sx.replace(new RegExp(`(<col min="${c}" max="${c}" width=")[^"]+`), (m, a) => a + w);
       });
-    const okMark = biz === 'aisw' ? '○' : 'O';
+    const okMark = bizCfg().mark;
     const first = 8,
       last = first + rows.length - 1;
     const istr = (ref, st, t) =>

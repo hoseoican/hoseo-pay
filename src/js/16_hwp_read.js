@@ -4,16 +4,14 @@
    (자료 이름이 aisw 인 것은 처음 AISW용으로 만들었기 때문 — 지금은 두 사업 공통)
    ===================================================================== */
 function bk(k) {
-  return biz === 'aisw' ? k + '_aisw' : k;
-} // 사업별로 따로 기억하는 설정 이름
-function payFmtDef() {
-  return biz === 'aisw' ? '{연도}년 디지털새싹 {월}월 외부강사료' : PAY_FMT_DEFAULT;
-}
-function payFeeFmtDef() {
-  return biz === 'aisw' ? '{연도}년 디지털새싹 {월}월 자문료' : '<25.P4C.25.N2>_{지출일}_앵커늘봄_자문료(지자체)_{월}월_{이름}';
-}
+  return biz === 'nb' ? k : k + '_' + biz;
+} // 사업별로 따로 기억하는 설정 이름(1권역은 예전 이름 그대로)
+// 사업마다 다른 기본값은 사업 설정표(00b bizCfg)에서
+const payFmtDef = () => bizText(bizCfg().payFmt);
+const payFeeFmtDef = () => bizText(bizCfg().payFeeFmt);
 function appDef() {
-  return biz === 'aisw' ? { title: `${aiswYM().y}년 디지털새싹 강사 인건비 지급 신청서`, fmt: APP_DEF.fmt, org: '', boss: APP_DEF.boss } : APP_DEF;
+  const c = bizCfg();
+  return { title: bizText(c.appLec), fmt: APP_DEF.fmt, org: c.org, boss: APP_DEF.boss };
 }
 function aiswYM() {
   const m = /^(\d{4})-(\d{2})$/.exec(aisw.ym || '');
@@ -837,7 +835,7 @@ function applyAisw() {
     noteMemo = {};
     lastSig = b.sig;
   }
-  loadedFname = `${y}년 ${m}월 ${biz === 'aisw' ? '디지털새싹' : '초등돌봄·교육'} 강사료.xlsx`;
+  loadedFname = `${y}년 ${m}월 ${bizCfg().word} 강사료.xlsx`;
   singleText = `지급신청서 자료 (${y}년 ${m}월 · 신청서 ${b.n}건 · 강사 ${b.people.length}명${b.nFee ? ` · 자문료 ${b.feePeople.length}명(자문료 탭)` : ''}) — 적용 중`;
   $('sheet').innerHTML = wb.SheetNames.map(s => `<option>${s}</option>`).join('');
   defaultTitles();
@@ -877,7 +875,7 @@ function refreshAisw() {
 }
 // 다른 탭으로 갈 때: 신청서 자료를 쓰는 중이거나 불러온 엑셀이 없으면 신청서 자료로 작업
 function hwpUsable() {
-  return curApps().some(a => biz === 'aisw' || !a.fee);
+  return curApps().some(a => bizApp() || !a.fee);
 } // 강사료 표로 만들 신청서가 있는지 (초등돌봄·교육은 자문료만 있으면 아님)
 function maybeApplyAisw() {
   if (aiswLoaded && (srcHwp || !wb) && hwpUsable()) applyAisw();

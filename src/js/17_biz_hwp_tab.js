@@ -1,4 +1,14 @@
 /* --- 사업 전환 --- */
+// 자료 등록 화면이 이 사업에서 쓰지 않는 처리 방식이면(사업 관리 00b · 19f) 쓰는 방식으로
+function bizWayFix() {
+  if (!isReg(mode) || bizWayOk(mode)) return;
+  const m = ['edit', 'hwp'].find(bizWayOk);
+  const r = m && document.querySelector(`#modes input[value="${m}"]`);
+  if (r) {
+    r.checked = true;
+    r.dispatchEvent(new Event('change'));
+  }
+}
 function syncBizUI() {
   document.querySelectorAll('#bizSel label').forEach(l => {
     const r = l.querySelector('input');
@@ -13,7 +23,7 @@ function loadBizFields() {
     $('payFeeFmt').value = lsGet(bk('payFeeFmt'), payFeeFmtDef()) || payFeeFmtDef();
   }
   if (appInit) loadAppFields();
-  $('allIns').checked = $('allAcq').checked = biz !== 'aisw'; // AISW는 보험료·취득신고를 기본으로 빼 둠(다시 체크 가능)
+  $('allIns').checked = $('allAcq').checked = bizCfg().ins; // 보험료 공제를 안 하는 사업은 보험료·취득신고를 기본으로 빼 둠(다시 체크 가능)
 }
 function setBiz(b) {
   if (b === biz) return;
@@ -46,7 +56,7 @@ function setBiz(b) {
     draftOpen(back.id);
     return;
   } // 돌아오면 그 사업에서 열던 엑셀 기안을 다시
-  if (b === 'aisw') {
+  if (bizApp()) {
     if (curApps().length && (wasHwp || srcInternal || !wb)) applyAisw();
   } else {
     if (!wb && hwpUsable()) applyAisw();
@@ -58,13 +68,16 @@ function setBiz(b) {
     if (p) $('sheet').value = p;
     loadNote();
   }
+  bizWayFix();
   updateDropText();
   render();
   if (!wb && (mode === 'info' || mode === 'days')) {
-    showMsg(biz === 'aisw' ? '「지급신청서 등록」 메뉴에 인건비 지급 신청서(.hwpx·.hwp)를 넣으세요.' : '강사료 엑셀 파일을 업로드하세요.');
+    showMsg(bizApp() ? '「지급신청서 등록」 메뉴에 인건비 지급 신청서(.hwpx·.hwp)를 넣으세요.' : '강사료 엑셀 파일을 업로드하세요.');
   }
 }
-document.querySelectorAll('#bizSel input').forEach(r => r.addEventListener('change', () => setBiz(r.value)));
+$('bizSel').addEventListener('change', e => {
+  if (e.target.name === 'biz') setBiz(e.target.value);
+}); // 사업 목록은 사업 설정표로 다시 그리므로(00b bizSelDraw) 한곳에서 받음
 
 /* --- 「지급신청서 등록」 탭 화면 --- */
 let hwList = [];
@@ -219,9 +232,10 @@ onPaper('click', 'button[data-hw="del"]', 'hwp', b => {
   render();
 });
 // 시작할 때: 지난번에 쓰던 사업과 저장해 둔 신청서 자료
-biz = lsGet('biz', 'nb') === 'aisw' ? 'aisw' : 'nb';
+biz = bizOk(lsGet('biz', 'nb')) ? lsGet('biz', 'nb') : 'nb';
+bizSelDraw();
 syncBizUI();
-if (biz === 'aisw') {
+if (!bizCfg().ins) {
   $('allIns').checked = false;
   $('allAcq').checked = false;
 }

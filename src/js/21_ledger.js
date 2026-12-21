@@ -809,7 +809,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   if (t.dataset.go) {
     const m = t.dataset.go;
     if (m !== 'hwp' && m !== 'edit') {
-      if (biz === 'aisw' || srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw();
+      if (bizApp() || srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw();
       else maybeApplyInternalJump();
     }
     setMode(m);

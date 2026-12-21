@@ -2,7 +2,7 @@
    Supabase 초기 설정 SQL (연결 설정 창의 [초기 설정 SQL 복사] — SQL Editor에서 한 번 실행, 다시 실행해도 자료는 그대로)
    - 표: pay_staff(직원·역할·접근 사업) · pay_apps(신청서) · pay_cvs(강사 이력) · pay_store(작업 자료) · pay_meta(암호 문구 확인용)
    - 권한(RBAC)은 서버가 지킴: 직원 목록에 있고(active) 초기 비밀번호를 바꾼 사람만 자료를 읽음, 쓰기는 관리자·담당자만,
-     행의 사업 구분(biz)이 그 직원의 접근 사업에 있어야 함(관리자는 전체, biz = '' 는 공용)
+     행의 사업 구분(biz)이 그 직원의 접근 사업에 있어야 함(관리자는 전체, biz = '' 는 공용, '@…'(사업 설정표 '@cfg')는 모두 읽고 관리자만 씀)
    - 가입은 누구나 할 수 있지만(프로그램 안에서 계정을 만들려면 필요) 직원 목록에 없는 계정은 아무것도 못 함
    - 직원 목록은 함수로만 바꿈(관리자만): pay_staff_add · pay_staff_set · pay_staff_reset. 첫 관리자는 목록이 비었을 때 pay_claim_admin
    - 시험: tests/t_dbsql.py (PGlite로 이 SQL을 실제로 실행해 역할별 읽기·쓰기를 확인)
@@ -47,11 +47,11 @@ create or replace function public.pay_admin() returns boolean
 create or replace function public.pay_read(b text) returns boolean
   language sql stable security definer set search_path = '' as
   $$ select exists (select 1 from public.pay_staff s where s.uid = auth.uid() and s.active and not s.must_change
-       and (s.role = 'admin' or coalesce(b, '') = '' or b = any (s.biz))) $$;
+       and (s.role = 'admin' or coalesce(b, '') = '' or b like '@%' or b = any (s.biz))) $$;
 create or replace function public.pay_write(b text) returns boolean
   language sql stable security definer set search_path = '' as
   $$ select exists (select 1 from public.pay_staff s where s.uid = auth.uid() and s.active and not s.must_change
-       and (s.role = 'admin' or (s.role = 'editor' and (coalesce(b, '') = '' or b = any (s.biz))))) $$;
+       and (s.role = 'admin' or (s.role = 'editor' and b not like '@%' and (coalesce(b, '') = '' or b = any (s.biz))))) $$;
 
 -- 직원 목록이 비었는가(첫 관리자 등록 안내용 — 로그인 전에도 물어볼 수 있음)
 create or replace function public.pay_setup_open() returns boolean

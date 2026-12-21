@@ -57,6 +57,15 @@ out.vwIns = await as(U.vw, `insert into public.pay_store (id, rev, biz, secret) 
 out.vwUpd = await as(U.vw, `update public.pay_store set secret = 'y' where id = 'n1'`);
 out.vwDel = await as(U.vw, `delete from public.pay_store where id = 'n1'`);
 out.vwMeta = await as(U.vw, 'select * from public.pay_meta');
+// 사업 설정표('@cfg'): 직원 누구나 읽고, 관리자만 씀
+out.cfgAdm = await as(U.adm, `insert into public.pay_store (id, rev, biz, secret) values ('cfg', 'r', '@cfg', 'x')`);
+out.cfgEdRead = await as(U.ed, `select * from public.pay_store where biz = '@cfg'`);
+out.cfgVwRead = await as(U.vw, `select * from public.pay_store where biz = '@cfg'`);
+out.cfgOutRead = await as(U.out, `select * from public.pay_store where biz = '@cfg'`);
+out.cfgEdUpd = await as(U.ed, `update public.pay_store set secret = 'y' where id = 'cfg'`);
+out.cfgEdIns = await as(U.ed, `insert into public.pay_store (id, rev, biz, secret) values ('cfg2', 'r', '@cfg', 'x')`);
+out.cfgAdmUpd = await as(U.adm, `update public.pay_store set secret = 'y' where id = 'cfg'`);
+await as(U.adm, `delete from public.pay_store where id = 'cfg'`);
 // 목록에 없는 계정(가입만 한 사람): 아무것도 못 함
 out.outRead = await as(U.out, 'select * from public.pay_store');
 out.outIns = await as(U.out, `insert into public.pay_store (id, rev, biz, secret) values ('z', 'r', '', 'x')`);
