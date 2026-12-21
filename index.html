@@ -1117,6 +1117,14 @@
         <button type="submit" id="lgGo" class="lg-go">로그인</button>
         <p class="gate-help">비밀번호를 잊었으면 관리자에게 초기화를 요청하세요 · <button type="button" class="linkbtn" id="lgCfg">연결 설정</button></p>
       </form>
+      <form id="lkForm" novalidate hidden>
+        <h2 class="gate-h">이 PC 자료 열기</h2>
+        <p class="gate-p" id="lkNote">이 PC의 자료는 잠겨 있습니다. 이 계정으로 이 PC 자료를 처음 열거나 비밀번호가 바뀌었으면, 연결 설정 때 정한 <b>암호 문구</b>를 한 번 넣어 주세요. 다음부터는 로그인만 하면 열립니다.</p>
+        <div class="fld"><label for="lkPass">암호 문구</label><div class="pwbox"><input type="password" id="lkPass" autocomplete="off"><button type="button" class="eye" data-eye="lkPass" aria-pressed="false" aria-label="보기">보기</button></div></div>
+        <p id="lkErr" class="lg-err" role="alert"></p>
+        <button type="submit" id="lkGo" class="lg-go">열기</button>
+        <p class="gate-help"><button type="button" class="linkbtn" id="lkBack">로그인으로 돌아가기</button></p>
+      </form>
       <form id="pwForm" novalidate hidden>
         <h2 class="gate-h" id="pwTitle">새 비밀번호 정하기</h2>
         <p class="gate-p" id="pwNote"></p>
@@ -1545,7 +1553,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.21-10';
+const APP_VERSION = '2026.12.21-11';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -12331,6 +12339,7 @@ if (!bizCfg().ins) {
   $('allIns').checked = false;
   $('allAcq').checked = false;
 }
+if (LK.wrapped && !LK.key) setTimeout(dbStart); // 잠긴 PC(07a), 모든 파일을 읽은 뒤: 저장 자료가 로그인 뒤에 열리므로 로그인 화면부터
 idb
   .get('aiswData')
   .then(v => {
@@ -15332,13 +15341,15 @@ async function dbCfgSave() {
     return bad('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요');
   if (pass.length < 8) return bad('암호 문구는 8자 이상으로 정하세요');
   if (!window.crypto || !crypto.subtle) return bad('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)');
-  const changed = DB.cfg && (DB.cfg.url !== url || lsGet('dbPass', '') !== pass);
+  if (LK.wrapped && !LK.key && !(await lkTryPass(pass))) return bad('이 PC 자료를 잠근 암호 문구와 다릅니다 — 처음 정한 암호 문구를 넣으세요');
+  const changed = DB.cfg && (DB.cfg.url !== url || lkSecGet('dbPass') !== pass);
   busyBtn($('dbSave'));
   try {
     DB.cfg = { url, key };
     await dbKeys(pass, url);
     lsSet('dbCfg', JSON.stringify(DB.cfg));
-    lsSet('dbPass', pass);
+    await lkSecPut('dbPass', pass);
+    if (LK.wrapped) await lkSetPass(pass); // 잠긴 자료를 여는 암호 문구도 새 값으로
     if (changed) dbSignOut();
     dbStatus('연결 설정을 저장했습니다');
     if (DB.ses && DB.me) await dbEnter();
@@ -15398,7 +15409,7 @@ async function dbFirstAdmin(name, pw) {
 }
 async function dbLogin(name, pw) {
   name = dbNameNorm(name);
-  if (!DB.cfg || !DB.key) throw new Error('먼저 [연결 설정]을 하세요');
+  if (!DB.cfg || !DB.key) throw new Error(LK.wrapped && !LK.key ? '이 PC 자료가 잠겨 있습니다' : '먼저 [연결 설정]을 하세요');
   if (!name || !pw) throw new Error('이름과 비밀번호를 입력하세요');
   try {
     dbSetSes(await dbToken(name, pw));
@@ -15408,8 +15419,34 @@ async function dbLogin(name, pw) {
     if (open !== true || !(await dbFirstAdmin(name, pw))) throw e;
   }
   lgRemember(name);
+  await lkAfterLogin(name, pw);
   await dbEnter(pw);
   if (dbOn()) await lgOffSave(name, pw);
+}
+// 로그인한 뒤 잠금(07a): 잠근 PC면 이 직원의 비밀번호로도 열리게 · 그날 키 기억, 아직 안 잠근 PC면 처음 잠그기(확인 창 · 백업 먼저)
+async function lkAfterLogin(name, pw) {
+  if (LK.wrapped && LK.key) {
+    await lkAddUser(name, pw);
+    lkRemember(DB.keep);
+    return;
+  }
+  if (!lkNeed()) return;
+  const pass = lsGet('dbPass', '');
+  if (!pass) return;
+  if (
+    !confirm(
+      '이 PC의 자료를 로그인 비밀번호로 잠급니다(암호화).\n\n- 다음부터는 로그인해야 자료가 열립니다(「로그인 상태 유지」면 그날 자정까지 자동).\n- 다른 직원이 이 PC에서 처음 열 때는 암호 문구를 한 번 넣습니다.\n- 잠그기 전에 이 PC 자료 백업 파일을 한 번 내려받습니다.\n\n지금 잠글까요? (취소하면 다음 로그인 때 다시 묻습니다)'
+    )
+  )
+    return;
+  dbStatus('잠그는 중…');
+  try {
+    startDownload(await bkMake(), `강사료시스템_백업_${bkDay()}_잠그기전.zip`);
+  } catch (e) {
+    if (!confirm('백업 파일을 만들지 못했습니다: ' + (e.message || e) + '\n백업 없이 잠글까요?')) return;
+  }
+  const n = await lkEnable(name, pw, pass, DB.keep);
+  dbStatus(`이 PC 자료를 잠갔습니다(${n}개)`);
 }
 // 서버의 직원 목록에서 내 줄(없으면 null)
 async function dbMeLoad() {
@@ -15462,13 +15499,17 @@ function dbSignOut() {
   if (gateOn()) lgOpen();
 }
 // 시작할 때: 지난번 연결 · 로그인을 이어서. 로그인 상태가 남아 있으면 로그인 화면 없이 바로
+var dbStarted = false; // var: 17에서 먼저 부를 수 있음
 async function dbStart() {
+  if (dbStarted) return; // 잠긴 PC는 자료를 읽기 전에 먼저 부름(17) — 한 번만
+  dbStarted = true;
   DB.keep = lsGet('lgKeep', '1') === '1';
   try {
     DB.cfg = JSON.parse(lsGet('dbCfg', 'null'));
   } catch (e) {}
   DB.ses = dbSesLoad();
-  const pass = lsGet('dbPass', '');
+  await LK.auto; // 잠근 PC: 그날 키가 있으면 자동으로 풀림(07a)
+  const pass = lkSecGet('dbPass');
   if (DB.cfg) {
     $('dbUrl').value = DB.cfg.url;
     $('dbKey').value = DB.cfg.key;
@@ -15477,6 +15518,7 @@ async function dbStart() {
   gateDraw();
   if (!gateOn()) gateHide();
   accDraw();
+  if (DB.cfg && LK.wrapped && !LK.key) return gateOn() && lgOpen(); // 잠긴 PC: 로그인해야 자료가 열림
   if (!DB.cfg || !pass || !window.crypto || !crypto.subtle) return gateOn() && gateShow('gateSetup');
   try {
     await dbKeys(pass, DB.cfg.url);
@@ -15545,6 +15587,7 @@ async function pwSave() {
     });
     if (forced) await dbRpc('pay_pw_done');
     dbSetSes(await dbToken(name, a)); // 비밀번호를 바꾸면 예전 로그인 표가 끊길 수 있어 새로 받음
+    if (LK.key) await lkAddUser(name, a); // 잠근 PC: 새 비밀번호로 열리게(07a)
     if ($('pwDlg').open) $('pwDlg').close();
     showMsg('비밀번호를 바꿨습니다.');
     pwCurNow = '';
@@ -15562,7 +15605,7 @@ async function pwSave() {
 
 /* ---------- 로그인 화면(게이트) ---------- */
 const gateOn = () => !window.__TEST_NO_GATE;
-const GATE_VIEWS = ['gateBoot', 'gateSetup', 'lgForm', 'pwForm'];
+const GATE_VIEWS = ['gateBoot', 'gateSetup', 'lgForm', 'lkForm', 'pwForm'];
 function gateShow(view) {
   if (view === 'pwForm' && $('pwForm').parentNode !== $('gateBox')) $('gateBox').insertBefore($('pwForm'), $('gateOff'));
   GATE_VIEWS.forEach(id => ($(id).hidden = id !== view));
@@ -15666,7 +15709,7 @@ function lgRecentDraw() {
     .join('');
 }
 function lgOpen() {
-  if (!DB.cfg || !DB.key) return gateShow('gateSetup');
+  if (!DB.cfg || !(DB.key || LK.wrapped)) return gateShow('gateSetup');
   $('lgName').value = lsGet('lgLast', '');
   $('lgPw').value = '';
   $('lgKeep').checked = lsGet('lgKeep', '1') === '1';
@@ -15687,6 +15730,16 @@ async function lgSubmit(e) {
   busyBtn(b, '확인 중…');
   const op = perfStart('로그인');
   try {
+    if (LK.wrapped && !LK.key && !(await lkTryUser($('lgName').value, $('lgPw').value))) {
+      // 이 PC의 비밀번호로는 안 열림: 서버에서 비밀번호부터 확인(틀리면 「맞지 않습니다」, 연결 안 되면 오프라인 안내)
+      await dbToken(dbNameNorm($('lgName').value), $('lgPw').value);
+      // 맞는 비밀번호인데 안 열림 = 이 계정으로 처음 여는 PC · 다른 곳에서 비밀번호를 바꾼 계정 → 암호 문구로 한 번 열기
+      b.disabled = false;
+      b.textContent = '로그인';
+      perfEnd(op);
+      return lkFormOpen();
+    }
+    if (LK.wrapped && LK.key && !DB.key) await dbKeys(lkSecGet('dbPass'), DB.cfg.url);
     await dbLogin($('lgName').value, $('lgPw').value);
   } catch (err) {
     // 서버에 닿지 않음: 이 PC에서 마지막에 로그인한 직원이면 오프라인으로 열 수 있게
@@ -15773,6 +15826,10 @@ const ACC_ACT = {
     if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인해야 프로그램을 쓸 수 있습니다.')) return;
     dbStatus('로그아웃했습니다');
     dbSignOut();
+    if (LK.wrapped) {
+      lkForget(); // 잠근 PC: 다시 로그인해야 열림 — 화면에 남은 자료도 지우려고 다시 엶
+      setTimeout(() => location.reload(), 150);
+    }
   },
   forget: () => {
     if (
@@ -15781,6 +15838,8 @@ const ACC_ACT = {
       return;
     if (!confirm('다시 쓰려면 연결 설정을 처음부터 넣어야 합니다. 계속할까요?')) return;
     ['dbCfg', 'dbPass', 'lgLast', 'lgRecent', 'lgOff'].forEach(lsDel);
+    lkSecPut('dbPass', '');
+    lkForget();
     DB.cfg = DB.key = DB.mac = null;
     ['dbUrl', 'dbKey', 'dbPass'].forEach(id => ($(id).value = ''));
     dbStatus('이 PC의 연결 설정을 지웠습니다');
@@ -15939,6 +15998,28 @@ $('dbSqlCopy').addEventListener('click', async () => {
   }
 });
 $('lgForm').addEventListener('submit', lgSubmit);
+// 이 PC 자료 열기(암호 문구) → 열리면 같은 이름 · 비밀번호로 로그인을 이어서
+function lkFormOpen() {
+  $('lkPass').value = '';
+  lgErr('lkErr', '');
+  gateShow('lkForm');
+  $('lkPass').focus();
+}
+$('lkForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = $('lkGo'),
+    pass = $('lkPass').value;
+  if (!pass) return lgErr('lkErr', '암호 문구를 넣으세요', 'lkPass');
+  busyBtn(b, '여는 중…');
+  const ok = await lkTryPass(pass);
+  b.disabled = false;
+  b.textContent = '열기';
+  if (!ok) return lgErr('lkErr', '암호 문구가 맞지 않습니다', 'lkPass');
+  $('lkPass').value = '';
+  gateShow('lgForm');
+  $('lgForm').requestSubmit();
+});
+$('lkBack').addEventListener('click', () => gateShow('lgForm'));
 $('lgCfg').addEventListener('click', dbCfgOpen);
 $('lgRecentList').addEventListener('click', e => {
   const p = e.target.closest('[data-pick]'),
@@ -16052,7 +16133,7 @@ $('perfBox').addEventListener('click', () => {
    - 새 버전 알림 띠: 인터넷 주소로 열었을 때 같은 곳의 version.json을 10분마다 · 창으로 돌아올 때 읽어, 더 새 판이면 화면 맨 위에.
      [새로 고침] = 저장 · 동기화가 끝나길 기다렸다가 주소 끝에 ?v=새판을 붙여 엶(브라우저에 남은 예전 파일을 피함)
    ===================================================================== */
-const APP_CHANGES = [{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
+const APP_CHANGES = [{"v":"2026.12.21-11","d":"2026-12-21","items":[{"k":"new","w":"로그인","t":"PC 자료 잠금","s":"이 PC에 저장된 자료를 로그인 비밀번호로 암호화합니다. 로그인해야 자료가 열리고, 「로그인 상태 유지」를 켜면 그날 자정까지 다시 열어도 자동으로 열립니다. 처음 잠글 때 백업 파일을 먼저 내려받습니다."},{"k":"imp","w":"로그인","t":"다른 직원이 처음 여는 PC","s":"이 PC에서 처음 로그인하는 직원이나 비밀번호가 초기화된 직원은 연결 설정 때 정한 암호 문구를 한 번 넣으면 열립니다."}]},{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
 const UPD = { hideCard: false, later: '', latest: '', kind: 'all', timer: 0 };
 const UPD_KIND = { new: '새 기능', imp: '개선', fix: '고침' };
 // 판 비교: 2026.12.17-8 < 2026.12.21 < 2026.12.21-2

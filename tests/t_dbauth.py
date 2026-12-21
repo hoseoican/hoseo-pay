@@ -14,7 +14,7 @@ SEED = """async()=>{
 }"""
 CFG = """()=>{ $('gateCfg').click(); $('dbUrl').value = 'https://fakeprojectid0000abcd.supabase.co'; $('dbKey').value = 'sb_publishable_fake'; $('dbPass').value = '시험용암호문구1234'; $('dbSave').click(); }"""
 LOGIN = "([n, p]) => { $('lgName').value = n; $('lgPw').value = p; $('lgGo').click(); }"
-ST = """async()=>{ const ws = (await idb.get('workSets')) || {list: []};
+ST = """async()=>{ const ws = LK.wrapped && !LK.key ? {list: []} : (await idb.get('workSets')) || {list: []};
   return {ws: ws.list.filter(x => x.work && (x.work.roster || []).length).map(x => x.name).sort(), who: $('accName').textContent, sub: $('dbState').textContent, on: dbOn(),
     lg: !$('gate').hidden && !$('lgForm').hidden, pw: !$('pwForm').hidden && (!$('gate').hidden || $('pwDlg').open), gate: !$('gate').hidden, setup: !$('gate').hidden && !$('gateSetup').hidden, off: !$('gateOff').hidden, err: $('lgErr').textContent, biz: [...document.querySelectorAll('#bizSel label')].filter(l => !l.hidden).map(l => l.querySelector('input').value),
     ro: !$('roBand').hidden, note: DB.note || '', bad: !!DB.bad}; }"""

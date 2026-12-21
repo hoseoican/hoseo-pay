@@ -46,13 +46,15 @@ async function dbCfgSave() {
     return bad('secret(service_role) 키는 넣지 마세요 — Project Settings → API Keys의 publishable(또는 anon public) 키를 넣으세요');
   if (pass.length < 8) return bad('암호 문구는 8자 이상으로 정하세요');
   if (!window.crypto || !crypto.subtle) return bad('이 브라우저에서는 암호화를 쓸 수 없습니다(https 주소로 접속하세요)');
-  const changed = DB.cfg && (DB.cfg.url !== url || lsGet('dbPass', '') !== pass);
+  if (LK.wrapped && !LK.key && !(await lkTryPass(pass))) return bad('이 PC 자료를 잠근 암호 문구와 다릅니다 — 처음 정한 암호 문구를 넣으세요');
+  const changed = DB.cfg && (DB.cfg.url !== url || lkSecGet('dbPass') !== pass);
   busyBtn($('dbSave'));
   try {
     DB.cfg = { url, key };
     await dbKeys(pass, url);
     lsSet('dbCfg', JSON.stringify(DB.cfg));
-    lsSet('dbPass', pass);
+    await lkSecPut('dbPass', pass);
+    if (LK.wrapped) await lkSetPass(pass); // 잠긴 자료를 여는 암호 문구도 새 값으로
     if (changed) dbSignOut();
     dbStatus('연결 설정을 저장했습니다');
     if (DB.ses && DB.me) await dbEnter();
@@ -112,7 +114,7 @@ async function dbFirstAdmin(name, pw) {
 }
 async function dbLogin(name, pw) {
   name = dbNameNorm(name);
-  if (!DB.cfg || !DB.key) throw new Error('먼저 [연결 설정]을 하세요');
+  if (!DB.cfg || !DB.key) throw new Error(LK.wrapped && !LK.key ? '이 PC 자료가 잠겨 있습니다' : '먼저 [연결 설정]을 하세요');
   if (!name || !pw) throw new Error('이름과 비밀번호를 입력하세요');
   try {
     dbSetSes(await dbToken(name, pw));
@@ -122,8 +124,34 @@ async function dbLogin(name, pw) {
     if (open !== true || !(await dbFirstAdmin(name, pw))) throw e;
   }
   lgRemember(name);
+  await lkAfterLogin(name, pw);
   await dbEnter(pw);
   if (dbOn()) await lgOffSave(name, pw);
+}
+// 로그인한 뒤 잠금(07a): 잠근 PC면 이 직원의 비밀번호로도 열리게 · 그날 키 기억, 아직 안 잠근 PC면 처음 잠그기(확인 창 · 백업 먼저)
+async function lkAfterLogin(name, pw) {
+  if (LK.wrapped && LK.key) {
+    await lkAddUser(name, pw);
+    lkRemember(DB.keep);
+    return;
+  }
+  if (!lkNeed()) return;
+  const pass = lsGet('dbPass', '');
+  if (!pass) return;
+  if (
+    !confirm(
+      '이 PC의 자료를 로그인 비밀번호로 잠급니다(암호화).\n\n- 다음부터는 로그인해야 자료가 열립니다(「로그인 상태 유지」면 그날 자정까지 자동).\n- 다른 직원이 이 PC에서 처음 열 때는 암호 문구를 한 번 넣습니다.\n- 잠그기 전에 이 PC 자료 백업 파일을 한 번 내려받습니다.\n\n지금 잠글까요? (취소하면 다음 로그인 때 다시 묻습니다)'
+    )
+  )
+    return;
+  dbStatus('잠그는 중…');
+  try {
+    startDownload(await bkMake(), `강사료시스템_백업_${bkDay()}_잠그기전.zip`);
+  } catch (e) {
+    if (!confirm('백업 파일을 만들지 못했습니다: ' + (e.message || e) + '\n백업 없이 잠글까요?')) return;
+  }
+  const n = await lkEnable(name, pw, pass, DB.keep);
+  dbStatus(`이 PC 자료를 잠갔습니다(${n}개)`);
 }
 // 서버의 직원 목록에서 내 줄(없으면 null)
 async function dbMeLoad() {
@@ -176,13 +204,17 @@ function dbSignOut() {
   if (gateOn()) lgOpen();
 }
 // 시작할 때: 지난번 연결 · 로그인을 이어서. 로그인 상태가 남아 있으면 로그인 화면 없이 바로
+var dbStarted = false; // var: 17에서 먼저 부를 수 있음
 async function dbStart() {
+  if (dbStarted) return; // 잠긴 PC는 자료를 읽기 전에 먼저 부름(17) — 한 번만
+  dbStarted = true;
   DB.keep = lsGet('lgKeep', '1') === '1';
   try {
     DB.cfg = JSON.parse(lsGet('dbCfg', 'null'));
   } catch (e) {}
   DB.ses = dbSesLoad();
-  const pass = lsGet('dbPass', '');
+  await LK.auto; // 잠근 PC: 그날 키가 있으면 자동으로 풀림(07a)
+  const pass = lkSecGet('dbPass');
   if (DB.cfg) {
     $('dbUrl').value = DB.cfg.url;
     $('dbKey').value = DB.cfg.key;
@@ -191,6 +223,7 @@ async function dbStart() {
   gateDraw();
   if (!gateOn()) gateHide();
   accDraw();
+  if (DB.cfg && LK.wrapped && !LK.key) return gateOn() && lgOpen(); // 잠긴 PC: 로그인해야 자료가 열림
   if (!DB.cfg || !pass || !window.crypto || !crypto.subtle) return gateOn() && gateShow('gateSetup');
   try {
     await dbKeys(pass, DB.cfg.url);
@@ -259,6 +292,7 @@ async function pwSave() {
     });
     if (forced) await dbRpc('pay_pw_done');
     dbSetSes(await dbToken(name, a)); // 비밀번호를 바꾸면 예전 로그인 표가 끊길 수 있어 새로 받음
+    if (LK.key) await lkAddUser(name, a); // 잠근 PC: 새 비밀번호로 열리게(07a)
     if ($('pwDlg').open) $('pwDlg').close();
     showMsg('비밀번호를 바꿨습니다.');
     pwCurNow = '';
@@ -276,7 +310,7 @@ async function pwSave() {
 
 /* ---------- 로그인 화면(게이트) ---------- */
 const gateOn = () => !window.__TEST_NO_GATE;
-const GATE_VIEWS = ['gateBoot', 'gateSetup', 'lgForm', 'pwForm'];
+const GATE_VIEWS = ['gateBoot', 'gateSetup', 'lgForm', 'lkForm', 'pwForm'];
 function gateShow(view) {
   if (view === 'pwForm' && $('pwForm').parentNode !== $('gateBox')) $('gateBox').insertBefore($('pwForm'), $('gateOff'));
   GATE_VIEWS.forEach(id => ($(id).hidden = id !== view));
@@ -380,7 +414,7 @@ function lgRecentDraw() {
     .join('');
 }
 function lgOpen() {
-  if (!DB.cfg || !DB.key) return gateShow('gateSetup');
+  if (!DB.cfg || !(DB.key || LK.wrapped)) return gateShow('gateSetup');
   $('lgName').value = lsGet('lgLast', '');
   $('lgPw').value = '';
   $('lgKeep').checked = lsGet('lgKeep', '1') === '1';
@@ -401,6 +435,16 @@ async function lgSubmit(e) {
   busyBtn(b, '확인 중…');
   const op = perfStart('로그인');
   try {
+    if (LK.wrapped && !LK.key && !(await lkTryUser($('lgName').value, $('lgPw').value))) {
+      // 이 PC의 비밀번호로는 안 열림: 서버에서 비밀번호부터 확인(틀리면 「맞지 않습니다」, 연결 안 되면 오프라인 안내)
+      await dbToken(dbNameNorm($('lgName').value), $('lgPw').value);
+      // 맞는 비밀번호인데 안 열림 = 이 계정으로 처음 여는 PC · 다른 곳에서 비밀번호를 바꾼 계정 → 암호 문구로 한 번 열기
+      b.disabled = false;
+      b.textContent = '로그인';
+      perfEnd(op);
+      return lkFormOpen();
+    }
+    if (LK.wrapped && LK.key && !DB.key) await dbKeys(lkSecGet('dbPass'), DB.cfg.url);
     await dbLogin($('lgName').value, $('lgPw').value);
   } catch (err) {
     // 서버에 닿지 않음: 이 PC에서 마지막에 로그인한 직원이면 오프라인으로 열 수 있게
@@ -487,6 +531,10 @@ const ACC_ACT = {
     if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인해야 프로그램을 쓸 수 있습니다.')) return;
     dbStatus('로그아웃했습니다');
     dbSignOut();
+    if (LK.wrapped) {
+      lkForget(); // 잠근 PC: 다시 로그인해야 열림 — 화면에 남은 자료도 지우려고 다시 엶
+      setTimeout(() => location.reload(), 150);
+    }
   },
   forget: () => {
     if (
@@ -495,6 +543,8 @@ const ACC_ACT = {
       return;
     if (!confirm('다시 쓰려면 연결 설정을 처음부터 넣어야 합니다. 계속할까요?')) return;
     ['dbCfg', 'dbPass', 'lgLast', 'lgRecent', 'lgOff'].forEach(lsDel);
+    lkSecPut('dbPass', '');
+    lkForget();
     DB.cfg = DB.key = DB.mac = null;
     ['dbUrl', 'dbKey', 'dbPass'].forEach(id => ($(id).value = ''));
     dbStatus('이 PC의 연결 설정을 지웠습니다');
@@ -653,6 +703,28 @@ $('dbSqlCopy').addEventListener('click', async () => {
   }
 });
 $('lgForm').addEventListener('submit', lgSubmit);
+// 이 PC 자료 열기(암호 문구) → 열리면 같은 이름 · 비밀번호로 로그인을 이어서
+function lkFormOpen() {
+  $('lkPass').value = '';
+  lgErr('lkErr', '');
+  gateShow('lkForm');
+  $('lkPass').focus();
+}
+$('lkForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = $('lkGo'),
+    pass = $('lkPass').value;
+  if (!pass) return lgErr('lkErr', '암호 문구를 넣으세요', 'lkPass');
+  busyBtn(b, '여는 중…');
+  const ok = await lkTryPass(pass);
+  b.disabled = false;
+  b.textContent = '열기';
+  if (!ok) return lgErr('lkErr', '암호 문구가 맞지 않습니다', 'lkPass');
+  $('lkPass').value = '';
+  gateShow('lgForm');
+  $('lgForm').requestSubmit();
+});
+$('lkBack').addEventListener('click', () => gateShow('lgForm'));
 $('lgCfg').addEventListener('click', dbCfgOpen);
 $('lgRecentList').addEventListener('click', e => {
   const p = e.target.closest('[data-pick]'),

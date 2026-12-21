@@ -29,6 +29,14 @@
         <button type="submit" id="lgGo" class="lg-go">로그인</button>
         <p class="gate-help">비밀번호를 잊었으면 관리자에게 초기화를 요청하세요 · <button type="button" class="linkbtn" id="lgCfg">연결 설정</button></p>
       </form>
+      <form id="lkForm" novalidate hidden>
+        <h2 class="gate-h">이 PC 자료 열기</h2>
+        <p class="gate-p" id="lkNote">이 PC의 자료는 잠겨 있습니다. 이 계정으로 이 PC 자료를 처음 열거나 비밀번호가 바뀌었으면, 연결 설정 때 정한 <b>암호 문구</b>를 한 번 넣어 주세요. 다음부터는 로그인만 하면 열립니다.</p>
+        <div class="fld"><label for="lkPass">암호 문구</label><div class="pwbox"><input type="password" id="lkPass" autocomplete="off"><button type="button" class="eye" data-eye="lkPass" aria-pressed="false" aria-label="보기">보기</button></div></div>
+        <p id="lkErr" class="lg-err" role="alert"></p>
+        <button type="submit" id="lkGo" class="lg-go">열기</button>
+        <p class="gate-help"><button type="button" class="linkbtn" id="lkBack">로그인으로 돌아가기</button></p>
+      </form>
       <form id="pwForm" novalidate hidden>
         <h2 class="gate-h" id="pwTitle">새 비밀번호 정하기</h2>
         <p class="gate-p" id="pwNote"></p>

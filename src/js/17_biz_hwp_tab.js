@@ -239,6 +239,7 @@ if (!bizCfg().ins) {
   $('allIns').checked = false;
   $('allAcq').checked = false;
 }
+if (LK.wrapped && !LK.key) setTimeout(dbStart); // 잠긴 PC(07a), 모든 파일을 읽은 뒤: 저장 자료가 로그인 뒤에 열리므로 로그인 화면부터
 idb
   .get('aiswData')
   .then(v => {
