@@ -234,6 +234,7 @@ document.querySelectorAll('#modes input').forEach(r =>
       if (srcHwp || (!wb && aiswLoaded && hwpUsable())) maybeApplyAisw();
       else maybeApplyInternalJump();
     }
+    const op = perfStart('화면 · ' + (MODE_META[r.value] || ['', r.value])[1]); // 응답 시간 상자(19d)
     setMode(r.value);
     if (wb && (mode === 'info' || mode === 'days')) {
       const p = pickSheet(mode);
@@ -242,6 +243,7 @@ document.querySelectorAll('#modes input').forEach(r =>
     }
     render();
     showJumpNote();
+    perfEnd(op);
   })
 );
 

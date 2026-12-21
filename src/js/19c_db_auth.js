@@ -393,6 +393,7 @@ async function lgSubmit(e) {
   lsSet('lgRemember', $('lgRem').checked ? '1' : '0');
   DB.keep = $('lgKeep').checked;
   busyBtn(b, '확인 중…');
+  const op = perfStart('로그인');
   try {
     await dbLogin($('lgName').value, $('lgPw').value);
   } catch (err) {
@@ -416,6 +417,7 @@ async function lgSubmit(e) {
     }
   }
   b.disabled = false;
+  perfEnd(op);
   b.textContent = '로그인';
 }
 function dbCfgOpen() {
@@ -449,6 +451,7 @@ function accDraw() {
   $('accPw').hidden = !on;
   $('dbBtn').classList.toggle('off', !!DB.offline);
   $('accSync').textContent = DB.offline ? '다시 연결' : '지금 동기화';
+  perfDraw();
 }
 function accMenu(open) {
   const m = $('accMenu');

@@ -203,6 +203,7 @@ async function dbFetch(path, opt = {}, auth = true, retried = false) {
     if (DB.ses.exp - Date.now() < 60000) await dbRefresh();
   }
   let r;
+  const t0 = performance.now(); // 회선 시간(응답 시간 상자, 19d)
   try {
     r = await fetch(DB.cfg.url + path, {
       ...opt,
@@ -214,11 +215,13 @@ async function dbFetch(path, opt = {}, auth = true, retried = false) {
       }
     });
   } catch (e) {
+    perfNet(performance.now() - t0);
     const err = new Error('서버에 연결하지 못했습니다 — 인터넷 연결과 Project URL(https://(프로젝트 ID).supabase.co)을 확인하세요');
     err.net = true; // 오프라인으로 열기 판단(19c)
     throw err;
   }
   const t = await r.text();
+  perfNet(performance.now() - t0);
   let j = null;
   try {
     j = t ? JSON.parse(t) : null;
@@ -411,6 +414,7 @@ async function dbSync(auto) {
     return;
   }
   DB.busy = true;
+  const op = perfStart('동기화');
   dbStatus('DB 동기화 중…');
   try {
     await dbMeCheck(); // 역할 · 접근 사업 · 사용 중지 · 비밀번호 초기화가 그 사이 바뀌었는지(19c) — 막힌 계정은 여기서 멈춤
@@ -491,6 +495,7 @@ async function dbSync(auto) {
     const t = new Date(),
       sent = rowsA.length + rowsC.length + PA.del.length + PC.del.length + R.sent,
       gotAll = got + R.got;
+    if (op && (sent || gotAll)) op.extra = ` (올림 ${sent} · 받음 ${gotAll})`;
     DB.syncAt = `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
     DB.tail = (R.wait ? ` · 받을 자료 ${R.wait}건` : '') + (R.big.length ? ' · 올리지 못한 자료 있음' : '');
     if (R.reload) {
@@ -511,6 +516,7 @@ async function dbSync(auto) {
     dbStatus('DB 오류: ' + (e.message || e), true);
   }
   DB.busy = false;
+  perfEnd(op);
   if (DB.again) {
     DB.again = false;
     dbQueue();

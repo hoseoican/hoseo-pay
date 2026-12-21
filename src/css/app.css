@@ -338,7 +338,18 @@
   .accmenu button.dg { color: #A1160C; }
   .accmenu hr { border: 0; border-top: 1px solid #D6CCCB; margin: 4px 6px; }
   .roband { margin: 0; padding: 9px 28px; background: #FEF3C7; color: #5F370E; font-size: 13.5px; font-weight: 600; border-bottom: 1px solid #E7C873; }
-  @media print { .roband { display: none; } }
+  @media print { .roband, .perfbox { display: none !important; } }
+  /* 응답 시간 상자(관리자에게만, 19d) */
+  .perfbox { position: fixed; right: 14px; bottom: 14px; z-index: 800; display: block; padding: 7px 11px; border: 0; border-radius: 8px; background: #2B2324; color: #fff; font-size: 12px; line-height: 1.6; text-align: left; font-variant-numeric: tabular-nums; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; opacity: .92; }
+  .perfbox:hover { opacity: 1; }
+  .perfbox:focus-visible { outline: 3px solid #FFD9A8; outline-offset: 2px; }
+  .perfbox[hidden] { display: none; }
+  .perfbox .pf-now, .perfbox .pf-list { display: grid; }
+  .perfbox .pf-list { width: 270px; }
+  .perfbox .pf-list > span { display: flex; justify-content: space-between; gap: 10px; }
+  .perfbox .pf-list > span > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .perfbox .pf-h { color: #D6CCCB; }
+  .perfbox [hidden] { display: none !important; }
   /* 처리 현황 */
   #paper.statp { background: none; box-shadow: none; padding: 0; font-family: inherit; }
   .stat { font-size: 13.5px; color: var(--ink); }
