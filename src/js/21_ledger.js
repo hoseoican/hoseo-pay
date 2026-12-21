@@ -388,7 +388,7 @@ function ledgerRowsOf(gs) {
             pd: ipd,
             kind: kd,
             role,
-            type: '산재보험료(0.33%)',
+            type: insLbl(String(g.ym).slice(0, 4)).i,
             name: r.name,
             id: String(r.jumin || '').slice(0, 6),
             amt: r.ins1,
@@ -403,7 +403,7 @@ function ledgerRowsOf(gs) {
             pd: ipd,
             kind: kd,
             role,
-            type: '고용보험료(0.8%)',
+            type: insLbl(String(g.ym).slice(0, 4)).g,
             name: r.name,
             id: String(r.jumin || '').slice(0, 6),
             amt: r.ins2,
@@ -591,7 +591,7 @@ async function ledgerBook(gs, dedG) {
   });
   dv(wi, 'E', 6, lastI, '초등학교,월봉센터,센터,입찰수수료');
   dv(wi, 'F', 6, lastI, '주강사,보조강사');
-  dv(wi, 'G', 6, lastI, '고용보험료(0.8%),산재보험료(0.33%)');
+  dv(wi, 'G', 6, lastI, `${insLbl().g},${insLbl().i}`);
   wi.autoFilter = `B4:L${lastI}`;
   if (dedG) {
     // 이 달 명세 저장: 「공제 내역」 시트 추가 (센터 양식 시트 2개는 그대로)

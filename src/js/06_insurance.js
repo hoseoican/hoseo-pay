@@ -254,34 +254,72 @@ function buildIns() {
   return insMergeGroups(insFiles.map(f => ({ name: f.group.trim(), people: adjustPeople(f.people, f.fname === loadedFname ? adj : null) })));
 }
 
-// 양식 수식과 같은 계산 (엑셀에 미리 넣어 두는 결과값·화면 미리보기용)
-// 필요경비율: 화면의 [필요경비율] 칸에서 입력 (%), 이 브라우저에 기억
-const RATE_DEFAULT = 19.3;
-function ratePct() {
-  const v = parseFloat(String($('rate').value).replace(/[%\s]/g, ''));
-  return isFinite(v) && v >= 0 && v < 100 ? v : RATE_DEFAULT;
+/* --- 보험료 기준(연도별, 관리자가 사업 관리 › 보험료 기준에서 정함 — 19f) ---
+   귀속 연월의 연도 기준. 그 해 기준이 없으면 직전 해(없으면 가장 이른 해)를 씀 → 지난 자료는 그 해 요율 그대로
+   IndexedDB 'insStd' = { years: { 2026: { emp, acc, low, flatTo, flat, cost } }, by, at } · 동기화 19b 'bz|ins'(관리자만 씀) */
+const INS_STD0 = { emp: 0.8, acc: 0.33, low: 800000, flatTo: 1330000, flat: 10640, cost: 19.3 };
+const INS_STD_F = [
+  ['emp', '고용보험률(%)'],
+  ['acc', '산재보험률(%)'],
+  ['low', '고용보험 제외(월 보수 이 금액 미만)'],
+  ['flatTo', '정액 구간 상한(이 금액 이하)'],
+  ['flat', '정액 구간 고용보험료'],
+  ['cost', '필요경비율(%)']
+];
+let INS_STD = lsJson('insStdC', null) || { years: { 2026: { ...INS_STD0 } } };
+const insYearNow = () => {
+  try {
+    const y = +curYM().y;
+    if (y > 2000) return y;
+  } catch (e) {}
+  return new Date().getFullYear();
+};
+function insStdY(y) {
+  y = +y || insYearNow();
+  const Y = INS_STD.years || {},
+    ys = Object.keys(Y)
+      .map(Number)
+      .sort((a, b) => a - b);
+  const pick = ys.filter(v => v <= y).pop() || ys[0];
+  return { ...INS_STD0, ...(Y[pick] || {}), y: pick || y, ask: y };
 }
-const getRate = () => Math.round(ratePct() * 1000) / 100000; // 19.3 → 0.193
-const rateLabel = () => String(Math.round(ratePct() * 1000) / 1000); // 19.3 → "19.3"
-if (lsGet('insRatePct')) $('rate').value = lsGet('insRatePct');
-$('rate').addEventListener('input', () => {
-  const ok = String(ratePct()) === String(parseFloat($('rate').value));
-  $('rate').style.borderColor = ok ? '' : '#dc2626';
-  lsSet('insRatePct', $('rate').value);
-  render();
-});
-$('rateReset').addEventListener('click', () => {
-  $('rate').value = RATE_DEFAULT;
-  $('rate').style.borderColor = '';
-  lsDel('insRatePct');
-  render();
-});
+function insStdSet(v, save = true) {
+  INS_STD = v;
+  lsSetJson('insStdC', v);
+  if (save) return idb.set('insStd', v);
+}
+setTimeout(() =>
+  idb // 07에서 만들어지므로 모든 파일을 읽은 뒤
+    .get('insStd')
+    .then(v => {
+      if (v && v.years && JSON.stringify(v) !== JSON.stringify(INS_STD)) {
+        insStdSet(v, false);
+        render();
+      }
+    })
+    .catch(() => {})
+);
+const pctN = v => Math.round(v * 1e4) / 1e6; // 0.33 → 0.0033 (소수 오차 없이)
+const ratePct = y => insStdY(y).cost;
+const getRate = y => pctN(ratePct(y)); // 19.3 → 0.193
+const rateLabel = y => String(Math.round(ratePct(y) * 1000) / 1000);
+const insLbl = y => {
+  const s = insStdY(y);
+  return { g: `고용보험료(${s.emp}%)`, i: `산재보험료(${s.acc}%)` };
+};
+// 그 해 기준이 없어 직전 해를 쓰는 중이면 안내 문구
+const insStdNote = y => {
+  const s = insStdY(y);
+  return s.y !== s.ask ? `${s.ask}년 보험료 기준이 없어 ${s.y}년 기준으로 계산합니다 — 관리자가 사업 관리 › 보험료 기준에서 확인하세요` : '';
+};
 const rdown10 = x => Math.floor(x / 10 + 1e-9) * 10;
-function insCalc(d) {
-  const e = d * getRate(),
+// 양식 수식과 같은 계산 (엑셀에 미리 넣어 두는 결과값·화면 미리보기용). y = 귀속 연도(없으면 지금 보는 달)
+function insCalc(d, y) {
+  const s = insStdY(y),
+    e = d * pctN(s.cost),
     f = d - e;
-  const g = rdown10(f < 800000 ? 0 : f <= 1330000 ? 10640 : f * 0.008);
-  const h = f * 0.0033,
+  const g = rdown10(f < s.low ? 0 : f <= s.flatTo ? s.flat : f * pctN(s.emp));
+  const h = f * pctN(s.acc),
     i = rdown10(h);
   return { e, f, g, h, i };
 }
@@ -310,7 +348,18 @@ const GROUP_FILL = ['FFD9E1F2', 'FFE2EFDA', 'FFDDEBF7', 'FFFFF2CC', 'FFFCE4D6', 
 
 // 보험료 집계 화면·산출서의 묶음: 취합 파일 → 이 기안(고른 다른 기안에 같은 강사가 있으면 합산, 이름 아래 기안별 세부내역)
 const insGroupsNow = () => (insFiles.length ? buildIns() : getInsGroups().groups || []);
+// 보험료 집계 위 기준 표시(관리자가 정한 그 해 값)
+function insStdShow() {
+  const s = insStdY(),
+    n = insStdNote();
+  $('rate').textContent = rateLabel();
+  $('rateEmp').textContent = s.emp;
+  $('rateAcc').textContent = s.acc;
+  $('rateYear').textContent = n || `(${s.y}년 보험료 기준)`;
+  $('rateYear').classList.toggle('bad', !!n);
+}
 function renderIns(gOverride, srcLabel) {
+  insStdShow();
   const paper = $('paper'),
     msg = $('msg');
   // 취합 파일이 없으면 지금 작업 중인 자료(자료 입력 탭 또는 불러온 엑셀)로 미리보기
@@ -365,7 +414,7 @@ function renderIns(gOverride, srcLabel) {
     guide +
     `<table class="data m-ins" style="width:100%">
     <colgroup><col style="width:9%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:11%"><col style="width:12%"></colgroup>
-    <thead><tr><th>연번</th><th>성명</th><th>총 지급액</th><th>필요경비(${rateLabel()}%)</th><th>월 보수액</th><th>고용보험료(0.8%)</th><th>산재보험료(0.33%)</th><th>원단위 절삭</th><th style="background:#fff;border:0"></th></tr></thead>
+    <thead><tr><th>연번</th><th>성명</th><th>총 지급액</th><th>필요경비(${rateLabel()}%)</th><th>월 보수액</th><th>${insLbl().g}</th><th>${insLbl().i}</th><th>원단위 절삭</th><th style="background:#fff;border:0"></th></tr></thead>
     <tbody>${html}</tbody></table>`;
   const merged = groups.flatMap(g => g.people).filter(p => p.from.length > 1);
   msg.textContent =
@@ -430,8 +479,8 @@ function fillInsSheet(wbx, groups) {
     D: '총 지급액',
     E: '필요경비' + rateLabel(),
     F: '월 보수액',
-    G: '고용보험료(0.8%)',
-    H: '산재보험료(0.33%)',
+    G: insLbl().g,
+    H: insLbl().i,
     I: '원단위 절삭'
   };
   cols.forEach(k => {
@@ -445,6 +494,7 @@ function fillInsSheet(wbx, groups) {
     ws.getCell(`${k}8`).value = heads[k];
     if (k !== 'E') ws.mergeCells(`${k}8:${k}9`);
   });
+  const S = insStdY(); // 그 해 보험료 기준(G · H 수식)
   ws.getCell('E9').value = getRate(); // 모든 행의 E열 수식(=D*$E$9)이 이 칸을 참조
   ws.getCell('E9').numFmt = '0.0%';
 
@@ -485,8 +535,8 @@ function fillInsSheet(wbx, groups) {
       set('D', p.amt, ACC);
       set('E', { formula: `D${r}*$E$9`, result: c.e }, ACC_E);
       set('F', { formula: `D${r}-E${r}`, result: c.f }, ACC);
-      set('G', { formula: `ROUNDDOWN(IF(F${r}<800000,0,IF(F${r}<=1330000,10640,F${r}*0.8%)),-1)`, result: c.g }, ACC);
-      set('H', { formula: `F${r}*0.33%`, result: c.h }, ACC);
+      set('G', { formula: `ROUNDDOWN(IF(F${r}<${S.low},0,IF(F${r}<=${S.flatTo},${S.flat},F${r}*${S.emp}%)),-1)`, result: c.g }, ACC);
+      set('H', { formula: `F${r}*${S.acc}%`, result: c.h }, ACC);
       set('I', { formula: `ROUNDDOWN(H${r},-1)`, result: c.i }, ACC_I);
       if (pi === g.people.length - 1) {
         // 그룹 마지막 행: 색 + J열 그룹명

@@ -3,7 +3,7 @@
    - 기본 두 사업(nb = 앵커늘봄학교 고도화 1권역, aisw = AISW교육센터)은 BIZ_BASE, 관리자가 고친 값 · 새로 만든 사업은 bizList(IndexedDB, 서버 동기화 19b 'bz|list')
    - 자료의 사업 열쇠(nb · aisw · 새 사업 b…)는 바꾸지 않음 — 이름 · 설정만 여기서 바꿈
    - 문구 안의 {연도}는 지금 달의 연도(bizText)
-   - 사업 관리 화면은 19f_bizmgr.js
+   - 사업 관리 화면은 19f_bizmgr.js. 담당자는 자기 사업의 BIZ_MINE 칸만(bizOv), 관리자는 전부
    ===================================================================== */
 const BIZ_FIELDS = {
   group: '묶음',
@@ -78,7 +78,23 @@ function bizNorm(list) {
   ['nb', 'aisw'].forEach(k => out.some(x => x.key === k) || out.push({ ...BIZ_BASE[k] })); // 기본 두 사업은 지울 수 없음
   return out.sort((a, b) => (a.order || 0) - (b.order || 0));
 }
-let BIZ = bizNorm(lsJson('bizListC'));
+// 담당자도 고치는 칸(자기 사업만) — 사업마다 따로 저장(IndexedDB 'bizOv', 동기화 19b 'bz|사업' = 그 사업 담당자가 씀)
+// 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
+const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'ways', 'ins', 'mark'];
+let BIZ_LIST = bizNorm(lsJson('bizListC')),
+  BIZ_OV = lsJson('bizOvC') || {};
+function bizApplyOv(list) {
+  return list.map(x => {
+    const o = BIZ_OV[x.key];
+    if (!o) return x;
+    const y = { ...x, _by: o.by || '', _at: o.at || 0 };
+    BIZ_MINE.forEach(f => {
+      if (o[f] !== undefined) y[f] = f === 'ways' ? { ...x.ways, ...o.ways } : o[f];
+    });
+    return y;
+  });
+}
+let BIZ = bizApplyOv(BIZ_LIST);
 const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ[0];
 const bizApp = (b = biz) => !!bizCfg(b).app; // 강사료 자료를 주로 지급신청서로(예전 biz === 'aisw' 자리)
 const bizText = t => String(t || '').replace(/\{연도\}/g, typeof aiswYM === 'function' ? aiswYM().y : new Date().getFullYear());
@@ -86,10 +102,24 @@ const bizOk = b => BIZ.some(x => x.key === b);
 // 처리 방식(사업 관리에서 고름): 자료 등록 단계 막대 · 왼쪽 「자료 등록」이 고른 방식만. 자문료는 늘 지급신청서 등록(자문료는 수기 입력이 없음)
 const bizWayOk = m => (m === 'hwp' ? isFee() || bizCfg().ways.app : m === 'edit' || m === 'ros' ? !isFee() && bizCfg().ways.man : true);
 function bizSetList(list, save = true) {
-  BIZ = bizNorm(list);
-  lsSetJson('bizListC', BIZ);
-  if (save) return idb.set('bizList', BIZ);
+  BIZ_LIST = bizNorm(list.map(({ _by, _at, ...x }) => x));
+  lsSetJson('bizListC', BIZ_LIST);
+  BIZ = bizApplyOv(BIZ_LIST);
+  if (save) return idb.set('bizList', BIZ_LIST);
 }
+// 사업 하나의 담당자 칸(o = null 이면 지움) / 통째로(동기화로 받은 것)
+function bizSetOv(key, o, save = true) {
+  if (o) BIZ_OV[key] = o;
+  else delete BIZ_OV[key];
+  return bizSetOvAll(BIZ_OV, save);
+}
+function bizSetOvAll(ov, save = true) {
+  BIZ_OV = { ...(ov || {}) };
+  lsSetJson('bizOvC', BIZ_OV);
+  BIZ = bizApplyOv(BIZ_LIST);
+  if (save) return idb.set('bizOv', BIZ_OV);
+}
+const bizMinePick = x => Object.fromEntries(BIZ_MINE.map(f => [f, f === 'ways' ? { ...x.ways } : x[f]]));
 // 왼쪽 「사업 구분」: 묶음별로, 종료된 사업은 접어 둠
 function bizSelDraw() {
   let me = null; // 19c가 아직 안 읽혔으면(시작 순서) 거르지 않음

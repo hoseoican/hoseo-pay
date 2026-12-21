@@ -453,7 +453,8 @@ function accDraw() {
   $('dbState').textContent = sub;
   $('dbBtn').title = DB.bad ? t : me ? `${me.name} · ${DB_ROLE[me.role]} · 접근 사업: ${dbBizText(me)}` : '';
   $('dbBtn').setAttribute('aria-haspopup', me ? 'menu' : 'dialog');
-  $('accStaff').hidden = $('accBiz').hidden = !(me && me.role === 'admin' && on);
+  $('accStaff').hidden = !(me && me.role === 'admin' && on);
+  $('accBiz').hidden = !(me && me.role !== 'viewer' && on); // 사업 관리: 관리자 = 전부, 담당자 = 자기 사업 설정(19f)
   $('accPw').hidden = !on;
   $('dbBtn').classList.toggle('off', !!DB.offline);
   $('accSync').textContent = DB.offline ? '다시 연결' : '지금 동기화';

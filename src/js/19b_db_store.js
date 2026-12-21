@@ -22,7 +22,7 @@
 const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6, sigMin: 1000 };
 const dbsIsSig = key => key.slice(0, 3) === 'sg|';
 const DBS_SIG_REV = 'sg2'; // 그림 단위의 고정 표시(예전 'sg'는 사업 구분을 바로잡아 다시 올림)
-const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList|tutorPool)$/.test(k) || /^dbuf:/.test(k);
+const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList|bizOv|insStd|tutorPool)$/.test(k) || /^dbuf:/.test(k);
 const dbsId = async key => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('st|' + key)));
 const dbsRev = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const dbsHash = async o => dbSha(dbStable(o));
@@ -72,7 +72,7 @@ const DBS_BY_BIZ = ['alias', 'period', 'budget', 'rowMove']; // 처리 현황에
 // 단위의 사업 구분('' = 공용: 대량청구 양식 · 사업별이 아닌 설정)
 function dbsBiz(key, o) {
   const p = key.split('|');
-  if (p[0] === 'bz') return '@cfg';
+  if (p[0] === 'bz') return p[1] === 'list' || p[1] === 'ins' ? '@cfg' : p[1]; // 사업 설정표 · 보험료 기준 = 관리자, bz|사업 = 그 사업 담당자
   if (p[0] === 'pp') return p[1] === '@adm' ? '@cfg' : ''; // 공용 강사 명단: 누구나 읽음, 활동 사업은 관리자만
   if (p[0] === 'ws' || p[0] === 'dr') return (o && o.biz) || 'nb';
   if (p[0] === 'hg' || p[0] === 'hs' || p[0] === 'sg') return p[1]; // sg|사업|해시 (12.21-7 전에는 해시가 들어가 담당자 계정이 서명을 못 받았음)
@@ -116,6 +116,10 @@ async function dbsLocal() {
   // 사업 설정표(관리자가 고친 적이 있을 때만)
   const bl = await get('bizList');
   if (Array.isArray(bl) && bl.length) await put('bz|list', bl);
+  const ov = await get('bizOv');
+  for (const [k, v] of Object.entries(ov && typeof ov === 'object' ? ov : {})) if (v) await put('bz|' + k, v);
+  const ist = await get('insStd');
+  if (ist && ist.years) await put('bz|ins', ist);
   // 공용 강사 명단(13d): 사람 · 사업마다 한 단위
   const tp = await get('tutorPool');
   for (const [k, v] of Object.entries(tp && typeof tp === 'object' ? tp : {})) await put('pp|' + k, v);
@@ -172,7 +176,10 @@ function dbsLabel(key, o) {
   if (kind === 'hg') return `처리 현황 ${dbsGk(key).split('|')[2]} 파일 기록`;
   if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
   if (kind === 'sg') return '강사 서명 · 통장 사본';
-  if (kind === 'bz') return '사업 설정표';
+  if (kind === 'bz') {
+    const k = key.split('|')[1];
+    return k === 'list' ? '사업 설정표' : k === 'ins' ? '보험료 기준' : `사업 설정(${bizOk(k) ? bizCfg(k).name : k})`;
+  }
   if (kind === 'pp') return key.split('|')[1] === '@adm' ? '공용 강사 명단(활동 사업)' : `공용 강사 명단 「${(o && o.name) || ''}」`;
   if (kind === 'ht')
     return (
@@ -305,7 +312,9 @@ async function dbsApply(list) {
     touched = new Set(),
     bufs = [];
   let bzList = null,
-    pool = null;
+    pool = null,
+    ov = null,
+    insStd = null;
   let pt;
   H.groups = H.groups || {};
   const grp = gk => {
@@ -362,7 +371,16 @@ async function dbsApply(list) {
       if (v) pool[id] = v;
       else delete pool[id];
     } else if (kind === 'bz') {
-      if (v) bzList = v;
+      const k = key.split('|')[1];
+      if (k === 'list') {
+        if (v) bzList = v;
+      } else if (k === 'ins') {
+        if (v) insStd = v;
+      } else {
+        ov = ov || { ...((await get('bizOv')) || {}) };
+        if (v) ov[k] = v;
+        else delete ov[k];
+      }
     } else if (key === 'tp|pay') pt = v;
     else if (kind === 'tp') {
       if (v) hw[key.slice(6)] = v;
@@ -399,6 +417,14 @@ async function dbsApply(list) {
   if (bzList) {
     await idb.set('bizList', bzList, true);
     bizSetList(bzList, false);
+  }
+  if (ov) {
+    await idb.set('bizOv', ov, true);
+    bizSetOvAll(ov, false);
+  }
+  if (insStd) {
+    await idb.set('insStd', insStd, true);
+    insStdSet(insStd, false);
   }
   if (touched.has('tp|pay')) await (pt ? idb.set('payTemplate', pt, true) : idb.del('payTemplate', true));
   if ([...touched].some(k => /^tp\|hw/.test(k))) await idb.set('hwpOutTpl', hw, true);

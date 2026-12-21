@@ -290,9 +290,8 @@
     <span class="hint tip" tabindex="0">지역별 파일의 보험료를 한 장으로 취합 · 같은 이름은 합산<i class="ti">i</i><span class="tipbody">지역(사업)별 파일의 「보험료 산출 양식」 시트에서 강사별 총 지급액을 가져와 한 장으로 취합합니다.
       여러 파일에 같은 이름이 있으면 <b>처음 나온 그룹에 합산</b>합니다. 그룹 순서는 ▲▼로, 그룹명(J열)은 직접 고칠 수 있습니다(파일이 하나일 때도 가능).</span></span>
     <div class="row" style="margin:8px 0 0">
-      <label><b>필요경비율</b> <input type="text" id="rate" class="small" value="19.3"> %</label>
-      <button type="button" class="ghost" id="rateReset">기본값 복원</button>
-      <span class="hint tip" tabindex="0">매년 바뀌면 여기만 수정<i class="ti">i</i><span class="tipbody">매년 바뀌면 여기만 고치세요. 엑셀의 E9 칸과 머리글(필요경비○○), 미리보기 계산에 모두 반영됩니다. 입력값은 이 브라우저에 기억됩니다.</span></span>
+      <span><b>필요경비율</b> <span id="rate">19.3</span>% · 고용 <span id="rateEmp">0.8</span>% · 산재 <span id="rateAcc">0.33</span>% <small id="rateYear" class="st-src"></small></span>
+      <span class="hint tip" tabindex="0">연도별 보험료 기준<i class="ti">i</i><span class="tipbody">요율 · 구간 · 필요경비율은 관리자가 계정 메뉴 「사업 관리 › 보험료 기준」에서 연도별로 정합니다. 귀속 연월의 연도 기준을 쓰고, 엑셀의 E9 칸 · 머리글 · 고용 · 산재 수식에 모두 반영됩니다.</span></span>
     </div>
     <div id="flist"></div>
   </div>
@@ -417,10 +416,12 @@
   <div id="updList" class="upd-list"></div>
 </dialog>
 <dialog id="bmDlg" class="acdlg st" aria-labelledby="bmTitle">
-  <div class="st-head"><h3 id="bmTitle">사업 관리</h3><span id="bmCount"></span><button type="button" id="bmAdd">사업 추가</button><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>
+  <div class="st-head"><h3 id="bmTitle">사업 관리</h3><div class="ra-seg bm-tabs" role="tablist" aria-label="사업 관리 보기"><button type="button" role="tab" id="bmTabBiz" data-bmt="biz" aria-selected="true" class="on">사업</button><button type="button" role="tab" id="bmTabIns" data-bmt="ins" aria-selected="false">보험료 기준</button></div><span id="bmCount"></span><button type="button" id="bmAdd">사업 추가</button><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>
+  <div id="bmBizPane" role="tabpanel" aria-labelledby="bmTabBiz">
   <div class="st-wrap" tabindex="0" role="region" aria-label="사업 목록"><table class="st-t bm-t"><thead><tr><th scope="col">사업</th><th scope="col">처리 방식</th><th scope="col">보험료</th><th scope="col">상태</th></tr></thead><tbody id="bmBody"></tbody></table></div>
   <div id="bmMsg" class="acmsg" role="status"></div>
   <form id="bmForm" class="bm-edit" novalidate><div id="bmEdit" hidden><fieldset class="bm-f"><legend id="bmEditTitle">사업</legend>
+    <p class="wide bm-lock" id="bmLock" hidden>묶음 · 이름 · 정식 명칭 · 로고 · 「주로 지급신청서로 받음」은 관리자만 바꿉니다. 나머지는 이 사업 담당자가 바꿀 수 있습니다.</p>
     <div class="fld wide" id="bmCopyRow" hidden><label for="bmCopy">설정을 복사할 사업</label><select id="bmCopy"></select></div>
     <div class="fld"><label for="bm_group">묶음</label><input type="text" id="bm_group" autocomplete="off" spellcheck="false" placeholder="예: 초등돌봄·교육"></div><div class="fld"><label for="bm_name">이름(사업 구분 줄)</label><input type="text" id="bm_name" autocomplete="off" spellcheck="false" placeholder="예: 방학집중형"></div><div class="fld wide"><label for="bm_full">정식 명칭</label><input type="text" id="bm_full" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="bm_word">파일 · 제목에 쓰는 짧은 이름</label><input type="text" id="bm_word" autocomplete="off" spellcheck="false" placeholder="예: 초등돌봄·교육"></div><div class="fld wide"><label for="bm_appLec">지급신청서 제목(강사료)</label><input type="text" id="bm_appLec" autocomplete="off" spellcheck="false" placeholder="{연도} = 귀속 연도"></div><div class="fld wide"><label for="bm_appFee">지급신청서 제목(자문료)</label><input type="text" id="bm_appFee" autocomplete="off" spellcheck="false"></div><div class="fld wide"><label for="bm_payFmt">대량청구 청구내역 서식(강사료)</label><input type="text" id="bm_payFmt" autocomplete="off" spellcheck="false" placeholder="{지출일} {월} {이름} {학급} {연도}"></div><div class="fld wide"><label for="bm_payFeeFmt">대량청구 청구내역 서식(자문료)</label><input type="text" id="bm_payFeeFmt" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="bm_acqHead">집행현황(취득신고) 제목 앞말</label><input type="text" id="bm_acqHead" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="bm_org">지급신청서 소속 기본값</label><input type="text" id="bm_org" autocomplete="off" spellcheck="false" placeholder="예: 프리랜서"></div>
     <fieldset class="st-nb wide"><legend>처리 방식</legend><label><input type="checkbox" id="bmw_xls">엑셀 불러오기</label><label><input type="checkbox" id="bmw_man">수기 입력</label><label><input type="checkbox" id="bmw_app">지급신청서 등록</label></fieldset>
@@ -428,9 +429,17 @@
     <div class="fld"><label for="bm_mark">지급신청서 비고 확인 표시</label><select id="bm_mark"><option value="O">O</option><option value="○">○</option></select></div>
     <div class="fld"><label for="bm_logo">화면 위 로고</label><select id="bm_logo"><option value="nb">앵커늘봄총괄센터</option><option value="aisw">AI·SW교육센터</option></select></div>
   </fieldset>
-  <div class="bm-act"><button type="submit" id="bmSave">저장</button><button type="button" id="bmCancel" class="ghost">닫기</button><button type="button" id="bmOnBtn" class="ghost dg">사업 종료</button></div>
+  <div class="bm-act"><button type="submit" id="bmSave">저장</button><button type="button" id="bmCancel" class="ghost">닫기</button><span class="bm-who" id="bmWho"></span><button type="button" id="bmOnBtn" class="ghost dg">사업 종료</button></div>
   </div></form>
   <p class="dbnote">사업을 지우는 기능은 없습니다(지급 기록은 증빙이라 남김). 종료한 사업은 사업 구분 줄 맨 아래 「종료된 사업」에 접혀 들어가고, 자료는 그대로 볼 수 있습니다. 바꾼 제목 · 서식은 이 사업의 새 파일부터 적용됩니다.</p>
+  </div>
+  <div id="bmInsPane" role="tabpanel" aria-labelledby="bmTabIns" hidden>
+    <p class="dbnote" style="margin-top:0">귀속 연월의 연도 기준을 씁니다. 그 해 기준이 없으면 직전 해 기준으로 계산하고 화면에 안내합니다. 지난 자료는 그 해 요율 그대로 남습니다.</p>
+    <div class="st-wrap" tabindex="0" role="region" aria-label="연도별 보험료 기준"><table class="st-t bi-t"><thead><tr><th scope="col">연도</th><th scope="col">고용보험률(%)</th><th scope="col">산재보험률(%)</th><th scope="col">고용보험 제외 미만(원)</th><th scope="col">정액 구간 이하(원)</th><th scope="col">정액 고용보험료(원)</th><th scope="col">필요경비율(%)</th><th scope="col"><span class="sr-only">지우기</span></th></tr></thead><tbody id="biBody"></tbody></table></div>
+    <div id="biMsg" class="acmsg" role="status"></div>
+    <div class="bm-act"><button type="button" id="biAdd" class="ghost">연도 추가</button><span class="bm-who" id="biWho"></span><button type="button" id="biSave">저장</button></div>
+  </div>
+
 </dialog>
 <dialog id="stDlg" class="acdlg st" aria-labelledby="stTitle">
   <div class="st-head"><h3 id="stTitle">직원 관리</h3><span id="stCount"></span><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>

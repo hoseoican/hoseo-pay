@@ -7,8 +7,7 @@
 const INS_PS = {
   title: '호서대 강사보험료 사용 현황표 (교육ㆍ연구 프로그램 개발ㆍ운영비)',
   orgs: ['초등학교', '센터'],
-  kindG: '고용보험료(0.8%)',
-  kindI: '산재보험료(0.33%)',
+  // 보험료 줄 이름은 그 해 보험료 기준으로(insLbl, 06)
   // 표: 칸 이름 · 너비 비율 · 값(P 강사, L 보험료 줄, i 줄 번호)
   cols: [
     ['연번', 5.5, (P, L, i) => i + 1],
@@ -117,7 +116,7 @@ function insPsPeople(groups, opt) {
         why: J.why || '',
         gian: insPsUniq(from.map(n => opt.gian[n] || n)).join(' + '),
         note: opt.note || '',
-        lines: [c.g ? { kind: INS_PS.kindG, amt: c.g } : null, { kind: INS_PS.kindI, amt: c.i }].filter(Boolean)
+        lines: [c.g ? { kind: insLbl().g, amt: c.g } : null, { kind: insLbl().i, amt: c.i }].filter(Boolean)
       };
     })
   );

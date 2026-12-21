@@ -156,8 +156,6 @@ document.querySelectorAll('button[data-reg]').forEach(b =>
 );
 $('regMask').addEventListener('change', () => Object.values(REG_KINDS).forEach(K => $(K.tbl).classList.toggle('sec', $('regMask').checked)));
 $('regUseInfo').addEventListener('change', render);
-// 필요경비율이 바뀌면 입력 칸 옆 계산도 다시
-$('rate').addEventListener('input', () => Object.keys(REG_KINDS).forEach(updRegCalc));
 
 function buildRegRows() {
   const rows = [],
