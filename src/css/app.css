@@ -339,6 +339,36 @@
   .accmenu hr { border: 0; border-top: 1px solid #D6CCCB; margin: 4px 6px; }
   .roband { margin: 0; padding: 9px 28px; background: #FEF3C7; color: #5F370E; font-size: 13.5px; font-weight: 600; border-bottom: 1px solid #E7C873; }
   @media print { .roband, .perfbox { display: none !important; } }
+  /* 업데이트 내역 · 새 버전 알림(19e) */
+  .updband { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; padding: 10px 28px; background: var(--hs); color: #fff; font-size: 14px; font-weight: 600; }
+  .updband[hidden] { display: none; }
+  .updband span { flex: 1 1 260px; }
+  .updband #updGo { padding: 7px 16px; border: 0; border-radius: 8px; background: #fff; color: var(--hs-dd); font-weight: 700; box-shadow: none; }
+  .updband .linkbtn { color: #F1D5D6; }
+  .updcard { position: fixed; top: 72px; right: 16px; z-index: 820; width: min(380px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 14px; background: #fff; border: 1px solid #D6CCCB; box-shadow: 0 14px 40px rgba(30,10,10,.22); animation: acIn .2s ease-out; }
+  .updcard[hidden] { display: none; }
+  .updcard h3 { margin: 0; font-size: 16px; color: var(--hs-d); }
+  .updcard > p { margin: 2px 0 10px; font-size: 12.5px; color: #5A4E4F; }
+  .upd-ul, .upd-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .upd-ul li, .upd-list li { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; }
+  .upd-ul b, .upd-list b { display: block; font-weight: 700; color: #1F1819; }
+  .upd-ul small, .upd-list small { display: block; font-size: 12.5px; color: #4A3F40; }
+  .upd-ul li.upd-more { color: #5A4E4F; font-size: 12.5px; }
+  .upd-k { flex: none; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-top: 1px; }
+  .upd-k.new { background: #E3F1DA; color: #24500A; } .upd-k.imp { background: #E2EEFA; color: #0C447C; } .upd-k.fix { background: #FAEEDA; color: #633806; }
+  .updcard-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .updcard-act button { padding: 7px 13px; font-size: 13px; }
+  .upd-n { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: var(--hs); color: #fff; font-size: 11.5px; font-weight: 700; vertical-align: 1px; }
+  .upd-cur { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: #ECE7E6; color: #3B3132; font-size: 11.5px; font-weight: 700; }
+  .acdlg.upd { width: min(620px, 94vw); }
+  .upd-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .upd-kinds button { padding: 5px 13px; border-radius: 99px; font-size: 13px; background: #fff; color: #1F1819; border: 1px solid #A99C9B; box-shadow: none; }
+  .upd-kinds button[aria-pressed="true"] { background: var(--hs); color: #fff; border-color: var(--hs); }
+  .upd-list { max-height: 60vh; overflow: auto; }
+  .upd-list section { padding: 10px 0; border-top: 1px solid var(--line); }
+  .upd-list h4 { margin: 0 0 8px; font-size: 14.5px; color: #1F1819; }
+  .upd-list h4 small { display: inline; margin-left: 8px; font-size: 12px; font-weight: 400; color: #5A4E4F; }
+  @media print { .updband, .updcard { display: none !important; } }
   /* 응답 시간 상자(관리자에게만, 19d) */
   .perfbox { position: fixed; right: 14px; bottom: 14px; z-index: 800; display: block; padding: 7px 11px; border: 0; border-radius: 8px; background: #2B2324; color: #fff; font-size: 12px; line-height: 1.6; text-align: left; font-variant-numeric: tabular-nums; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; opacity: .92; }
   .perfbox:hover { opacity: 1; }

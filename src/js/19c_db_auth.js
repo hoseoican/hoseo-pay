@@ -283,6 +283,7 @@ function gateHide() {
   $('gate').hidden = true;
   $('app').inert = false;
   document.body.classList.remove('gating');
+  updCardShow(); // 새로 바뀐 점(19e)
 }
 // 왼쪽 면: 사업 · 버전
 function gateDraw() {
@@ -474,6 +475,7 @@ const ACC_ACT = {
   staff: () => stOpen(),
   sync: () => (DB.offline ? dbReconnect() : dbSync(true)),
   cfg: () => dbCfgOpen(),
+  upd: () => updListOpen(),
   out: () => {
     if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인해야 프로그램을 쓸 수 있습니다.')) return;
     dbStatus('로그아웃했습니다');

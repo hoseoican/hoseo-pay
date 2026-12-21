@@ -47,6 +47,7 @@
   </section>
 </div>
 <div id="app">
+<section id="updCard" class="updcard" aria-labelledby="updCardTitle" hidden><h3 id="updCardTitle">새로 바뀐 점</h3><p id="updCardVer"></p><ul id="updCardList" class="upd-ul"></ul><div class="updcard-act"><button type="button" id="updSeenBtn">확인했습니다</button><button type="button" id="updCardMore" class="ghost">전체 내역</button><button type="button" id="updCardClose" class="ghost">닫기</button></div></section>
 <button type="button" id="perfBox" class="perfbox" aria-expanded="false" title="응답 시간(관리자에게만 보임) — 누르면 최근 5건" hidden><span id="perfNow" class="pf-now"></span><span id="perfList" class="pf-list" hidden></span></button>
 <aside id="side">
   <h1 class="brandbar"><img src="data:image/png;base64,@@asset:assets/logo_hoseo_brand.png@@" alt="호서대학교" class="brandlogo"><span class="brandtxt"><span class="brandname">강사료·자문료<br>통합 처리 시스템</span><span class="tagline">인건비 하이패스 <i>—</i> 계산부터 청구증빙까지 한 번에</span></span></h1>
@@ -76,9 +77,10 @@
       <label><input type="radio" name="mode" value="stat">처리 현황</label>
     </div>
   </nav>
-  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><div class="accwrap"><div id="accMenu" class="accmenu" role="menu" aria-label="계정" hidden><button type="button" role="menuitem" id="accPw" data-acc="pw">비밀번호 변경</button><button type="button" role="menuitem" id="accStaff" data-acc="staff">직원 관리</button><button type="button" role="menuitem" id="accSync" data-acc="sync">지금 동기화</button><button type="button" role="menuitem" data-acc="cfg">연결 설정</button><hr><button type="button" role="menuitem" data-acc="out">로그아웃</button><button type="button" role="menuitem" class="dg" data-acc="forget">이 PC에서 연결 지우기</button></div><button type="button" id="dbBtn" class="accbtn" aria-expanded="false"><span class="acc-av lock" id="accAv" aria-hidden="true"></span><span class="acc-t"><b id="accName">데이터베이스 연결</b><small id="dbState">자료는 이 PC에만 저장됩니다</small></span></button></div><div class="ver" id="verSide"></div></div>
+  <div class="sidefoot"><button type="button" id="bkBtn" class="dbbtn bkbtn" title="이 PC에 저장된 자료를 파일로 백업·복원"><i></i><span id="bkState">데이터 백업·복원</span></button><div class="accwrap"><div id="accMenu" class="accmenu" role="menu" aria-label="계정" hidden><button type="button" role="menuitem" id="accPw" data-acc="pw">비밀번호 변경</button><button type="button" role="menuitem" id="accStaff" data-acc="staff">직원 관리</button><button type="button" role="menuitem" id="accSync" data-acc="sync">지금 동기화</button><button type="button" role="menuitem" data-acc="cfg">연결 설정</button><button type="button" role="menuitem" id="accUpd" data-acc="upd">업데이트 내역</button><hr><button type="button" role="menuitem" data-acc="out">로그아웃</button><button type="button" role="menuitem" class="dg" data-acc="forget">이 PC에서 연결 지우기</button></div><button type="button" id="dbBtn" class="accbtn" aria-expanded="false"><span class="acc-av lock" id="accAv" aria-hidden="true"></span><span class="acc-t"><b id="accName">데이터베이스 연결</b><small id="dbState">자료는 이 PC에만 저장됩니다</small></span></button></div><div class="ver" id="verSide"></div></div>
 </aside>
 <main id="main">
+<div id="updBand" class="updband" role="status" hidden><span id="updBandText"></span><button type="button" id="updGo">새로 고침</button><button type="button" id="updLater" class="linkbtn">나중에</button></div>
 <div id="roBand" class="roband" role="status" hidden>열람 전용 계정입니다. 이 PC에서 고친 내용은 데이터베이스에 저장되지 않고, 다른 PC의 내용으로 바뀔 수 있습니다.</div>
 <div class="panel">
   <div id="pageHead">
@@ -412,6 +414,11 @@
   </form>
 </dialog>
 <dialog id="pwDlg" class="acdlg lg" aria-labelledby="pwTitle"></dialog>
+<dialog id="updDlg" class="acdlg upd" aria-labelledby="updTitle">
+  <div class="st-head"><h3 id="updTitle">업데이트 내역</h3><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>
+  <div id="updKinds" class="upd-kinds" role="group" aria-label="종류"><button type="button" data-k="all">전체</button><button type="button" data-k="new">새 기능</button><button type="button" data-k="imp">개선</button><button type="button" data-k="fix">고침</button></div>
+  <div id="updList" class="upd-list"></div>
+</dialog>
 <dialog id="stDlg" class="acdlg st" aria-labelledby="stTitle">
   <div class="st-head"><h3 id="stTitle">직원 관리</h3><span id="stCount"></span><button type="button" class="ghost" onclick="this.closest('dialog').close()">닫기</button></div>
   <div class="st-wrap" tabindex="0" role="region" aria-label="직원 목록"><table class="st-t"><thead><tr><th scope="col">이름</th><th scope="col">역할</th><th scope="col">접근 사업</th><th scope="col">상태</th><th scope="col">관리</th></tr></thead><tbody id="stBody"></tbody></table></div>
