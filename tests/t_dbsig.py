@@ -1,4 +1,4 @@
-"""큰 수기 기안(강사 150명 · 서명 그림): 서명은 따로(sg|사업|해시, rev 'sg') 올라가 기안 한 행이 작아짐 — 예전에는 「너무 커서 올리지 못함」.
+"""큰 수기 기안(강사 150명 · 서명 그림): 서명은 따로(sg|사업|해시, rev 'sg2', 사업 구분 = 그 사업) 올라가 기안 한 행이 작아짐 — 예전에는 「너무 커서 올리지 못함」.
 같은 서명을 쓰는 두 기안은 서명을 한 번만 올림, 다른 PC가 받으면 서명 그림이 그대로, 다시 동기화해도 서버 그대로, 큰 내용은 압축해서 암호화('z:')
 (가짜 서명 = 무작위 글자라 압축되지 않음 → 일부러 크게)"""
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,9 +31,14 @@ try:
     a = pc(); size = a.evaluate(SEED); a.reload(); a.wait_for_timeout(1500); print('기안 크기(글자):', size)
     a.evaluate(CFG); a.wait_for_timeout(600); a.evaluate(LOGIN, ['김관리', 'admin-pw-1234']); a.wait_for_timeout(15000)
     s = a.evaluate(ST); print('PC1:', s['note'][:60])
-    rows = list(S.T['pay_store'].values()); sg = [r for r in rows if r['rev'] == 'sg']; other = [r for r in rows if r['rev'] != 'sg' and r['biz'] != '']; pool = [r for r in rows if r['biz'] == '']  # pool = 공용 강사 명단(사람마다 한 행)
+    rows = list(S.T['pay_store'].values()); sg = [r for r in rows if r['rev'] == 'sg2']; other = [r for r in rows if r['rev'] != 'sg2' and r['biz'] != '']; pool = [r for r in rows if r['biz'] == '']  # pool = 공용 강사 명단(사람마다 한 행)
     print('서버 행: 서명', len(sg), '· 그 밖', len(other), '| 가장 큰 기안 행', max(len(r['secret']) for r in other), '| 압축 표시', all(r['secret'].startswith('z:') for r in other if len(r['secret']) > 6000))
-    assert s['on'] and '너무 커서' not in s['note'] and len(sg) == 150 and len(other) == 2 and len(pool) == 150 and max(len(r['secret']) for r in other) < 200000
+    assert s['on'] and '너무 커서' not in s['note'] and len(sg) == 150 and all(r['biz'] == 'nb' for r in sg) and len(other) == 2 and len(pool) == 150 and max(len(r['secret']) for r in other) < 200000
+    # 예전 표시(rev 'sg' · 사업 구분에 해시가 들어간 행) → 다음 동기화에서 바른 사업 구분으로 다시 올림
+    old = [r['id'] for r in sg[:3]]
+    for i in old: S.T['pay_store'][i].update(rev='sg', biz='deadbeef')
+    a.evaluate("dbSync(true)"); a.wait_for_timeout(6000)
+    fx = [(S.T['pay_store'][i]['rev'], S.T['pay_store'][i]['biz']) for i in old]; print('예전 서명 행 바로잡음:', fx); assert fx == [('sg2', 'nb')] * 3
     revs = {i: x['rev'] for i, x in S.T['pay_store'].items()}
     a.evaluate("dbSync(true)"); a.wait_for_timeout(6000); same = revs == {i: x['rev'] for i, x in S.T['pay_store'].items()}; print('다시 동기화해도 서버 그대로:', same); assert same
     c = pc(); c.evaluate(CFG); c.wait_for_timeout(600); c.evaluate(LOGIN, ['김관리', 'admin-pw-1234']); c.wait_for_timeout(15000)
@@ -42,7 +47,7 @@ try:
     c.evaluate("dbSync(true)"); c.wait_for_timeout(6000); assert revs == {i: x['rev'] for i, x in S.T['pay_store'].items()}, 'PC2가 받은 뒤 다시 올리지 않음'
     # PC2에서 한 강사 서명을 바꿈 → 서명 한 행 + 기안 한 행만 늘어나거나 바뀜
     c.evaluate("async()=>{ const it = wsets.list.find(x => x.id === 'w1'); it.work.roster[3].sig = 'data:image/png;base64,' + 'Q'.repeat(30000) + 'x'; wsetsPersist(); }"); c.wait_for_timeout(5000)
-    n_sg = sum(1 for r in S.T['pay_store'].values() if r['rev'] == 'sg'); ch = [i for i in revs if S.T['pay_store'].get(i, {}).get('rev') != revs[i]]
+    n_sg = sum(1 for r in S.T['pay_store'].values() if r['rev'] == 'sg2'); ch = [i for i in revs if S.T['pay_store'].get(i, {}).get('rev') != revs[i]]
     print('서명 하나 바꾼 뒤: 서명 행', n_sg, '· 바뀐 기안 행', len(ch)); assert n_sg == 151 and len(ch) == 1
     a.evaluate("dbSync(true)"); a.wait_for_timeout(8000); r3 = a.evaluate("async()=>{ const w = (await idb.get('workSets')).list.find(x => x.id === 'w1'); return w.work.roster[3].sig.length; }"); print('PC1이 받은 바꾼 서명 길이:', r3); assert r3 == 30023
     print('errors', errs); b.close()

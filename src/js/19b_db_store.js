@@ -9,7 +9,7 @@
        tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
        bz|list            사업 설정표(00b) — 사업 구분 '@cfg' = 모든 직원이 읽고 관리자만 씀(19a)
        sg|사업|해시        강사 명부의 서명 그림 하나(기안에는 'sg:해시'만 남김 — 강사가 많은 기안도 한 행에 들어가게, 같은 서명은 한 번만).
-                          내용이 같으면 이름도 같아 바뀌는 일이 없으므로 표시 rev = 'sg', 지우거나 미리 받지 않고 기안을 받을 때 필요한 것만 꺼냄(dbsSigFill)
+                          내용이 같으면 이름도 같아 바뀌는 일이 없으므로 표시 rev = 'sg2', 지우거나 미리 받지 않고 기안을 받을 때 필요한 것만 꺼냄(dbsSigFill)
      월별 지급 이력의 저장 파일 내용('hf:')은 올리지 않음(파일 이름 기록만)
    - 서버 행 = { id: HMAC(단위 이름), rev: 올릴 때마다 바뀌는 표시, biz: 사업 구분('' = 공용), secret: 암호문({k: 단위 이름, v: 내용}) }
      평문은 사업 구분뿐(서버가 직원의 접근 사업으로 막는 데 씀 — 19a). 접근할 수 없는 사업의 단위는 올리지도 받지도 않음(dbsBiz · dbCan)
@@ -21,6 +21,7 @@
    ===================================================================== */
 const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6, sigMin: 1000 };
 const dbsIsSig = key => key.slice(0, 3) === 'sg|';
+const DBS_SIG_REV = 'sg2'; // 그림 단위의 고정 표시(예전 'sg'는 사업 구분을 바로잡아 다시 올림)
 const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList|tutorPool)$/.test(k) || /^dbuf:/.test(k);
 const dbsId = async key => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('st|' + key)));
 const dbsRev = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -74,7 +75,7 @@ function dbsBiz(key, o) {
   if (p[0] === 'bz') return '@cfg';
   if (p[0] === 'pp') return p[1] === '@adm' ? '@cfg' : ''; // 공용 강사 명단: 누구나 읽음, 활동 사업은 관리자만
   if (p[0] === 'ws' || p[0] === 'dr') return (o && o.biz) || 'nb';
-  if (p[0] === 'hg' || p[0] === 'hs') return p[1];
+  if (p[0] === 'hg' || p[0] === 'hs' || p[0] === 'sg') return p[1]; // sg|사업|해시 (12.21-7 전에는 해시가 들어가 담당자 계정이 서명을 못 받았음)
   return p[2] || '';
 }
 async function dbsLocal() {
@@ -170,7 +171,7 @@ function dbsLabel(key, o) {
   if (kind === 'dr') return `불러온 기안 「${(o && o.name) || ''}」`;
   if (kind === 'hg') return `처리 현황 ${dbsGk(key).split('|')[2]} 파일 기록`;
   if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
-  if (kind === 'sg') return '강사 서명';
+  if (kind === 'sg') return '강사 서명 · 통장 사본';
   if (kind === 'bz') return '사업 설정표';
   if (kind === 'pp') return key.split('|')[1] === '@adm' ? '공용 강사 명단(활동 사업)' : `공용 강사 명단 「${(o && o.name) || ''}」`;
   if (kind === 'ht')
@@ -194,11 +195,19 @@ async function dbsPlan(loc, prev) {
     seen = new Set();
   for (const r of await dbMeta('pay_store')) {
     seen.add(r.id);
-    if (r.rev === 'sg') {
+    if (r.rev === DBS_SIG_REV) {
       const l = loc.get(r.id);
-      if (l) P.next[r.id] = { h: l.h, rev: 'sg', key: l.key };
+      if (l) P.next[r.id] = { h: l.h, rev: r.rev, key: l.key };
       continue;
-    } // 서명: 서버에 있으면 그만(지우지도 받지도 않음)
+    } // 서명 · 통장 사본: 서버에 있으면 그만(지우지도 받지도 않음)
+    if (r.rev === 'sg') {
+      // 예전 표시(사업 구분이 잘못 들어간 행) → 이 PC에 그림이 있으면 바른 사업 구분으로 다시 올림
+      if (loc.get(r.id)) {
+        P.rev[r.id] = r.rev;
+        P.up.push(r.id);
+      }
+      continue;
+    }
     P.rev[r.id] = r.rev;
     const l = loc.get(r.id),
       s = prev[r.id],
@@ -406,7 +415,7 @@ async function dbsPush(P, loc, next, now, by, big) {
     const l = loc.get(id),
       row = {
         id,
-        rev: dbsIsSig(l.key) ? 'sg' : dbsRev(),
+        rev: dbsIsSig(l.key) ? DBS_SIG_REV : dbsRev(),
         biz: dbsBiz(l.key, l.obj),
         secret: await dbEnc({ k: l.key, v: l.obj }),
         updated_at: now,
@@ -418,7 +427,7 @@ async function dbsPush(P, loc, next, now, by, big) {
     else out.lost++;
   }
   const ok = new Set(await dbInsertNew('pay_store', fresh));
-  fresh.forEach(r => (ok.has(r.id) || r.rev === 'sg' ? done(r, loc.get(r.id)) : out.lost++)); // 서명은 다른 PC가 먼저 넣었어도 같은 내용
+  fresh.forEach(r => (ok.has(r.id) || r.rev === DBS_SIG_REV ? done(r, loc.get(r.id)) : out.lost++)); // 서명은 다른 PC가 먼저 넣었어도 같은 내용
   return out;
 }
 /* --- 동기화 한 번: S = 지난 동기화 기록(dbSynced), auto = 받을 자료를 묻지 않고 반영 --- */
