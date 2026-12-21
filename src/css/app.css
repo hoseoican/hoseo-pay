@@ -801,6 +801,15 @@
   .pl-c { background: #fff; color: #5b4c4d; border: 1px solid var(--line); box-shadow: none; padding: 4px 10px; font-size: 12.5px; border-radius: 6px; }
   .pl-c.on { background: var(--hs); color: #fff; border-color: var(--hs); }
   .pl-sum { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .pl-sum button { padding: 4px 12px; font-size: 12.5px; }
+  .pl-top .pl-imp { margin-left: auto; padding: 5px 12px; font-size: 12.5px; } .pl-top .pl-imp ~ #raQ { margin-left: 0; }
+  .pimpd { width: min(860px, 95vw); }
+  .pi-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 13px; } .pi-top label { font-weight: 600; color: #5b4c4d; }
+  .pi-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; } .pi-c { padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; background: #FCFAFA; }
+  .pi-wrap { max-height: 52vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table.pi-t { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12.5px; } table.pi-t td, table.pi-t th { border-bottom: 1px solid var(--line); word-break: keep-all; overflow-wrap: anywhere; } table.pi-t th, table.pi-t td { text-align: left; padding: 5px 8px; vertical-align: top; } table.pi-t thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+  table.pi-t tr.off td { color: #8a7f80; } table.pi-t select { font-size: 12px; padding: 2px 4px; display: block; margin: 1px 0; width: 100%; max-width: 100%; }
+  table.pi-t span.pi-t { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; }
+  span.pi-t.new { background: #E7F6EC; color: #15803d; } span.pi-t.fill { background: #F6E9EB; color: #6A1A25; } span.pi-t.dif { background: #FFF4DB; color: #92400E; } span.pi-t.same { background: #F3F1F1; color: #5A4E4F; }
   .ra-g.pl-t { background: #F6E9EB; border-color: #EBCFD3; color: #6A1A25; } .ra-g.pl-t.x { background: #F3F1F1; border-color: var(--line); color: #5A4E4F; }
   .pl-bz { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; padding: 0; border: 0; font-size: 13px; }
   .pl-bz legend { float: left; margin-right: 6px; font-size: 12px; font-weight: 600; color: #5b4c4d; }

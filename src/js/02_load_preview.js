@@ -51,6 +51,10 @@ function loadFiles(list) {
     manRestoreZip(files[0]);
     return;
   }
+  if (mode === 'edit' && rosView === 'all' && editView === 'ros' && /\.(xlsx|xls|csv)$/i.test(files[0].name)) {
+    poolImpFile(files[0]); // 공용 강사 명단을 보고 있으면 인력 명단 불러오기(13f)
+    return;
+  }
   if (mode === 'edit') {
     importExcelFile(files[0]);
     return;
