@@ -21,7 +21,7 @@
    ===================================================================== */
 const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6, sigMin: 1000 };
 const dbsIsSig = key => key.slice(0, 3) === 'sg|';
-const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList)$/.test(k) || /^dbuf:/.test(k);
+const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList|tutorPool)$/.test(k) || /^dbuf:/.test(k);
 const dbsId = async key => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('st|' + key)));
 const dbsRev = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const dbsHash = async o => dbSha(dbStable(o));
@@ -72,6 +72,7 @@ const DBS_BY_BIZ = ['alias', 'period', 'budget', 'rowMove']; // 처리 현황에
 function dbsBiz(key, o) {
   const p = key.split('|');
   if (p[0] === 'bz') return '@cfg';
+  if (p[0] === 'pp') return p[1] === '@adm' ? '@cfg' : ''; // 공용 강사 명단: 누구나 읽음, 활동 사업은 관리자만
   if (p[0] === 'ws' || p[0] === 'dr') return (o && o.biz) || 'nb';
   if (p[0] === 'hg' || p[0] === 'hs') return p[1];
   return p[2] || '';
@@ -114,6 +115,9 @@ async function dbsLocal() {
   // 사업 설정표(관리자가 고친 적이 있을 때만)
   const bl = await get('bizList');
   if (Array.isArray(bl) && bl.length) await put('bz|list', bl);
+  // 공용 강사 명단(13d): 사람 · 사업마다 한 단위
+  const tp = await get('tutorPool');
+  for (const [k, v] of Object.entries(tp && typeof tp === 'object' ? tp : {})) await put('pp|' + k, v);
   // 양식
   const pt = await get('payTemplate');
   if (pt && pt.buf) await put('tp|pay', pt);
@@ -163,6 +167,7 @@ function dbsLabel(key, o) {
   if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
   if (kind === 'sg') return '강사 서명';
   if (kind === 'bz') return '사업 설정표';
+  if (kind === 'pp') return key.split('|')[1] === '@adm' ? '공용 강사 명단(활동 사업)' : `공용 강사 명단 「${(o && o.name) || ''}」`;
   if (kind === 'ht')
     return (
       '처리 현황 설정(' +
@@ -285,7 +290,8 @@ async function dbsApply(list) {
     hw = { ...((await get('hwpOutTpl')) || {}) },
     touched = new Set(),
     bufs = [];
-  let bzList = null;
+  let bzList = null,
+    pool = null;
   let pt;
   H.groups = H.groups || {};
   const grp = gk => {
@@ -337,6 +343,10 @@ async function dbsApply(list) {
       const g = grp(dbsGk(key)),
         gian = dbsGian(key);
       ['spec', 'done', 'noIns'].forEach(f => setOrDel(g, f === 'spec' ? 'specs' : f, gian, v ? v[f] : null));
+    } else if (kind === 'pp') {
+      pool = pool || { ...((await get('tutorPool')) || {}) };
+      if (v) pool[id] = v;
+      else delete pool[id];
     } else if (kind === 'bz') {
       if (v) bzList = v;
     } else if (key === 'tp|pay') pt = v;
@@ -367,6 +377,10 @@ async function dbsApply(list) {
       if (!(g.files || []).length && !some(g.specs) && !some(g.done) && !some(g.noIns) && !g.spec) delete H.groups[gk];
     });
     await idb.set('payHist', H, true);
+  }
+  if (pool) {
+    await idb.set('tutorPool', pool, true);
+    POOL.data = pool;
   }
   if (bzList) {
     await idb.set('bizList', bzList, true);

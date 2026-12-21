@@ -30,9 +30,11 @@ function rosKey(r) {
   const j = String(r.jumin || '').replace(/\D/g, '');
   return j.length === 13 ? 'j' + j : 'n' + exactName(r.name);
 }
-function rosAll() {
+// 수기 기안 명부를 한 사람 한 줄로(list = 수기 기안 목록). 지금 사업 = rosAll, 모든 사업 = 공용 강사 명단(13d)
+const rosAll = () => rosAgg(typeof wsReady !== 'undefined' && wsReady ? wsBizList() : []);
+function rosAgg(list) {
   const m = new Map();
-  (typeof wsReady !== 'undefined' && wsReady ? wsBizList() : []).forEach(w =>
+  list.forEach(w =>
     (w.work.roster || []).forEach(r => {
       if (!hasName(r.name)) return;
       let k = rosKey(r);
@@ -77,66 +79,6 @@ function rosAll() {
   });
   return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
-function rosAllHtml() {
-  const all = rosAll(),
-    mask = $('eSec').checked,
-    q = rosQ.trim();
-  const list = all.filter(p => !q || p.name.includes(q) || p.gians.some(g => g.includes(q)));
-  const nBlank = all.filter(p => p.blank.length).length,
-    nDiff = all.filter(p => p.diff.length).length;
-  const mAcct = v => (mask && v ? v.replace(/\d(?=[\d-]{4})/g, '*') : v);
-  const row = p => {
-    const stt = p.diff.length
-      ? `<span class="ra-w">${p.diff.map(f => ROS_F.find(x => x[0] === f)[1]).join('·')} 다름</span>`
-      : p.blank.length
-        ? `<span class="ra-b">빈칸 ${p.blank.length}</span>`
-        : '<span class="ra-ok">완료</span>';
-    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : '<span class="ra-b">없음</span>'}</td><td>${esc(p.best.org) || '<span class="ra-b">없음</span>'}</td><td>${esc(p.best.tel) || '<span class="ra-b">없음</span>'}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : '<span class="ra-b">없음</span>'}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || '<span class="ra-b">없음</span>'}</td><td>${p.gians.map(g => `<span class="ra-g">${esc(g)}</span>`).join(' ')}</td><td>${stt}</td></tr>`;
-  };
-  let ed = '';
-  const sp = all.find(p => p.key === rosSel);
-  if (sp) {
-    const fld = ([f, l]) => {
-      const opts = sp.vals[f] ? [...sp.vals[f].keys()] : [];
-      return `<label>${l}${opts.length > 1 ? ` <select data-rpick="${f}">${opts.map(v => `<option${v === sp.best[f] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}<input data-rf="${f}" value="${eAttr(sp.best[f])}"${f === 'addr' ? ' class="ra-addr"' : ''} autocomplete="off"></label>`;
-    };
-    ed = `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} 고치기</b><span class="st-src">저장하면 소속 기안 ${sp.gians.length}곳(${esc(sp.gians.join(', '))}) 명부에 함께 반영</span><span style="flex:1"></span><button type="button" class="ghost" data-rclose="1">닫기</button><button type="button" data-rsave="1">저장</button></div>
-      <div class="ra-ef">${ROS_F.map(fld).join('')}</div>${sp.diff.length ? '<div class="st-src" style="margin-top:6px">값이 다른 칸은 목록에서 맞는 값을 고르면 입력 칸에 들어갑니다.</div>' : ''}</div>`;
-  }
-  return `<div class="ra-top"><span class="st-src">${all.length}명 · 빈칸 있음 ${nBlank} · 정보 다름 ${nDiff}</span><input type="search" id="raQ" placeholder="이름·기안 찾기" value="${eAttr(rosQ)}" autocomplete="off"></div>
-    ${ed}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>소속 기안</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || '<tr><td colspan="8">강사가 없습니다</td></tr>'}</tbody></table></div>`;
-}
-function rosAllSave() {
-  const p = rosAll().find(x => x.key === rosSel);
-  if (!p) return;
-  const v = {};
-  document.querySelectorAll('#paper input[data-rf]').forEach(i => {
-    v[i.dataset.rf] = i.value.trim();
-  });
-  const ch = ROS_F.filter(([f]) => (v[f] || '') !== (p.best[f] || '') || p.diff.includes(f));
-  if (!ch.length) {
-    $('msg').textContent = '바뀐 내용이 없습니다.';
-    return;
-  }
-  if (!confirm(`${p.name} 강사의 ${ch.map(x => x[1]).join('·')}을(를) 소속 기안 ${p.gians.length}곳(${p.gians.join(', ')}) 명부에 함께 반영할까요?`))
-    return;
-  const btn = document.querySelector('#paper [data-rsave]');
-  if (btn) {
-    busyBtn(btn);
-  }
-  p.refs.forEach(({ r }) => {
-    ch.forEach(([f]) => {
-      r[f] = v[f] || '';
-    });
-  });
-  if (v.jumin) rosSel = rosKey({ jumin: v.jumin, name: p.name });
-  saveWork();
-  wsetsPersist();
-  setTimeout(() => {
-    render();
-    showMsg(`${p.name} 강사 정보를 저장했습니다 · 기안 ${p.gians.length}곳에 반영`);
-  }, 250);
-}
 // 이 기안 명부: 전체 명부에서 가져오기(이름을 고르면 빈칸을 채우거나 새로 추가)
 // 가져오기·빈칸 채우기용 사람 목록: 수기 기안 명부(전체 명부) + 엑셀 기안 「강사 정보」 시트 + 등록한 지급신청서 (지금 사업 구분, 읽기만)
 // 주민번호 13자리가 같으면 같은 사람. 주민번호 없는 기록은 같은 이름의 주민번호 있는 사람이 한 명뿐이면 그 사람에 붙임. 값은 수기 명부 > 엑셀(최근 파일) > 신청서 순
@@ -173,6 +115,8 @@ async function rosPeople() {
       console.error(e);
     }
   }
+  // 공용 강사 명단(다른 사업 강사 포함, 13d) — 수기 · 엑셀 · 신청서에 없는 값만 채움
+  poolPeople().forEach(p => recs.push({ name: p.name, src: '공용 명단', rank: 3, at: '', f: { ...p.best }, gians: [] }));
   try {
     bizApps().forEach(a =>
       recs.push({
@@ -383,7 +327,7 @@ onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="
     return;
   }
   if (t.dataset.rsave) {
-    rosAllSave();
+    poolSave();
     return;
   }
   if (t.dataset.rclose) {

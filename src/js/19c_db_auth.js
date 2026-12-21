@@ -215,15 +215,17 @@ function dbBizAllow() {
 
 /* ---------- 비밀번호 ---------- */
 // forced = 초기 비밀번호 상태(바꿔야 자료가 열림 — 로그인 화면 안에서). 직접 바꿀 때는 창으로, 지금 비밀번호를 먼저 확인
+// 방금 로그인할 때 넣은 비밀번호(초기 비밀번호 화면에서만 잠깐 — 화면 · 저장소에는 남기지 않음)
+let pwCurNow = '';
 function pwOpen(forced, curPw) {
   const F = $('pwForm');
   F.dataset.forced = forced ? '1' : '';
-  F.dataset.cur = curPw || '';
+  pwCurNow = curPw || '';
   $('pwTitle').textContent = forced ? '새 비밀번호 정하기' : '비밀번호 변경';
   $('pwNote').textContent = forced
     ? '초기 비밀번호로는 자료를 열 수 없습니다. 새 비밀번호를 정하면 동기화가 시작됩니다.'
     : '새 비밀번호로 바꾸면 다른 PC에서는 다시 로그인해야 합니다.';
-  $('pwCurRow').hidden = !!forced;
+  $('pwCurRow').hidden = !!(forced && pwCurNow); // 로그인 상태가 남아 있던 PC(지금 비밀번호를 모름)는 입력 칸을 보임
   $('pwCancel').textContent = forced ? '로그아웃' : '닫기';
   ['pwCur', 'pwNew', 'pwNew2'].forEach(id => ($(id).value = ''));
   lgErr('pwErr', '');
@@ -244,19 +246,29 @@ async function pwSave() {
     name = DB.me.name;
   if (a.length < 8) return lgErr('pwErr', '새 비밀번호는 8자 이상으로 정하세요', 'pwNew');
   if (a !== $('pwNew2').value) return lgErr('pwErr', '두 칸의 비밀번호가 서로 다릅니다', 'pwNew2');
-  if (a === DB_INIT_PW || a === F.dataset.cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
+  const cur = forced && pwCurNow ? pwCurNow : $('pwCur').value;
+  if (!cur) return lgErr('pwErr', '지금 비밀번호를 입력하세요', 'pwCur');
+  if (a === DB_INIT_PW || a === cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
   busyBtn($('pwSave'));
   try {
-    if (!forced) dbSetSes(await dbToken(name, $('pwCur').value)); // 지금 비밀번호 확인
-    await dbFetch('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: await dbPwOf(name, a) }) });
+    if (cur !== pwCurNow) dbSetSes(await dbToken(name, cur)); // 지금 비밀번호 확인
+    // Supabase 「Secure password change」(현재 비밀번호 요구)가 켜져 있어도 되게 지금 비밀번호도 함께 보냄
+    await dbFetch('/auth/v1/user', {
+      method: 'PUT',
+      body: JSON.stringify({ password: await dbPwOf(name, a), current_password: await dbPwOf(name, cur) })
+    });
     if (forced) await dbRpc('pay_pw_done');
     dbSetSes(await dbToken(name, a)); // 비밀번호를 바꾸면 예전 로그인 표가 끊길 수 있어 새로 받음
     if ($('pwDlg').open) $('pwDlg').close();
     showMsg('비밀번호를 바꿨습니다.');
+    pwCurNow = '';
+    $('pwCur').value = '';
     if (forced) await dbEnter();
     if (dbOn()) await lgOffSave(name, a);
   } catch (e) {
-    lgErr('pwErr', /맞지 않습니다/.test(e.message) ? '지금 비밀번호가 맞지 않습니다' : e.message || String(e), forced ? 'pwNew' : 'pwCur');
+    const m = (e && e.message) || String(e);
+    if (/current.?password|맞지 않습니다|invalid_credentials/i.test(m)) lgErr('pwErr', '지금 비밀번호가 맞지 않습니다', 'pwCur');
+    else lgErr('pwErr', m, forced && pwCurNow ? 'pwNew' : 'pwCur');
   }
   $('pwSave').disabled = false;
   $('pwSave').textContent = '비밀번호 저장';

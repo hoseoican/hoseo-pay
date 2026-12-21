@@ -18,6 +18,7 @@ const wsNewWork = (proj, roster) => ({
 const wsBizList = () => wsets.list.filter(x => (x.biz || 'nb') === biz); // 지금 사업 구분의 수기 기안
 function wsetsPersist() {
   clearTimeout(wsTimer);
+  poolRefreshSoon(); // 공용 강사 명단(13d)
   if (wsets.cur) {
     wsets.curBy = wsets.curBy || {};
     const it = wsetNow();

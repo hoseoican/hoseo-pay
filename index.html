@@ -800,6 +800,18 @@
   .ra-top { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .ra-top input { margin-left: auto; width: 220px; padding: 6px 10px; font-size: 13px; }
   table.ra-t { width: 100%; table-layout: auto; font-size: 12.5px; } table.ra-t td, table.ra-t th { text-align: left; padding: 4px 8px; white-space: nowrap; }
   table.ra-t tbody tr { cursor: pointer; } table.ra-t tbody tr:hover td { background: #FBF6F6; } table.ra-t tr.on td { background: #FBF0F0; } table.ra-t tr.diff td { background: #FFFBEB; }
+  /* 공용 강사 명단(13d) */
+  .pl-top { flex-wrap: wrap; } .pl-seg { margin: 0; }
+  .pl-fb { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pl-c { background: #fff; color: #5b4c4d; border: 1px solid var(--line); box-shadow: none; padding: 4px 10px; font-size: 12.5px; border-radius: 6px; }
+  .pl-c.on { background: var(--hs); color: #fff; border-color: var(--hs); }
+  .pl-sum { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .pl-sum button { padding: 4px 12px; font-size: 12.5px; }
+  .ra-g.pl-t { background: #F6E9EB; border-color: #EBCFD3; color: #6A1A25; } .ra-g.pl-t.x { background: #F3F1F1; border-color: var(--line); color: #5A4E4F; }
+  .pl-bz { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; padding: 0; border: 0; font-size: 13px; }
+  .pl-bz legend { float: left; margin-right: 6px; font-size: 12px; font-weight: 600; color: #5b4c4d; }
+  .pl-bz label { display: inline-flex; align-items: center; gap: 4px; } .pl-bz small { color: #5A4E4F; font-size: 11.5px; }
+  @media (max-width: 640px) { .ra-ef { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pl-top input { width: 100%; margin-left: 0; } }
+  table.ra-t tbody tr:focus-visible td { outline: 2px solid var(--hs); outline-offset: -2px; }
   .ra-g { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; margin: 1px 0; }
   .ra-ok { color: #15803d; font-weight: 700; } .ra-b { color: #B42318; font-weight: 600; } .ra-w { color: #92400E; font-weight: 700; }
   .ra-ed { background: #FCFAFA; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; }
@@ -1503,7 +1515,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.21-3';
+const APP_VERSION = '2026.12.21-4';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -6598,8 +6610,8 @@ function renderEdit() {
       <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
     </table><div class="eadd"><button type="button" data-act="addLes">수업 추가</button></div></div>
     </div><div id="eRos"${editView === 'ros' ? '' : ' hidden'}>
-    <div class="ra-seg"><button type="button" data-rosv="cur" class="${rosView === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${rosView === 'all' ? 'on' : ''}">전체 명부</button></div>
-    ${rosView === 'all' ? `<div id="rosAll">${rosAllHtml()}</div>` : ''}
+    <div class="ra-seg"><button type="button" data-rosv="cur" class="${rosView === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${rosView === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
+    ${rosView === 'all' ? `<div id="rosAll">${poolHtml()}</div>` : ''}
     <div id="rosCur"${rosView === 'all' ? ' hidden' : ''}>
     <h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
     <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.<br><b>강사 카드 넣기(PDF)</b>: 강사 카드 PDF(여러 장 가능, 화면에 끌어다 놓아도 됨)에서 개인식별번호·소속·연락처·은행·계좌·주소·서명을 읽어 명부에 넣습니다. 같은 이름의 기안(기본 「○월 집합교육」)이 없으면 수업 없이 명부만 든 새 기안을 만듭니다. 서명은 개인별 지급신청서(한글)의 「(인)」 자리에 들어갑니다.<br>사진에 손글씨로 적은 카드(아이폰 PDF 등)는 글자를 읽을 수 없어, 확인 창에서 카드 그림을 크게 보며 직접 입력합니다(이름·구분·강좌는 파일 이름에서, 서명은 손글씨에서 자동). 읽은 카드도 「고치기」로 값을 고칠 수 있습니다.<br><b>서명</b> 칸을 누르면 서명을 마우스·터치·펜으로 그리거나, 그림 파일을 넣거나, 지울 수 있습니다.</span></span>
@@ -7901,9 +7913,11 @@ function rosKey(r) {
   const j = String(r.jumin || '').replace(/\D/g, '');
   return j.length === 13 ? 'j' + j : 'n' + exactName(r.name);
 }
-function rosAll() {
+// 수기 기안 명부를 한 사람 한 줄로(list = 수기 기안 목록). 지금 사업 = rosAll, 모든 사업 = 공용 강사 명단(13d)
+const rosAll = () => rosAgg(typeof wsReady !== 'undefined' && wsReady ? wsBizList() : []);
+function rosAgg(list) {
   const m = new Map();
-  (typeof wsReady !== 'undefined' && wsReady ? wsBizList() : []).forEach(w =>
+  list.forEach(w =>
     (w.work.roster || []).forEach(r => {
       if (!hasName(r.name)) return;
       let k = rosKey(r);
@@ -7948,66 +7962,6 @@ function rosAll() {
   });
   return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
-function rosAllHtml() {
-  const all = rosAll(),
-    mask = $('eSec').checked,
-    q = rosQ.trim();
-  const list = all.filter(p => !q || p.name.includes(q) || p.gians.some(g => g.includes(q)));
-  const nBlank = all.filter(p => p.blank.length).length,
-    nDiff = all.filter(p => p.diff.length).length;
-  const mAcct = v => (mask && v ? v.replace(/\d(?=[\d-]{4})/g, '*') : v);
-  const row = p => {
-    const stt = p.diff.length
-      ? `<span class="ra-w">${p.diff.map(f => ROS_F.find(x => x[0] === f)[1]).join('·')} 다름</span>`
-      : p.blank.length
-        ? `<span class="ra-b">빈칸 ${p.blank.length}</span>`
-        : '<span class="ra-ok">완료</span>';
-    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : '<span class="ra-b">없음</span>'}</td><td>${esc(p.best.org) || '<span class="ra-b">없음</span>'}</td><td>${esc(p.best.tel) || '<span class="ra-b">없음</span>'}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : '<span class="ra-b">없음</span>'}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || '<span class="ra-b">없음</span>'}</td><td>${p.gians.map(g => `<span class="ra-g">${esc(g)}</span>`).join(' ')}</td><td>${stt}</td></tr>`;
-  };
-  let ed = '';
-  const sp = all.find(p => p.key === rosSel);
-  if (sp) {
-    const fld = ([f, l]) => {
-      const opts = sp.vals[f] ? [...sp.vals[f].keys()] : [];
-      return `<label>${l}${opts.length > 1 ? ` <select data-rpick="${f}">${opts.map(v => `<option${v === sp.best[f] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}<input data-rf="${f}" value="${eAttr(sp.best[f])}"${f === 'addr' ? ' class="ra-addr"' : ''} autocomplete="off"></label>`;
-    };
-    ed = `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} 고치기</b><span class="st-src">저장하면 소속 기안 ${sp.gians.length}곳(${esc(sp.gians.join(', '))}) 명부에 함께 반영</span><span style="flex:1"></span><button type="button" class="ghost" data-rclose="1">닫기</button><button type="button" data-rsave="1">저장</button></div>
-      <div class="ra-ef">${ROS_F.map(fld).join('')}</div>${sp.diff.length ? '<div class="st-src" style="margin-top:6px">값이 다른 칸은 목록에서 맞는 값을 고르면 입력 칸에 들어갑니다.</div>' : ''}</div>`;
-  }
-  return `<div class="ra-top"><span class="st-src">${all.length}명 · 빈칸 있음 ${nBlank} · 정보 다름 ${nDiff}</span><input type="search" id="raQ" placeholder="이름·기안 찾기" value="${eAttr(rosQ)}" autocomplete="off"></div>
-    ${ed}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>소속 기안</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || '<tr><td colspan="8">강사가 없습니다</td></tr>'}</tbody></table></div>`;
-}
-function rosAllSave() {
-  const p = rosAll().find(x => x.key === rosSel);
-  if (!p) return;
-  const v = {};
-  document.querySelectorAll('#paper input[data-rf]').forEach(i => {
-    v[i.dataset.rf] = i.value.trim();
-  });
-  const ch = ROS_F.filter(([f]) => (v[f] || '') !== (p.best[f] || '') || p.diff.includes(f));
-  if (!ch.length) {
-    $('msg').textContent = '바뀐 내용이 없습니다.';
-    return;
-  }
-  if (!confirm(`${p.name} 강사의 ${ch.map(x => x[1]).join('·')}을(를) 소속 기안 ${p.gians.length}곳(${p.gians.join(', ')}) 명부에 함께 반영할까요?`))
-    return;
-  const btn = document.querySelector('#paper [data-rsave]');
-  if (btn) {
-    busyBtn(btn);
-  }
-  p.refs.forEach(({ r }) => {
-    ch.forEach(([f]) => {
-      r[f] = v[f] || '';
-    });
-  });
-  if (v.jumin) rosSel = rosKey({ jumin: v.jumin, name: p.name });
-  saveWork();
-  wsetsPersist();
-  setTimeout(() => {
-    render();
-    showMsg(`${p.name} 강사 정보를 저장했습니다 · 기안 ${p.gians.length}곳에 반영`);
-  }, 250);
-}
 // 이 기안 명부: 전체 명부에서 가져오기(이름을 고르면 빈칸을 채우거나 새로 추가)
 // 가져오기·빈칸 채우기용 사람 목록: 수기 기안 명부(전체 명부) + 엑셀 기안 「강사 정보」 시트 + 등록한 지급신청서 (지금 사업 구분, 읽기만)
 // 주민번호 13자리가 같으면 같은 사람. 주민번호 없는 기록은 같은 이름의 주민번호 있는 사람이 한 명뿐이면 그 사람에 붙임. 값은 수기 명부 > 엑셀(최근 파일) > 신청서 순
@@ -8044,6 +7998,8 @@ async function rosPeople() {
       console.error(e);
     }
   }
+  // 공용 강사 명단(다른 사업 강사 포함, 13d) — 수기 · 엑셀 · 신청서에 없는 값만 채움
+  poolPeople().forEach(p => recs.push({ name: p.name, src: '공용 명단', rank: 3, at: '', f: { ...p.best }, gians: [] }));
   try {
     bizApps().forEach(a =>
       recs.push({
@@ -8254,7 +8210,7 @@ onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="
     return;
   }
   if (t.dataset.rsave) {
-    rosAllSave();
+    poolSave();
     return;
   }
   if (t.dataset.rclose) {
@@ -9281,6 +9237,300 @@ function sigFromStrokes(strokes) {
   return sigClean(c);
 }
 onPaper('click', '[data-act="sigEdit"]', 'edit', t => sigDlg(+t.dataset.i));
+/* =====================================================================
+   공용 강사 명단(예전 「전체 명부」를 합침): 모든 사업의 강사를 한 사람 한 줄로
+   - 저장: IndexedDB 'tutorPool' = { '사업|사람키': 조각, '@edit|사람키': 명단에서 고친 값, '@adm|사람키': 활동 사업 더하기 · 빼기 }
+     조각 = { key, name, f: {jumin, org, tel, bank, acct, addr}, at } — 그 사업의 수기 기안 명부에서 만듦(poolRefresh)
+   - 동기화(19b): 항목마다 'pp|…' 단위. 사업 조각 · 고친 값은 공용(biz ''), 활동 사업(@adm)은 관리자만 씀('@cfg')
+   - 값 = 가장 최근(at)에 바뀐 값. 활동 사업 = 명부에 있는 사업 + 관리자가 더한 사업 − 뺀 사업
+   - 보기: 기본 「내 사업 강사」(접근할 수 있는 사업에서 활동), [전체], 사업별 거르기
+   - 명단에서 고치면 이 PC의 기안 명부에 함께 반영. 다른 사업 담당자 PC에는 「명단에서 고친 정보 반영」 단추
+   ===================================================================== */
+const POOL = { data: {}, view: lsGet('poolView', 'mine') === 'all' ? 'all' : 'mine', fb: '', timer: 0 };
+const poolMe = () => {
+  try {
+    return DB.me || null;
+  } catch (e) {
+    return null; // 19c를 읽기 전
+  }
+};
+const poolCan = b => !poolMe() || dbCan(b);
+const poolEditOk = () => !poolMe() || poolMe().role !== 'viewer';
+const poolAdmOk = () => !poolMe() || poolMe().role === 'admin';
+const poolSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const poolLocalWs = () => (typeof wsReady !== 'undefined' && wsReady ? wsets.list.filter(w => poolCan(w.biz || 'nb')) : []);
+const poolBizName = b => (bizOk(b) ? bizCfg(b).name : b);
+function poolSet(D) {
+  POOL.data = D;
+  return idb.set('tutorPool', D).catch(e => console.error(e));
+}
+// 이 PC 수기 기안 명부 → 사업 조각. 그 사업 기안(명부 있음)이 이 PC에 없으면 남이 올린 조각을 건드리지 않음
+function poolRefresh() {
+  if (typeof wsReady === 'undefined' || !wsReady) return;
+  const D = { ...POOL.data },
+    now = Date.now();
+  BIZ.forEach(({ key: b }) => {
+    if (!poolCan(b)) return;
+    const list = wsets.list.filter(w => (w.biz || 'nb') === b && ((w.work && w.work.roster) || []).some(r => hasName(r.name)));
+    if (!list.length) return;
+    const seen = new Set();
+    rosAgg(list).forEach(p => {
+      const k = b + '|' + p.key,
+        old = D[k],
+        f = {};
+      ROS_F.forEach(([x]) => (f[x] = p.best[x] || ''));
+      seen.add(k);
+      if (!old || old.name !== p.name || !poolSame(old.f, f)) D[k] = { key: p.key, name: p.name, f, at: now };
+    });
+    Object.keys(D).forEach(k => {
+      if (k.startsWith(b + '|') && !seen.has(k)) delete D[k];
+    });
+  });
+  if (!poolSame(D, POOL.data)) poolSet(D);
+}
+function poolRefreshSoon() {
+  clearTimeout(POOL.timer);
+  POOL.timer = setTimeout(poolRefresh, 1200);
+}
+// 한 사람 한 줄: 조각 · 고친 값 · 활동 사업 + 이 PC 명부 줄(고칠 때 함께 바꿈)
+function poolPeople() {
+  const m = new Map(),
+    get = k => {
+      if (!m.has(k)) m.set(k, { key: k, name: '', sl: [], edit: null, adm: null, refs: [] });
+      return m.get(k);
+    };
+  Object.entries(POOL.data).forEach(([k, v]) => {
+    const i = k.indexOf('|'),
+      s = k.slice(0, i),
+      p = get(k.slice(i + 1));
+    if (s === '@adm') p.adm = v;
+    else {
+      if (s === '@edit') p.edit = v;
+      else p.sl.push({ b: s, ...v });
+      p.name = p.name || v.name || '';
+    }
+  });
+  rosAgg(poolLocalWs()).forEach(q => {
+    const p = get(q.key);
+    p.name = p.name || q.name;
+    p.refs.push(...q.refs);
+  });
+  // 개인식별번호 없는 줄 → 같은 이름의 번호 있는 사람이 한 명뿐이면 그 사람에 붙임
+  [...m.values()]
+    .filter(p => p.key[0] === 'n')
+    .forEach(p => {
+      const hit = [...m.values()].filter(x => x.key[0] === 'j' && x.name === p.name);
+      if (hit.length !== 1) return;
+      const t = hit[0];
+      t.sl.push(...p.sl);
+      t.refs.push(...p.refs);
+      if (p.edit && (!t.edit || p.edit.at > t.edit.at)) t.edit = p.edit;
+      if (p.adm)
+        t.adm = {
+          add: [...new Set([...((t.adm || {}).add || []), ...(p.adm.add || [])])],
+          del: [...new Set([...((t.adm || {}).del || []), ...(p.adm.del || [])])]
+        };
+      m.delete(p.key);
+    });
+  const order = BIZ.map(x => x.key);
+  const out = [...m.values()].filter(p => hasName(p.name));
+  out.forEach(p => {
+    const src = [...p.sl, ...(p.edit ? [p.edit] : [])].sort((a, b) => (b.at || 0) - (a.at || 0));
+    p.best = {};
+    p.vals = {};
+    p.diff = [];
+    ROS_F.forEach(([f]) => {
+      const vs = new Set(p.sl.map(s => exactName((s.f || {})[f])).filter(Boolean));
+      p.refs.forEach(({ r }) => exactName(r[f]) && vs.add(exactName(r[f])));
+      const hit = src.find(s => s.f && exactName(s.f[f]));
+      p.best[f] = hit ? exactName(hit.f[f]) : [...vs][0] || '';
+      if (p.best[f]) vs.add(p.best[f]);
+      p.vals[f] = [...vs];
+      if (vs.size > 1) p.diff.push(f);
+    });
+    p.auto = new Set([...p.sl.map(s => s.b), ...p.refs.map(x => x.w.biz || 'nb')]);
+    const add = (p.adm && p.adm.add) || [],
+      del = (p.adm && p.adm.del) || [];
+    p.biz = order.filter(b => (p.auto.has(b) || add.includes(b)) && !del.includes(b));
+    p.gians = [...new Set(p.refs.map(x => x.w.name))];
+    p.blank = ['jumin', 'tel', 'bank', 'acct'].filter(f => !p.best[f]);
+    // 다른 PC에서 명단으로 고친 값이 이 PC 명부보다 새로우면 반영할 줄
+    const sAt = b => (p.sl.find(s => s.b === b) || {}).at || 0;
+    p.pend = p.edit
+      ? p.refs.filter(
+          ({ w, r }) => p.edit.at > sAt(w.biz || 'nb') && ROS_F.some(([f]) => exactName(p.edit.f[f]) && exactName(r[f]) !== exactName(p.edit.f[f]))
+        )
+      : [];
+  });
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+const poolMine = p => !poolMe() || p.biz.some(poolCan);
+function poolHtml() {
+  const all = poolPeople(),
+    mask = $('eSec').checked,
+    q = rosQ.trim(),
+    mine = all.filter(poolMine),
+    base = POOL.view === 'all' ? all : mine,
+    bizUsed = BIZ.filter(x => all.some(p => p.biz.includes(x.key)));
+  if (POOL.fb && !bizUsed.some(x => x.key === POOL.fb)) POOL.fb = '';
+  const list = base.filter(
+    p => (!POOL.fb || p.biz.includes(POOL.fb)) && (!q || p.name.includes(q) || (p.best.org || '').includes(q) || p.gians.some(g => g.includes(q)))
+  );
+  const nBlank = base.filter(p => p.blank.length).length,
+    nDiff = base.filter(p => p.diff.length).length,
+    pend = all.filter(p => p.pend.length);
+  const mAcct = v => (mask && v ? v.replace(/\d(?=[\d-]{4})/g, '*') : v);
+  const none = '<span class="ra-b">없음</span>';
+  const tag = b => `<span class="ra-g pl-t${poolCan(b) ? '' : ' x'}">${esc(poolBizName(b))}</span>`;
+  const row = p => {
+    const stt = p.diff.length
+      ? `<span class="ra-w">${p.diff.map(f => ROS_F.find(x => x[0] === f)[1]).join('·')} 다름</span>`
+      : p.blank.length
+        ? `<span class="ra-b">빈칸 ${p.blank.length}</span>`
+        : '<span class="ra-ok">완료</span>';
+    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : none}</td><td>${esc(p.best.org) || none}</td><td>${esc(p.best.tel) || none}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : none}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || none}</td><td title="${eAttr(p.gians.join(', '))}">${p.biz.map(tag).join(' ') || none}</td><td>${stt}</td></tr>`;
+  };
+  return `<div class="ra-top pl-top">
+    <div class="ra-seg pl-seg" role="group" aria-label="보기"><button type="button" data-pv="mine" aria-pressed="${POOL.view !== 'all'}" class="${POOL.view !== 'all' ? 'on' : ''}">내 사업 강사 ${mine.length}</button><button type="button" data-pv="all" aria-pressed="${POOL.view === 'all'}" class="${POOL.view === 'all' ? 'on' : ''}">전체 ${all.length}</button></div>
+    <div class="pl-fb" role="group" aria-label="사업 거르기">${bizUsed.map(x => `<button type="button" class="pl-c${POOL.fb === x.key ? ' on' : ''}" data-pfb="${eAttr(x.key)}" aria-pressed="${POOL.fb === x.key}">${esc(x.name)}</button>`).join('')}</div>
+    <input type="search" id="raQ" placeholder="이름·소속·기안 찾기" aria-label="이름·소속·기안 찾기" value="${eAttr(rosQ)}" autocomplete="off"></div>
+    <div class="pl-sum"><span class="st-src">${list.length}명 · 빈칸 있음 ${nBlank} · 정보 다름 ${nDiff}</span>${pend.length && poolEditOk() ? `<button type="button" class="ghost" data-act="poolPend">명단에서 고친 정보 반영 (${pend.length}명)</button>` : ''}</div>
+    ${poolEdHtml(all.find(p => p.key === rosSel))}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>활동 사업</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || `<tr><td colspan="8">${all.length ? '조건에 맞는 강사가 없습니다' : '강사가 없습니다 — 수기 입력 기안의 강사 명부에 강사를 넣으면 여기에 모입니다'}</td></tr>`}</tbody></table></div>`;
+}
+function poolEdHtml(sp) {
+  if (!sp) return '';
+  const ro = !poolEditOk();
+  const fld = ([f, l]) => {
+    const opts = sp.vals[f] || [];
+    return `<label>${l}${opts.length > 1 && !ro ? ` <select data-rpick="${f}" aria-label="${l} 값 고르기">${opts.map(v => `<option${v === sp.best[f] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}<input data-rf="${f}" value="${eAttr(sp.best[f])}"${f === 'addr' ? ' class="ra-addr"' : ''} autocomplete="off"${ro ? ' readonly' : ''}></label>`;
+  };
+  const bz = poolAdmOk()
+    ? `<fieldset class="pl-bz"><legend>활동 사업</legend>${BIZ.map(x => `<label><input type="checkbox" data-pb="${eAttr(x.key)}"${sp.biz.includes(x.key) ? ' checked' : ''}>${esc(x.name)}${sp.biz.includes(x.key) && !sp.auto.has(x.key) ? ' <small>(직접 더함)</small>' : ''}</label>`).join('')}</fieldset>`
+    : `<div class="pl-bz"><b>활동 사업</b> ${sp.biz.map(b => `<span class="ra-g">${esc(poolBizName(b))}</span>`).join(' ') || '없음'} <small>관리자만 바꿀 수 있습니다</small></div>`;
+  const where = sp.gians.length
+    ? `저장하면 이 PC의 기안 ${sp.gians.length}곳(${esc(sp.gians.join(', '))}) 명부에 함께 반영`
+    : '이 PC에는 이 강사가 든 기안이 없습니다 — 명단 값만 바뀌고, 그 사업 담당자 화면에 반영 안내가 뜹니다';
+  return `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} ${ro ? '정보' : '고치기'}</b><span class="st-src">${ro ? '열람 전용 계정입니다' : where}</span><span style="flex:1"></span><button type="button" class="ghost" data-rclose="1">닫기</button>${ro ? '' : '<button type="button" data-rsave="1">저장</button>'}</div>
+    <div class="ra-ef">${ROS_F.map(fld).join('')}</div>${bz}${sp.diff.length && !ro ? '<div class="st-src" style="margin-top:6px">값이 다른 칸은 목록에서 맞는 값을 고르면 입력 칸에 들어갑니다.</div>' : ''}</div>`;
+}
+// 저장: 확인 → 이 PC 명부에 반영 + 고친 값(@edit) · 활동 사업(@adm) 기록 → 동기화
+function poolSave() {
+  const p = poolPeople().find(x => x.key === rosSel);
+  if (!p || !poolEditOk()) return;
+  const v = {};
+  document.querySelectorAll('#paper input[data-rf]').forEach(i => (v[i.dataset.rf] = exactName(i.value)));
+  const ch = ROS_F.filter(([f]) => (v[f] || '') !== (p.best[f] || '') || p.diff.includes(f));
+  let adm = null;
+  const box = [...document.querySelectorAll('#paper input[data-pb]')];
+  if (poolAdmOk() && box.length) {
+    const on = box.filter(i => i.checked).map(i => i.dataset.pb);
+    if (!poolSame(on, p.biz)) adm = { add: on.filter(b => !p.auto.has(b)), del: [...p.auto].filter(b => !on.includes(b)) };
+  }
+  if (!ch.length && !adm) {
+    showMsg('바뀐 내용이 없습니다.');
+    return;
+  }
+  const lines = [];
+  if (ch.length)
+    lines.push(
+      `${ch.map(x => x[1]).join('·')} → ` +
+        (p.gians.length
+          ? `이 PC의 기안 ${p.gians.length}곳(${p.gians.join(', ')}) 명부에 함께 반영`
+          : '명단 값만 바뀜(이 PC에 이 강사가 든 기안 없음)')
+    );
+  if (adm)
+    lines.push(
+      `활동 사업 → ${
+        BIZ.filter(x => box.some(i => i.checked && i.dataset.pb === x.key))
+          .map(x => x.name)
+          .join(', ') || '없음'
+      }`
+    );
+  if (!confirm(`${p.name} 강사 정보를 저장할까요?\n\n${lines.join('\n')}`)) return;
+  const btn = document.querySelector('#paper [data-rsave]');
+  if (btn) busyBtn(btn);
+  const D = { ...POOL.data },
+    at = Date.now(),
+    nk = ch.length ? rosKey({ jumin: v.jumin, name: p.name }) : p.key;
+  if (nk !== p.key) {
+    // 개인식별번호를 고쳐 사람 열쇠가 바뀜: 고친 값 · 활동 사업을 새 열쇠로 옮김
+    if (D['@adm|' + p.key]) D['@adm|' + nk] = D['@adm|' + p.key];
+    delete D['@adm|' + p.key];
+    delete D['@edit|' + p.key];
+  }
+  if (ch.length) {
+    const f = {};
+    ROS_F.forEach(([x]) => (f[x] = v[x] || ''));
+    D['@edit|' + nk] = { key: nk, name: p.name, f, at };
+    p.refs.forEach(({ r }) => ch.forEach(([x]) => (r[x] = v[x] || '')));
+  }
+  if (adm) D['@adm|' + nk] = { ...adm, at };
+  POOL.data = D;
+  rosSel = nk;
+  if (ch.length && p.refs.length) {
+    saveWork();
+    wsetsPersist();
+    poolRefresh(); // 이 PC 사업 조각도 바로 새 값으로(그래야 「다름」이 바로 풀림)
+  }
+  if (poolSame(D, POOL.data)) poolSet(D);
+  setTimeout(() => {
+    render();
+    showMsg(`${p.name} 강사 정보를 저장했습니다` + (p.gians.length && ch.length ? ` · 기안 ${p.gians.length}곳에 반영` : ''));
+  }, 250);
+}
+// 다른 PC에서 명단으로 고친 값을 이 PC 명부에 반영(확인 창)
+function poolApplyPend(btn) {
+  const P = poolPeople().filter(p => p.pend.length);
+  if (!P.length) return;
+  if (
+    !confirm(
+      `다른 PC에서 공용 강사 명단으로 고친 정보 ${P.length}명을 이 PC의 기안 명부에 반영할까요?\n\n` +
+        P.slice(0, 8)
+          .map(p => `· ${p.name}: 기안 ${[...new Set(p.pend.map(x => x.w.name))].join(', ')}`)
+          .join('\n') +
+        (P.length > 8 ? `\n· 외 ${P.length - 8}명` : '')
+    )
+  )
+    return;
+  busyBtn(btn, '반영 중…');
+  P.forEach(p =>
+    p.pend.forEach(({ r }) =>
+      ROS_F.forEach(([f]) => {
+        if (exactName(p.edit.f[f])) r[f] = p.edit.f[f];
+      })
+    )
+  );
+  saveWork();
+  wsetsPersist();
+  poolRefresh();
+  setTimeout(() => {
+    render();
+    showMsg(`공용 강사 명단의 고친 정보 ${P.length}명을 반영했습니다`);
+  }, 250);
+}
+onPaper('click', '[data-pv],[data-pfb],[data-act="poolPend"]', 'edit', t => {
+  if (t.dataset.act === 'poolPend') return poolApplyPend(t);
+  if (t.dataset.pv) {
+    POOL.view = t.dataset.pv;
+    lsSet('poolView', POOL.view);
+  } else POOL.fb = POOL.fb === t.dataset.pfb ? '' : t.dataset.pfb;
+  render();
+});
+// 키보드: 목록 줄에서 Enter · Space = 누르기
+$('paper').addEventListener('keydown', e => {
+  const tr = e.target.closest && e.target.closest('tr[data-rall]');
+  if (tr && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    tr.click();
+  }
+});
+idb
+  .get('tutorPool')
+  .then(v => {
+    POOL.data = v && typeof v === 'object' ? v : {};
+    poolRefreshSoon();
+  })
+  .catch(() => {});
 /* --- 백업 파일 --- */
 const BK_INFO = '백업정보',
   BK_ROS = '강사 명부',
@@ -13662,7 +13912,7 @@ drop view if exists public.pay_monthly;
    ===================================================================== */
 const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6, sigMin: 1000 };
 const dbsIsSig = key => key.slice(0, 3) === 'sg|';
-const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList)$/.test(k) || /^dbuf:/.test(k);
+const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList|tutorPool)$/.test(k) || /^dbuf:/.test(k);
 const dbsId = async key => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('st|' + key)));
 const dbsRev = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 const dbsHash = async o => dbSha(dbStable(o));
@@ -13713,6 +13963,7 @@ const DBS_BY_BIZ = ['alias', 'period', 'budget', 'rowMove']; // 처리 현황에
 function dbsBiz(key, o) {
   const p = key.split('|');
   if (p[0] === 'bz') return '@cfg';
+  if (p[0] === 'pp') return p[1] === '@adm' ? '@cfg' : ''; // 공용 강사 명단: 누구나 읽음, 활동 사업은 관리자만
   if (p[0] === 'ws' || p[0] === 'dr') return (o && o.biz) || 'nb';
   if (p[0] === 'hg' || p[0] === 'hs') return p[1];
   return p[2] || '';
@@ -13755,6 +14006,9 @@ async function dbsLocal() {
   // 사업 설정표(관리자가 고친 적이 있을 때만)
   const bl = await get('bizList');
   if (Array.isArray(bl) && bl.length) await put('bz|list', bl);
+  // 공용 강사 명단(13d): 사람 · 사업마다 한 단위
+  const tp = await get('tutorPool');
+  for (const [k, v] of Object.entries(tp && typeof tp === 'object' ? tp : {})) await put('pp|' + k, v);
   // 양식
   const pt = await get('payTemplate');
   if (pt && pt.buf) await put('tp|pay', pt);
@@ -13804,6 +14058,7 @@ function dbsLabel(key, o) {
   if (kind === 'hs') return `처리 현황 ${dbsGk(key).split('|')[2]} 「${dbsGian(key) || '기안 이름 없음'}」`;
   if (kind === 'sg') return '강사 서명';
   if (kind === 'bz') return '사업 설정표';
+  if (kind === 'pp') return key.split('|')[1] === '@adm' ? '공용 강사 명단(활동 사업)' : `공용 강사 명단 「${(o && o.name) || ''}」`;
   if (kind === 'ht')
     return (
       '처리 현황 설정(' +
@@ -13926,7 +14181,8 @@ async function dbsApply(list) {
     hw = { ...((await get('hwpOutTpl')) || {}) },
     touched = new Set(),
     bufs = [];
-  let bzList = null;
+  let bzList = null,
+    pool = null;
   let pt;
   H.groups = H.groups || {};
   const grp = gk => {
@@ -13978,6 +14234,10 @@ async function dbsApply(list) {
       const g = grp(dbsGk(key)),
         gian = dbsGian(key);
       ['spec', 'done', 'noIns'].forEach(f => setOrDel(g, f === 'spec' ? 'specs' : f, gian, v ? v[f] : null));
+    } else if (kind === 'pp') {
+      pool = pool || { ...((await get('tutorPool')) || {}) };
+      if (v) pool[id] = v;
+      else delete pool[id];
     } else if (kind === 'bz') {
       if (v) bzList = v;
     } else if (key === 'tp|pay') pt = v;
@@ -14008,6 +14268,10 @@ async function dbsApply(list) {
       if (!(g.files || []).length && !some(g.specs) && !some(g.done) && !some(g.noIns) && !g.spec) delete H.groups[gk];
     });
     await idb.set('payHist', H, true);
+  }
+  if (pool) {
+    await idb.set('tutorPool', pool, true);
+    POOL.data = pool;
   }
   if (bzList) {
     await idb.set('bizList', bzList, true);
@@ -14321,15 +14585,17 @@ function dbBizAllow() {
 
 /* ---------- 비밀번호 ---------- */
 // forced = 초기 비밀번호 상태(바꿔야 자료가 열림 — 로그인 화면 안에서). 직접 바꿀 때는 창으로, 지금 비밀번호를 먼저 확인
+// 방금 로그인할 때 넣은 비밀번호(초기 비밀번호 화면에서만 잠깐 — 화면 · 저장소에는 남기지 않음)
+let pwCurNow = '';
 function pwOpen(forced, curPw) {
   const F = $('pwForm');
   F.dataset.forced = forced ? '1' : '';
-  F.dataset.cur = curPw || '';
+  pwCurNow = curPw || '';
   $('pwTitle').textContent = forced ? '새 비밀번호 정하기' : '비밀번호 변경';
   $('pwNote').textContent = forced
     ? '초기 비밀번호로는 자료를 열 수 없습니다. 새 비밀번호를 정하면 동기화가 시작됩니다.'
     : '새 비밀번호로 바꾸면 다른 PC에서는 다시 로그인해야 합니다.';
-  $('pwCurRow').hidden = !!forced;
+  $('pwCurRow').hidden = !!(forced && pwCurNow); // 로그인 상태가 남아 있던 PC(지금 비밀번호를 모름)는 입력 칸을 보임
   $('pwCancel').textContent = forced ? '로그아웃' : '닫기';
   ['pwCur', 'pwNew', 'pwNew2'].forEach(id => ($(id).value = ''));
   lgErr('pwErr', '');
@@ -14350,19 +14616,29 @@ async function pwSave() {
     name = DB.me.name;
   if (a.length < 8) return lgErr('pwErr', '새 비밀번호는 8자 이상으로 정하세요', 'pwNew');
   if (a !== $('pwNew2').value) return lgErr('pwErr', '두 칸의 비밀번호가 서로 다릅니다', 'pwNew2');
-  if (a === DB_INIT_PW || a === F.dataset.cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
+  const cur = forced && pwCurNow ? pwCurNow : $('pwCur').value;
+  if (!cur) return lgErr('pwErr', '지금 비밀번호를 입력하세요', 'pwCur');
+  if (a === DB_INIT_PW || a === cur) return lgErr('pwErr', '지금 비밀번호와 다른 비밀번호를 정하세요', 'pwNew');
   busyBtn($('pwSave'));
   try {
-    if (!forced) dbSetSes(await dbToken(name, $('pwCur').value)); // 지금 비밀번호 확인
-    await dbFetch('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: await dbPwOf(name, a) }) });
+    if (cur !== pwCurNow) dbSetSes(await dbToken(name, cur)); // 지금 비밀번호 확인
+    // Supabase 「Secure password change」(현재 비밀번호 요구)가 켜져 있어도 되게 지금 비밀번호도 함께 보냄
+    await dbFetch('/auth/v1/user', {
+      method: 'PUT',
+      body: JSON.stringify({ password: await dbPwOf(name, a), current_password: await dbPwOf(name, cur) })
+    });
     if (forced) await dbRpc('pay_pw_done');
     dbSetSes(await dbToken(name, a)); // 비밀번호를 바꾸면 예전 로그인 표가 끊길 수 있어 새로 받음
     if ($('pwDlg').open) $('pwDlg').close();
     showMsg('비밀번호를 바꿨습니다.');
+    pwCurNow = '';
+    $('pwCur').value = '';
     if (forced) await dbEnter();
     if (dbOn()) await lgOffSave(name, a);
   } catch (e) {
-    lgErr('pwErr', /맞지 않습니다/.test(e.message) ? '지금 비밀번호가 맞지 않습니다' : e.message || String(e), forced ? 'pwNew' : 'pwCur');
+    const m = (e && e.message) || String(e);
+    if (/current.?password|맞지 않습니다|invalid_credentials/i.test(m)) lgErr('pwErr', '지금 비밀번호가 맞지 않습니다', 'pwCur');
+    else lgErr('pwErr', m, forced && pwCurNow ? 'pwNew' : 'pwCur');
   }
   $('pwSave').disabled = false;
   $('pwSave').textContent = '비밀번호 저장';
@@ -14859,7 +15135,7 @@ $('perfBox').addEventListener('click', () => {
    - 새 버전 알림 띠: 인터넷 주소로 열었을 때 같은 곳의 version.json을 10분마다 · 창으로 돌아올 때 읽어, 더 새 판이면 화면 맨 위에.
      [새로 고침] = 저장 · 동기화가 끝나길 기다렸다가 주소 끝에 ?v=새판을 붙여 엶(브라우저에 남은 예전 파일을 피함)
    ===================================================================== */
-const APP_CHANGES = [{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
+const APP_CHANGES = [{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
 const UPD = { hideCard: false, later: '', latest: '', kind: 'all', timer: 0 };
 const UPD_KIND = { new: '새 기능', imp: '개선', fix: '고침' };
 // 판 비교: 2026.12.17-8 < 2026.12.21 < 2026.12.21-2
@@ -19410,6 +19686,7 @@ const wsNewWork = (proj, roster) => ({
 const wsBizList = () => wsets.list.filter(x => (x.biz || 'nb') === biz); // 지금 사업 구분의 수기 기안
 function wsetsPersist() {
   clearTimeout(wsTimer);
+  poolRefreshSoon(); // 공용 강사 명단(13d)
   if (wsets.cur) {
     wsets.curBy = wsets.curBy || {};
     const it = wsetNow();

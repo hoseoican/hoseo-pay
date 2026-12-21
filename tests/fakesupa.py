@@ -47,6 +47,8 @@ class Supa:
             if not uid: return err('JWT expired', 401)
             x = next(v for v in self.users.values() if v['id'] == uid)
             if x['pw'] == body['password']: return err('New password should be different from the old password.', 422, 'same_password')
+            # Supabase 「Secure password change」 켬: 지금 비밀번호 필요
+            if body.get('current_password') != x['pw']: return err('Current password required when setting new password.', 400, 'current_password_required')
             x['pw'] = body['password']; return js({'id': uid})
         # --- rpc ---
         if path.startswith('/rest/v1/rpc/'):

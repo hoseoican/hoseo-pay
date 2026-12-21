@@ -51,8 +51,8 @@ try:
     rows = list(T['pay_store'].values()); plain = json.dumps([{k: v for k, v in x.items() if k != 'secret'} for x in rows], ensure_ascii=False)
     leak = [w for w in ['홍길동', '900101', '123-456', '가짜', '본원', '집합', '2026-11', '240000'] if w in plain]
     print('서버 행', len(rows), '| 열', sorted(rows[0].keys()), '| 평문에 보이는 것', leak)
-    assert len(rows) == 7 and sorted(rows[0].keys()) == ['biz', 'id', 'rev', 'secret', 'updated_at', 'updated_by'] and leak == []
-    assert sorted(set(x['biz'] for x in rows)) == ['nb'] and all(x['updated_by'] == '김관리' for x in rows) and s1['who'] == '김관리님' and s1['sub'].startswith('관리자')
+    assert len(rows) == 8 and sorted(rows[0].keys()) == ['biz', 'id', 'rev', 'secret', 'updated_at', 'updated_by'] and leak == []  # 7 + 공용 강사 명단 1
+    assert sorted(set(x['biz'] for x in rows)) == ['', 'nb'] and all(x['updated_by'] == '김관리' for x in rows) and s1['who'] == '김관리님' and s1['sub'].startswith('관리자')
     # PC2: 빈 PC가 연결 → 받아서 화면을 다시 엶
     p2 = pc(); connect(p2, '김관리', 'admin-pw-1234'); p2.wait_for_timeout(5500)
     s2 = p2.evaluate(STATE); print('PC2 받은 것:', {k: s2[k] for k in ['ws', 'nWs', 'dr', 'buf', 'specs', 'amt', 'files', 'noIns', 'budget', 'hw', 'bar']}); print('PC2 상태:', s2['db'])
@@ -71,7 +71,7 @@ try:
     s1 = p1.evaluate(STATE); print('PC1 확인 창:', dialogs, '| 받은 금액', s1['ws'][6]); assert s1['ws'][6] == 45000 and any('다른 PC에서 바뀐 자료 1건' in d for d in dialogs)
     # PC1에서 명세 하나를 지움 → PC2에서 확인 후 지워짐 (다른 기안 명세는 그대로)
     p1.evaluate("""async()=>{ const H = await histLoad(); delete H.groups['nb|lec|2026-11'].specs['본원']; await histSave(); }"""); p1.wait_for_timeout(4000)
-    print('서버 행(지운 뒤):', len(T['pay_store'])); assert len(T['pay_store']) == 6
+    print('서버 행(지운 뒤):', len(T['pay_store'])); assert len(T['pay_store']) == 7
     dialogs.clear(); p2.evaluate("dbSync(true)"); p2.wait_for_timeout(4000)
     s2 = p2.evaluate(STATE); print('PC2 확인 창:', dialogs, '| 남은 명세', s2['specs']); assert s2['specs'] == ['집합형돌봄'] and any('다른 PC에서 지운 자료 1건' in d for d in dialogs)
     # 충돌 1: 두 PC가 같은 기안을 함께 고침 → 나중 PC에 확인 창, [확인] = 먼저 올린 내용을 받음(덮어쓰지 않음)

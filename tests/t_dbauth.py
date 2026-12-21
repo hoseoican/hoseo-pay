@@ -38,7 +38,7 @@ try:
     s = a.evaluate(ST); assert not s['gate'] and not a.evaluate("$('app').inert"), '로그인하면 로그인 화면이 사라짐'
     print('관리자:', s['who'], '|', s['sub'], '| 확인 창', [d for d in dialogs if '첫 관리자' in d][:1])
     assert s['on'] and s['who'] == '김관리님' and s['sub'].startswith('관리자') and any('첫 관리자' in d for d in dialogs)
-    biz = sorted((x['biz']) for x in S.T['pay_store'].values()); print('서버 행의 사업 구분:', biz); assert biz == ['aisw', 'nb']
+    biz = sorted(set(x['biz'] for x in S.T['pay_store'].values()) - {''}); print('서버 행의 사업 구분:', biz); assert biz == ['aisw', 'nb']
     # 2. 직원 관리: 계정 만들기
     a.evaluate("()=>{ $('dbBtn').click(); }"); a.wait_for_timeout(300); a.screenshot(path=os.path.join(OUT, 'auth_2_menu.png'))
     a.evaluate("()=>{ document.querySelector('[data-acc=staff]').click(); }"); a.wait_for_timeout(800)

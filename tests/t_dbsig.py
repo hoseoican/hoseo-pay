@@ -31,9 +31,9 @@ try:
     a = pc(); size = a.evaluate(SEED); a.reload(); a.wait_for_timeout(1500); print('기안 크기(글자):', size)
     a.evaluate(CFG); a.wait_for_timeout(600); a.evaluate(LOGIN, ['김관리', 'admin-pw-1234']); a.wait_for_timeout(15000)
     s = a.evaluate(ST); print('PC1:', s['note'][:60])
-    rows = list(S.T['pay_store'].values()); sg = [r for r in rows if r['rev'] == 'sg']; other = [r for r in rows if r['rev'] != 'sg']
+    rows = list(S.T['pay_store'].values()); sg = [r for r in rows if r['rev'] == 'sg']; other = [r for r in rows if r['rev'] != 'sg' and r['biz'] != '']; pool = [r for r in rows if r['biz'] == '']  # pool = 공용 강사 명단(사람마다 한 행)
     print('서버 행: 서명', len(sg), '· 그 밖', len(other), '| 가장 큰 기안 행', max(len(r['secret']) for r in other), '| 압축 표시', all(r['secret'].startswith('z:') for r in other if len(r['secret']) > 6000))
-    assert s['on'] and '너무 커서' not in s['note'] and len(sg) == 150 and len(other) == 2 and max(len(r['secret']) for r in other) < 200000
+    assert s['on'] and '너무 커서' not in s['note'] and len(sg) == 150 and len(other) == 2 and len(pool) == 150 and max(len(r['secret']) for r in other) < 200000
     revs = {i: x['rev'] for i, x in S.T['pay_store'].items()}
     a.evaluate("dbSync(true)"); a.wait_for_timeout(6000); same = revs == {i: x['rev'] for i, x in S.T['pay_store'].items()}; print('다시 동기화해도 서버 그대로:', same); assert same
     c = pc(); c.evaluate(CFG); c.wait_for_timeout(600); c.evaluate(LOGIN, ['김관리', 'admin-pw-1234']); c.wait_for_timeout(15000)

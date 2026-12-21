@@ -788,6 +788,18 @@
   .ra-top { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .ra-top input { margin-left: auto; width: 220px; padding: 6px 10px; font-size: 13px; }
   table.ra-t { width: 100%; table-layout: auto; font-size: 12.5px; } table.ra-t td, table.ra-t th { text-align: left; padding: 4px 8px; white-space: nowrap; }
   table.ra-t tbody tr { cursor: pointer; } table.ra-t tbody tr:hover td { background: #FBF6F6; } table.ra-t tr.on td { background: #FBF0F0; } table.ra-t tr.diff td { background: #FFFBEB; }
+  /* 공용 강사 명단(13d) */
+  .pl-top { flex-wrap: wrap; } .pl-seg { margin: 0; }
+  .pl-fb { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pl-c { background: #fff; color: #5b4c4d; border: 1px solid var(--line); box-shadow: none; padding: 4px 10px; font-size: 12.5px; border-radius: 6px; }
+  .pl-c.on { background: var(--hs); color: #fff; border-color: var(--hs); }
+  .pl-sum { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; } .pl-sum button { padding: 4px 12px; font-size: 12.5px; }
+  .ra-g.pl-t { background: #F6E9EB; border-color: #EBCFD3; color: #6A1A25; } .ra-g.pl-t.x { background: #F3F1F1; border-color: var(--line); color: #5A4E4F; }
+  .pl-bz { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0; padding: 0; border: 0; font-size: 13px; }
+  .pl-bz legend { float: left; margin-right: 6px; font-size: 12px; font-weight: 600; color: #5b4c4d; }
+  .pl-bz label { display: inline-flex; align-items: center; gap: 4px; } .pl-bz small { color: #5A4E4F; font-size: 11.5px; }
+  @media (max-width: 640px) { .ra-ef { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pl-top input { width: 100%; margin-left: 0; } }
+  table.ra-t tbody tr:focus-visible td { outline: 2px solid var(--hs); outline-offset: -2px; }
   .ra-g { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; margin: 1px 0; }
   .ra-ok { color: #15803d; font-weight: 700; } .ra-b { color: #B42318; font-weight: 600; } .ra-w { color: #92400E; font-weight: 700; }
   .ra-ed { background: #FCFAFA; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; }
