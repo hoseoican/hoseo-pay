@@ -342,9 +342,12 @@ function hwFillSection(xml, v) {
   // 서명란 「(인)」: 강사 카드 서명 그림
   const sigN = empty ? 0 : hwSigAll(doc, v);
   if (sigN) filled.push('서명');
+  // 통장 사본 쪽: 강사 통장 사본 그림(13e)
+  const bkN = !empty && v.bank && hwPutBank(doc, v.bank) ? 1 : 0;
+  if (bkN) filled.push('통장 사본');
   let out = new XMLSerializer().serializeToString(doc);
   if (!/^<\?xml/.test(out)) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + out;
-  return { xml: out, filled, empty, sigN };
+  return { xml: out, filled, empty, sigN, bkN };
 }
 // 날짜만 있는 문단(「2026년 9월  일」처럼 월·일이 비었거나 예전 날짜)을 신청일(YYYY-MM-DD)로.
 // 글자 조각(run)마다 글자 모양이 달라 조각을 나눈 그대로 고치고, 늘어난 글자 수만큼 앞 띄어쓰기를 줄여 줄 끝 위치를 맞춤
@@ -427,7 +430,8 @@ async function hwBuild(P, sectionXmls, bins = []) {
     out.file(n, await f.async('uint8array'));
   }
   let head = P.head != null ? P.head : P.zip.file('Contents/header.xml') ? await P.zip.file('Contents/header.xml').async('string') : '';
-  bins.forEach(b => out.file(`BinData/${b.id}.png`, dataUrlBytes(b.url), { createFolders: false })); // 한글 파일처럼 폴더 항목은 따로 만들지 않음
+  const ext = b => (/^data:image\/jpe?g/.test(b.url) ? 'jpg' : 'png'); // 서명 = PNG, 통장 사본 = JPG
+  bins.forEach(b => out.file(`BinData/${b.id}.${ext(b)}`, dataUrlBytes(b.url), { createFolders: false })); // 한글 파일처럼 폴더 항목은 따로 만들지 않음
   if (head) out.file('Contents/header.xml', head.replace(/(<hh:head\b[^>]*\bsecCnt=")\d+/, `$1${sectionXmls.length}`));
   sectionXmls.forEach((x, i) => out.file(`Contents/section${i}.xml`, x));
   // 목록(content.hpf)의 구역 항목을 새로
@@ -436,7 +440,7 @@ async function hwBuild(P, sectionXmls, bins = []) {
     hpf = hpf.replace(/<opf:item\b[^>]*href="Contents\/section\d+\.xml"[^>]*\/>/g, '').replace(/<opf:itemref\b[^>]*idref="section\d+"[^>]*\/>/g, '');
     const items = sectionXmls.map((_, i) => `<opf:item id="section${i}" href="Contents/section${i}.xml" media-type="application/xml"/>`).join('');
     const refs = sectionXmls.map((_, i) => `<opf:itemref idref="section${i}" linear="yes"/>`).join('');
-    const binItems = bins.map(b => `<opf:item id="${b.id}" href="BinData/${b.id}.png" media-type="image/png" isEmbeded="1"/>`).join('');
+    const binItems = bins.map(b => `<opf:item id="${b.id}" href="BinData/${b.id}.${ext(b)}" media-type="image/${ext(b)}" isEmbeded="1"/>`).join('');
     hpf = hpf.replace('</opf:manifest>', items + binItems + '</opf:manifest>').replace('</opf:spine>', refs + '</opf:spine>');
     out.file(P.hpfPath, hpf);
   }
@@ -680,16 +684,19 @@ function hwOutPlan() {
   const sigOn = $('hwOutSig').checked,
     sigs = rows.map(p => (sigOn ? sigFor(p.name, p.jumin) : null));
   const noSig = sigOn && (parts.app || parts.agree) ? rows.filter((p, k) => !sigs[k]).map(p => dn(p.name)) : [];
+  const banks = rows.map(p => (parts.bank ? bankFor(p.name, p.jumin) : null)),
+    noBank = parts.bank ? rows.filter((p, k) => !banks[k]).map(p => dn(p.name)) : [];
   const noWhen = rows.filter(p => !(p.whenList && p.whenList.length) && !p.src).map(p => dn(p.name));
   const warn = [
     ...issues,
     ...(noWhen.length ? [`월별 수업 일수에서 일시를 찾지 못함: ${noWhen.join(', ')}`] : []),
-    ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : [])
+    ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : []),
+    ...(noBank.length ? [`통장 사본 없음(통장 사본 쪽이 빈칸으로 나감): ${noBank.join(', ')}`] : [])
   ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return null;
   const once = hwOnceGet();
   if (!hwOnceConfirm(once, rows.length)) return null; // 이번만 바꿔 넣기: 모든 사람의 문서가 바뀌므로 한 번 더 확인
-  return { tpl, rows, parts, sigOn, sigs, warn, once, conv: hwOutFmt() === 'hpdf' };
+  return { tpl, rows, parts, sigOn, sigs, banks, warn, once, conv: hwOutFmt() === 'hpdf' };
 }
 // ② 사람마다 양식 구역을 채움 → [{ xmls, bins }] 와 서명을 넣은 사람 수
 function hwOutFill(P, plan) {
@@ -700,11 +707,17 @@ function hwOutFill(P, plan) {
   const per = plan.rows.map((p, k) => {
     const v = hwOutValues(p);
     hwOnceApply(v, plan.once);
-    Object.assign(v, { date, sigInfo, sig: plan.sigs[k] ? { ...plan.sigs[k], id: `hsig${k + 1}` } : null });
+    Object.assign(v, {
+      date,
+      sigInfo,
+      sig: plan.sigs[k] ? { ...plan.sigs[k], id: `hsig${k + 1}` } : null,
+      bank: plan.banks && plan.banks[k] ? { ...plan.banks[k], id: `hbk${k + 1}` } : null
+    });
     const R = P.secXml.map((x, si) => hwFillSection(x, { ...v, secStart: starts[si] })).filter(r => !r.empty);
     const put = R.some(r => r.sigN);
     if (put) nSig++;
-    return { xmls: R.map(r => r.xml), bins: put ? [{ id: v.sig.id, url: v.sig.url }] : [] };
+    const bins = [...(put ? [{ id: v.sig.id, url: v.sig.url }] : []), ...(R.some(r => r.bkN) ? [{ id: v.bank.id, url: v.bank.url }] : [])];
+    return { xmls: R.map(r => r.xml), bins };
   });
   if (per.some(x => !x.xmls.length)) throw new Error('고른 서류가 양식에 없습니다');
   return { per, nSig };

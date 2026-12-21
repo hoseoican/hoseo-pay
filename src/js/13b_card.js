@@ -771,15 +771,18 @@ $('cardFile').addEventListener('change', e => {
 onPaper('click', '[data-act="cardPick"]', 'edit', () => $('cardFile').click());
 // 서명 고치기·그리기·지우기는 13c_sig.js 「서명」 창
 // 신청서 출력용: 이름·개인식별번호로 서명 찾기(지금 사업 구분의 모든 수기 기안 명부)
-function sigFor(name, jumin) {
+// 명부 줄의 그림(f = 'sig' 서명 · 'bk' 통장 사본): 지금 사업 기안 명부에서 개인식별번호 → 같은 이름이 한 그림뿐일 때
+function rosImgFor(f, name, jumin) {
   const j = jkey(jumin),
     nm = exactName(dn(name));
   const rs = (wsReady ? wsBizList() : [])
-    .flatMap(w => ((w.id === wsets.cur ? work : w.work).roster || []).filter(r => r.sig))
-    .concat((work.roster || []).filter(r => r.sig));
+    .flatMap(w => ((w.id === wsets.cur ? work : w.work).roster || []).filter(r => r[f]))
+    .concat((work.roster || []).filter(r => r[f]));
+  const at = r => ({ url: r[f], w: r[f + 'W'], h: r[f + 'H'] });
   const hit = (j.length === 13 && rs.find(r => jkey(r.jumin) === j)) || null;
-  if (hit) return { url: hit.sig, w: hit.sigW, h: hit.sigH };
+  if (hit) return at(hit);
   const byName = [...new Set(rs.filter(r => exactName(dn(r.name)) === nm && (!jkey(r.jumin) || !j || jkey(r.jumin) === j)))];
-  const urls = [...new Set(byName.map(r => r.sig))];
-  return urls.length === 1 ? { url: byName[0].sig, w: byName[0].sigW, h: byName[0].sigH } : null;
+  const urls = [...new Set(byName.map(r => r[f]))];
+  return urls.length === 1 ? at(byName[0]) : null;
 }
+const sigFor = (name, jumin) => rosImgFor('sig', name, jumin);

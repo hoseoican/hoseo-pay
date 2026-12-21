@@ -35,7 +35,8 @@ const rosAll = () => rosAgg(typeof wsReady !== 'undefined' && wsReady ? wsBizLis
 function rosAgg(list) {
   const m = new Map();
   list.forEach(w =>
-    (w.work.roster || []).forEach(r => {
+    // 지금 보는 기안은 화면의 work(저장하면 이 값이 기안 목록에 들어감 — 23 wsetSync)
+    ((w.id === wsets.cur ? work : w.work).roster || []).forEach(r => {
       if (!hasName(r.name)) return;
       let k = rosKey(r);
       if (k[0] === 'n' && !m.has(k)) {

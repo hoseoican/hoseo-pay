@@ -32,7 +32,9 @@ function poolRefresh() {
     now = Date.now();
   BIZ.forEach(({ key: b }) => {
     if (!poolCan(b)) return;
-    const list = wsets.list.filter(w => (w.biz || 'nb') === b && ((w.work && w.work.roster) || []).some(r => hasName(r.name)));
+    const list = wsets.list.filter(
+      w => (w.biz || 'nb') === b && (((w.id === wsets.cur ? work : w.work) || {}).roster || []).some(r => hasName(r.name))
+    );
     if (!list.length) return;
     const seen = new Set();
     rosAgg(list).forEach(p => {
@@ -171,7 +173,7 @@ function poolEdHtml(sp) {
   const where = sp.gians.length
     ? `저장하면 이 PC의 기안 ${sp.gians.length}곳(${esc(sp.gians.join(', '))}) 명부에 함께 반영`
     : '이 PC에는 이 강사가 든 기안이 없습니다 — 명단 값만 바뀌고, 그 사업 담당자 화면에 반영 안내가 뜹니다';
-  return `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} ${ro ? '정보' : '고치기'}</b><span class="st-src">${ro ? '열람 전용 계정입니다' : where}</span><span style="flex:1"></span><button type="button" class="ghost" data-rclose="1">닫기</button>${ro ? '' : '<button type="button" data-rsave="1">저장</button>'}</div>
+  return `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} ${ro ? '정보' : '고치기'}</b><span class="st-src">${ro ? '열람 전용 계정입니다' : where}</span><span style="flex:1"></span>${sp.refs.length ? `<button type="button" class="ghost" data-act="bkPool">통장 사본 ${sp.refs.some(x => x.r.bk) ? '보기' : '넣기'}</button>` : ''}<button type="button" class="ghost" data-rclose="1">닫기</button>${ro ? '' : '<button type="button" data-rsave="1">저장</button>'}</div>
     <div class="ra-ef">${ROS_F.map(fld).join('')}</div>${bz}${sp.diff.length && !ro ? '<div class="st-src" style="margin-top:6px">값이 다른 칸은 목록에서 맞는 값을 고르면 입력 칸에 들어갑니다.</div>' : ''}</div>`;
 }
 // 저장: 확인 → 이 PC 명부에 반영 + 고친 값(@edit) · 활동 사업(@adm) 기록 → 동기화

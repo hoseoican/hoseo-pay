@@ -303,27 +303,81 @@ function hwPutSig(p, v, info) {
   H = Math.round(H);
   const X = Math.round(Math.max(leftLim, Math.min(Rp - fh * 0.8 - W / 2, rightLim - W))),
     Y = Math.round(fh * 0.55 - H / 2);
+  const pic = hwPicXml(
+    v.sig.id,
+    pw,
+    ph,
+    W,
+    H,
+    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="${org.cell ? 1 : 0}" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="${org.cell ? 'PARA' : 'PAPER'}" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>`,
+    'IN_FRONT_OF_TEXT'
+  );
+  run.insertBefore(hwPicNode(p, pic), ts[tI]);
+  return true;
+}
+// 그림 개체(hp:pic) XML: id = BinData 항목, pw·ph = 원본 픽셀, W·H = 넣을 크기(HWPUNIT), pos = <hp:pos …/>
+function hwPicXml(id, pw, ph, W, H, pos, wrap) {
   const oW = pw * 75,
     oH = ph * 75,
     rnd = n => n + Math.floor(Math.random() * 1e8);
-  const pic =
-    `<hp:pic id="${rnd(1900000000)}" zOrder="${rnd(100)}" numberingType="PICTURE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${rnd(900000000)}" reverse="0">` +
+  return (
+    `<hp:pic id="${rnd(1900000000)}" zOrder="${rnd(100)}" numberingType="PICTURE" textWrap="${wrap}" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${rnd(900000000)}" reverse="0">` +
     `<hp:offset x="0" y="0"/><hp:orgSz width="${oW}" height="${oH}"/><hp:curSz width="${W}" height="${H}"/>` +
     `<hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${W >> 1}" centerY="${H >> 1}" rotateimage="1"/>` +
     `<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="${(W / oW).toFixed(6)}" e2="0" e3="0" e4="0" e5="${(H / oH).toFixed(6)}" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>` +
     `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${oW}" y="0"/><hc:pt2 x="${oW}" y="${oH}"/><hc:pt3 x="0" y="${oH}"/></hp:imgRect>` +
     `<hp:imgClip left="0" right="${oW}" top="0" bottom="${oH}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/>` +
     `<hp:imgDim dimwidth="${oW}" dimheight="${oH}"/>` +
-    `<hc:img binaryItemIDRef="${v.sig.id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
+    `<hc:img binaryItemIDRef="${id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
     `<hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/>` +
-    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="${org.cell ? 1 : 0}" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="${org.cell ? 'PARA' : 'PAPER'}" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>` +
-    `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
+    pos +
+    `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`
+  );
+}
+function hwPicNode(p, pic) {
   const doc = p.ownerDocument,
-    root = doc.documentElement;
-  const hpNS = p.namespaceURI,
-    hcNS = root.lookupNamespaceURI('hc') || 'http://www.hancom.co.kr/hwpml/2011/core';
-  const el = hwParse(`<w xmlns:hp="${hpNS}" xmlns:hc="${hcNS}">${pic}</w>`).documentElement.firstElementChild;
-  run.insertBefore(doc.importNode(el, true), ts[tI]);
+    hcNS = doc.documentElement.lookupNamespaceURI('hc') || 'http://www.hancom.co.kr/hwpml/2011/core';
+  const el = hwParse(`<w xmlns:hp="${p.namespaceURI}" xmlns:hc="${hcNS}">${pic}</w>`).documentElement.firstElementChild;
+  return doc.importNode(el, true);
+}
+/* --- 통장 사본: 「통장 사본」 표의 빈 칸(가장 큰 칸)에 그림을 글자처럼 넣음(칸 안 가운데, 칸 크기 안에서 비율 그대로) --- */
+function hwPutBank(doc, bank) {
+  if (!bank || !bank.url) return false;
+  const kid = (e, nm) => e && [...e.children].find(c => c.localName === nm);
+  const num = (e, a) => (e ? +e.getAttribute(a) || 0 : 0);
+  const tbl = byLocalName(doc, 'tbl').find(t => !hwInMemo(t) && /^통장사본/.test(hwNorm(tcText(t))));
+  if (!tbl) return false;
+  const cells = byLocalName(tbl, 'tc').filter(c => !hwPText(c).trim() && !byLocalName(c, 'pic').length);
+  const tc = cells.sort((a, b) => num(kid(b, 'cellSz'), 'height') - num(kid(a, 'cellSz'), 'height'))[0];
+  const p = tc && byLocalName(tc, 'p')[0],
+    run = p && byLocalName(p, 'run')[0];
+  if (!run) return false;
+  const sz = kid(tc, 'cellSz'),
+    cm = kid(tc, 'cellMargin') || kid(tbl, 'inMargin');
+  const maxW = num(sz, 'width') - num(cm, 'left') - num(cm, 'right') - 600,
+    maxH = num(sz, 'height') - num(cm, 'top') - num(cm, 'bottom') - 1400;
+  if (maxW < 2000 || maxH < 2000) return false;
+  const pw = bank.w || 1000,
+    ph = bank.h || 700;
+  let W = maxW,
+    H = (W * ph) / pw;
+  if (H > maxH) {
+    H = maxH;
+    W = (H * pw) / ph;
+  }
+  W = Math.round(W);
+  H = Math.round(H);
+  const pic = hwPicXml(
+    bank.id,
+    pw,
+    ph,
+    W,
+    H,
+    '<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>',
+    'TOP_AND_BOTTOM'
+  );
+  run.appendChild(hwPicNode(p, pic));
+  [...p.childNodes].filter(n => n.localName === 'linesegarray').forEach(n => p.removeChild(n)); // 줄 배치는 한글이 다시 계산
   return true;
 }
 // 이름과 「(인)」 사이 띄어쓰기를 n칸으로. 앞에 이름이 있으면 true

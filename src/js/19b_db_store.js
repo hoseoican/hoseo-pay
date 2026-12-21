@@ -126,14 +126,18 @@ async function dbsLocal() {
   return L;
 }
 // 명부의 서명 그림을 따로 떼어 냄: 명부에는 'sg:해시', 그림은 sg|사업|해시 단위로
+const DBS_IMG = ['sig', 'bk']; // 명부 줄의 그림: 서명 · 통장 사본(13e)
 async function dbsSigOut(w, b, put) {
   const roster = [];
   for (const r of w.roster || []) {
-    if (typeof r.sig === 'string' && r.sig.length > DBS.sigMin) {
-      const h = await dbSha(r.sig);
-      await put('sg|' + b + '|' + h, r.sig);
-      roster.push({ ...r, sig: 'sg:' + h });
-    } else roster.push(r);
+    const o = { ...r };
+    for (const f of DBS_IMG)
+      if (typeof r[f] === 'string' && r[f].length > DBS.sigMin) {
+        const h = await dbSha(r[f]);
+        await put('sg|' + b + '|' + h, r[f]);
+        o[f] = 'sg:' + h;
+      }
+    roster.push(o);
   }
   return { ...w, roster };
 }
@@ -145,17 +149,18 @@ async function dbsSigFill(items, loc) {
   for (const l of loc.values()) if (dbsIsSig(l.key)) have.set(l.key, l.obj);
   for (const it of items)
     for (const r of (it.obj && it.obj.work && it.obj.work.roster) || [])
-      if (typeof r.sig === 'string' && r.sig.startsWith('sg:')) {
-        const key = 'sg|' + (it.obj.biz || 'nb') + '|' + r.sig.slice(3);
-        refs.push([r, key]);
-        if (!have.has(key)) need.set(await dbsId(key), key);
-      }
+      for (const f of DBS_IMG)
+        if (typeof r[f] === 'string' && r[f].startsWith('sg:')) {
+          const key = 'sg|' + (it.obj.biz || 'nb') + '|' + r[f].slice(3);
+          refs.push([r, key, f]);
+          if (!have.has(key)) need.set(await dbsId(key), key);
+        }
   for (const row of await dbRows('pay_store', [...need.keys()])) {
     const o = await dbDec(row.secret);
     have.set(o.k, o.v);
   }
-  refs.forEach(([r, key]) => {
-    if (have.has(key)) r.sig = have.get(key);
+  refs.forEach(([r, key, f]) => {
+    if (have.has(key)) r[f] = have.get(key);
   });
 }
 // 확인 창에 보일 이름

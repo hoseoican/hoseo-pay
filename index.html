@@ -93,6 +93,15 @@
   table.m-edit td.ros-sigc button.ros-sigb { background: #fff; color: #334155; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 1px 6px; box-shadow: none; min-width: 60px; height: 28px; cursor: pointer; }
   table.m-edit td.ros-sigc button.ros-sigb:hover { border-color: var(--hs, #89171A); }
   table.m-edit td.ros-sigc button.ros-sigb img { height: 22px; max-width: 64px; object-fit: contain; vertical-align: middle; }
+  /* 통장 사본(13e) */
+  table.m-edit td.ros-sigc button.ros-bkb { font-size: 11.5px; color: #15803d; }
+  .bkd { width: min(640px, 94vw); }
+  .bk-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; max-height: 56vh; padding: 10px; border: 1.5px dashed #d9c9ca; border-radius: 10px; background: #FCFAFA; text-align: center; color: #5A4E4F; font-size: 13px; cursor: pointer; overflow: auto; }
+  .bk-drop.ov { border-color: var(--hs); background: #FBF0F0; }
+  .bk-drop img { max-width: 100%; max-height: 52vh; object-fit: contain; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .bk-note { margin: 10px 0 4px; font-size: 13px; color: #5A4E4F; }
+  .bk-msg { min-height: 1.2em; margin: 0 0 6px; font-size: 12.5px; color: #15803d; } .bk-msg.bad { color: #B42318; }
+  .bk-act { flex-wrap: wrap; gap: 6px; }
   table.m-edit td.ros-sigc button.ros-sigb.none { color: #b45309; font-size: 11.5px; border-color: #f2c48d; }
   table.m-edit .warn { color: #dc2626; font-size: 11px; white-space: nowrap; }
   table.m-edit .warn button { background: #2563eb; margin-left: 4px; }
@@ -1515,7 +1524,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.21-4';
+const APP_VERSION = '2026.12.21-5';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -6590,6 +6599,7 @@ function renderEdit() {
     <td>${inp('ros', j, 'acct', r.acct, { w: 150, cls: 'secret' })}</td>
     <td>${inp('ros', j, 'addr', r.addr, { w: 300 })}</td>
     <td class="ros-sigc"><button type="button" class="ros-sigb${r.sig ? '' : ' none'}" data-act="sigEdit" data-i="${j}" title="${eAttr(r.sig ? '서명 고치기(그리기·그림 파일·지우기)' : '서명 넣기(마우스로 그리기·그림 파일)')}">${r.sig ? `<img src="${r.sig}" alt="${eAttr(dn(r.name))} 서명">` : '서명 넣기'}</button></td>
+    <td class="ros-sigc"><button type="button" class="ros-sigb ros-bkb${r.bk ? '' : ' none'}" data-act="bkEdit" data-i="${j}" title="${eAttr(r.bk ? '통장 사본 보기 · 바꾸기 · 지우기' : '통장 사본 넣기(그림 · PDF)')}">${r.bk ? '넣음 · 보기' : '넣기'}</button></td>
     <td class="calc" id="r-claim-${j}"></td>
     <td><button type="button" data-act="delRos" data-i="${j}">삭제</button></td></tr>`
     )
@@ -6617,9 +6627,9 @@ function renderEdit() {
     <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.<br><b>강사 카드 넣기(PDF)</b>: 강사 카드 PDF(여러 장 가능, 화면에 끌어다 놓아도 됨)에서 개인식별번호·소속·연락처·은행·계좌·주소·서명을 읽어 명부에 넣습니다. 같은 이름의 기안(기본 「○월 집합교육」)이 없으면 수업 없이 명부만 든 새 기안을 만듭니다. 서명은 개인별 지급신청서(한글)의 「(인)」 자리에 들어갑니다.<br>사진에 손글씨로 적은 카드(아이폰 PDF 등)는 글자를 읽을 수 없어, 확인 창에서 카드 그림을 크게 보며 직접 입력합니다(이름·구분·강좌는 파일 이름에서, 서명은 손글씨에서 자동). 읽은 카드도 「고치기」로 값을 고칠 수 있습니다.<br><b>서명</b> 칸을 누르면 서명을 마우스·터치·펜으로 그리거나, 그림 파일을 넣거나, 지울 수 있습니다.</span></span>
     ${bulkBar('ros')}
     <div class="escroll"><table class="data m-edit${sec}"><thead><tr>
-      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>서명</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
+      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>서명</th><th>통장 사본</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
       <tbody>${rosRows}</tbody>
-    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">전체 명부에서 가져오기</button> <button type="button" class="ghost" data-act="rosFill" title="이 기안 명부의 빈칸(개인식별번호·소속·연락처·은행·계좌·주소)을 수기 기안 명부·엑셀 기안 「강사 정보」·등록한 지급신청서에서 같은 이름으로 찾아 한 번에 채웁니다">빈칸 자동 채우기</button> <button type="button" class="ghost" data-act="cardPick" title="강사 카드 PDF(여러 장 가능)에서 개인식별번호·소속·연락처·계좌·주소·서명을 읽어 명부에 넣습니다. 화면에 PDF를 끌어다 놓아도 됩니다">강사 카드 넣기(PDF)</button></div></div></div></div>`;
+    </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">공용 강사 명단에서 가져오기</button> <button type="button" class="ghost" data-act="rosFill" title="이 기안 명부의 빈칸(개인식별번호·소속·연락처·은행·계좌·주소)을 수기 기안 명부·엑셀 기안 「강사 정보」·등록한 지급신청서에서 같은 이름으로 찾아 한 번에 채웁니다">빈칸 자동 채우기</button> <button type="button" class="ghost" data-act="cardPick" title="강사 카드 PDF(여러 장 가능)에서 개인식별번호·소속·연락처·계좌·주소·서명을 읽어 명부에 넣습니다. 화면에 PDF를 끌어다 놓아도 됩니다">강사 카드 넣기(PDF)</button></div></div></div></div>`;
   updateEditCalc();
   updBulk();
   if (editView !== 'ros') {
@@ -7918,7 +7928,8 @@ const rosAll = () => rosAgg(typeof wsReady !== 'undefined' && wsReady ? wsBizLis
 function rosAgg(list) {
   const m = new Map();
   list.forEach(w =>
-    (w.work.roster || []).forEach(r => {
+    // 지금 보는 기안은 화면의 work(저장하면 이 값이 기안 목록에 들어감 — 23 wsetSync)
+    ((w.id === wsets.cur ? work : w.work).roster || []).forEach(r => {
       if (!hasName(r.name)) return;
       let k = rosKey(r);
       if (k[0] === 'n' && !m.has(k)) {
@@ -9007,18 +9018,21 @@ $('cardFile').addEventListener('change', e => {
 onPaper('click', '[data-act="cardPick"]', 'edit', () => $('cardFile').click());
 // 서명 고치기·그리기·지우기는 13c_sig.js 「서명」 창
 // 신청서 출력용: 이름·개인식별번호로 서명 찾기(지금 사업 구분의 모든 수기 기안 명부)
-function sigFor(name, jumin) {
+// 명부 줄의 그림(f = 'sig' 서명 · 'bk' 통장 사본): 지금 사업 기안 명부에서 개인식별번호 → 같은 이름이 한 그림뿐일 때
+function rosImgFor(f, name, jumin) {
   const j = jkey(jumin),
     nm = exactName(dn(name));
   const rs = (wsReady ? wsBizList() : [])
-    .flatMap(w => ((w.id === wsets.cur ? work : w.work).roster || []).filter(r => r.sig))
-    .concat((work.roster || []).filter(r => r.sig));
+    .flatMap(w => ((w.id === wsets.cur ? work : w.work).roster || []).filter(r => r[f]))
+    .concat((work.roster || []).filter(r => r[f]));
+  const at = r => ({ url: r[f], w: r[f + 'W'], h: r[f + 'H'] });
   const hit = (j.length === 13 && rs.find(r => jkey(r.jumin) === j)) || null;
-  if (hit) return { url: hit.sig, w: hit.sigW, h: hit.sigH };
+  if (hit) return at(hit);
   const byName = [...new Set(rs.filter(r => exactName(dn(r.name)) === nm && (!jkey(r.jumin) || !j || jkey(r.jumin) === j)))];
-  const urls = [...new Set(byName.map(r => r.sig))];
-  return urls.length === 1 ? { url: byName[0].sig, w: byName[0].sigW, h: byName[0].sigH } : null;
+  const urls = [...new Set(byName.map(r => r[f]))];
+  return urls.length === 1 ? at(byName[0]) : null;
 }
+const sigFor = (name, jumin) => rosImgFor('sig', name, jumin);
 /* =====================================================================
    강사 명부 › 서명 칸 → 「서명」 창: 마우스·터치·펜으로 그리기 / 그림 파일 넣기 / 지우기
    - 그린 서명도 강사 카드에서 꺼낸 서명과 같게 흰 바탕을 지우고 여백을 잘라 명부 sig(PNG data URL)에 저장
@@ -9271,7 +9285,9 @@ function poolRefresh() {
     now = Date.now();
   BIZ.forEach(({ key: b }) => {
     if (!poolCan(b)) return;
-    const list = wsets.list.filter(w => (w.biz || 'nb') === b && ((w.work && w.work.roster) || []).some(r => hasName(r.name)));
+    const list = wsets.list.filter(
+      w => (w.biz || 'nb') === b && (((w.id === wsets.cur ? work : w.work) || {}).roster || []).some(r => hasName(r.name))
+    );
     if (!list.length) return;
     const seen = new Set();
     rosAgg(list).forEach(p => {
@@ -9410,7 +9426,7 @@ function poolEdHtml(sp) {
   const where = sp.gians.length
     ? `저장하면 이 PC의 기안 ${sp.gians.length}곳(${esc(sp.gians.join(', '))}) 명부에 함께 반영`
     : '이 PC에는 이 강사가 든 기안이 없습니다 — 명단 값만 바뀌고, 그 사업 담당자 화면에 반영 안내가 뜹니다';
-  return `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} ${ro ? '정보' : '고치기'}</b><span class="st-src">${ro ? '열람 전용 계정입니다' : where}</span><span style="flex:1"></span><button type="button" class="ghost" data-rclose="1">닫기</button>${ro ? '' : '<button type="button" data-rsave="1">저장</button>'}</div>
+  return `<div class="ra-ed"><div class="ra-eh"><b>${esc(sp.name)} ${ro ? '정보' : '고치기'}</b><span class="st-src">${ro ? '열람 전용 계정입니다' : where}</span><span style="flex:1"></span>${sp.refs.length ? `<button type="button" class="ghost" data-act="bkPool">통장 사본 ${sp.refs.some(x => x.r.bk) ? '보기' : '넣기'}</button>` : ''}<button type="button" class="ghost" data-rclose="1">닫기</button>${ro ? '' : '<button type="button" data-rsave="1">저장</button>'}</div>
     <div class="ra-ef">${ROS_F.map(fld).join('')}</div>${bz}${sp.diff.length && !ro ? '<div class="st-src" style="margin-top:6px">값이 다른 칸은 목록에서 맞는 값을 고르면 입력 칸에 들어갑니다.</div>' : ''}</div>`;
 }
 // 저장: 확인 → 이 PC 명부에 반영 + 고친 값(@edit) · 활동 사업(@adm) 기록 → 동기화
@@ -9531,6 +9547,230 @@ idb
     poolRefreshSoon();
   })
   .catch(() => {});
+/* =====================================================================
+   통장 사본: 강사 명부 › 통장 사본 칸 / 공용 강사 명단 고치기 칸 → 「통장 사본」 창
+   - 그림(JPG·PNG 등) 또는 PDF(첫 쪽)를 받아 돌리기 → 긴 쪽 1600px 안 JPEG(약 200KB)로 명부 줄 bk(data URL) · bkW · bkH · bkAt
+   - 한 번 넣으면 이 PC의 그 강사(같은 사람)가 든 모든 기안 명부에 함께
+   - 동기화는 서명처럼 따로 떼어(19b dbsSigOut: sg|사업|해시) · 개인별 지급신청서 「통장 사본」 쪽에 자동으로 붙임(18b hwPutBank)
+   - 화면 목록에는 그림 대신 「넣음」만(개인정보) · 바꾸기 · 지우기 · 저장 안 하고 닫기는 한 번 더 확인
+   ===================================================================== */
+const BK = { max: 1600, q: 0.82, cap: 360000 };
+let bkSt = null;
+// 같은 사람(이 PC에서 접근할 수 있는 모든 사업 기안)의 명부 줄
+function bkRows(r) {
+  const k = rosKey(r);
+  const p = poolPeople().find(x => x.key === k || x.refs.some(y => y.r === r));
+  const rows = p ? p.refs.map(y => y.r) : [];
+  return rows.includes(r) ? rows : [r, ...rows];
+}
+// 파일 → 캔버스(PDF는 첫 쪽)
+async function bkCanvasOf(f) {
+  const isPdf = /pdf$/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
+  if (isPdf) {
+    const lib = await pdfjsLoad(),
+      pdf = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise,
+      pg = await pdf.getPage(1),
+      v0 = pg.getViewport({ scale: 1 }),
+      vp = pg.getViewport({ scale: Math.min(4, BK.max / Math.max(v0.width, v0.height)) }),
+      c = document.createElement('canvas');
+    c.width = Math.round(vp.width);
+    c.height = Math.round(vp.height);
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: x, viewport: vp }).promise;
+    return c;
+  }
+  if (!/^image\//.test(f.type || '') && !/\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name || ''))
+    throw new Error('그림(JPG · PNG) 또는 PDF 파일을 넣어 주세요');
+  const url = URL.createObjectURL(f);
+  try {
+    const im = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => rej(new Error('그림 파일을 읽지 못했습니다'));
+      i.src = url;
+    });
+    const k = Math.min(1, BK.max / Math.max(im.naturalWidth, im.naturalHeight)),
+      c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k));
+    c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(im, 0, 0, c.width, c.height);
+    return c;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+// 돌린(rot = 0·90·180·270) 그림 → JPEG(용량이 크면 화질 · 크기를 줄임)
+function bkEncode(src, rot) {
+  const side = rot % 180 !== 0;
+  let scale = 1,
+    q = BK.q,
+    out;
+  for (let i = 0; i < 4; i++) {
+    const W = Math.round((side ? src.height : src.width) * scale),
+      H = Math.round((side ? src.width : src.height) * scale),
+      c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, W, H);
+    x.translate(W / 2, H / 2);
+    x.rotate((rot * Math.PI) / 180);
+    x.drawImage(src, (-src.width * scale) / 2, (-src.height * scale) / 2, src.width * scale, src.height * scale);
+    out = { url: c.toDataURL('image/jpeg', q), w: W, h: H };
+    if (out.url.length * 0.75 <= BK.cap) break;
+    scale *= 0.8;
+    q = Math.max(0.6, q - 0.08);
+  }
+  return out;
+}
+function bkDlg(r, title) {
+  if (!r) return;
+  const ro = typeof poolEditOk === 'function' && !poolEditOk();
+  bkSt = { r, src: null, rot: 0, out: null, del: false };
+  const d = dlgGet('tmDlg', 'tidy bkd'),
+    mask = $('eSec').checked,
+    acct = [r.bank, mask && r.acct ? String(r.acct).replace(/\d(?=[\d-]{4})/g, '*') : r.acct].filter(Boolean).join(' ');
+  d.setAttribute('aria-labelledby', 'bsTitle');
+  d.innerHTML = `<h3 id="bsTitle">통장 사본 <small>${esc(dn(r.name))}</small></h3>
+    <label class="bk-drop" id="bsDrop"><input type="file" accept="image/*,.pdf,application/pdf" id="bsFile" hidden${ro ? ' disabled' : ''}>
+      <img id="bsImg" alt="${eAttr(dn(r.name))} 통장 사본"${r.bk ? ` src="${r.bk}"` : ' hidden'}>
+      <span id="bsTxt"${r.bk ? ' hidden' : ''}>${ro ? '통장 사본이 없습니다' : '통장 사본 그림(JPG · PNG) 또는 PDF를 고르거나 여기로 끌어다 놓으세요<br><small>PDF는 첫 쪽을 넣습니다</small>'}</span></label>
+    <p class="bk-note">명부 계좌: <b>${esc(acct) || '없음'}</b> — 그림 속 계좌와 같은지 눈으로 확인하세요${r.bkAt ? ` · 넣은 날 ${esc(sigMD(r.bkAt))}` : ''}</p>
+    <p class="bk-msg" id="bsMsg" role="status" aria-live="polite"></p>
+    <div class="td-act bk-act">${
+      ro
+        ? '<span style="flex:1"></span><button type="button" id="bsNo">닫기</button>'
+        : `<button type="button" class="ghost" id="bsPick">파일 고르기</button><button type="button" class="ghost" id="bsL" aria-label="왼쪽으로 돌리기">왼쪽으로 돌리기</button><button type="button" class="ghost" id="bsR" aria-label="오른쪽으로 돌리기">오른쪽으로 돌리기</button>${r.bk ? '<button type="button" class="ghost sg-del" id="bsDel">통장 사본 지우기</button>' : ''}<span style="flex:1"></span><button type="button" class="ghost" id="bsNo">취소</button><button type="button" id="bsOk">저장</button>`
+    }</div>`;
+  const q = s => d.querySelector(s),
+    msg = (t, bad) => {
+      q('#bsMsg').textContent = t;
+      q('#bsMsg').classList.toggle('bad', !!bad);
+    };
+  const show = () => {
+    if (!bkSt.src) return;
+    bkSt.out = bkEncode(bkSt.src, bkSt.rot);
+    q('#bsImg').src = bkSt.out.url;
+    q('#bsImg').hidden = false;
+    q('#bsTxt').hidden = true;
+  };
+  const dirty = () => !!bkSt && !!bkSt.out;
+  const close = () => {
+    d.close();
+    bkSt = null;
+  };
+  q('#bsNo').onclick = () => {
+    if (dirty() && !confirm('새 통장 사본을 저장하지 않고 닫을까요?')) return;
+    close();
+  };
+  d.oncancel = e => {
+    if (dirty() && !confirm('새 통장 사본을 저장하지 않고 닫을까요?')) e.preventDefault();
+    else bkSt = null;
+  };
+  if (!ro) {
+    const take = async f => {
+      if (!f) return;
+      msg('읽는 중…');
+      try {
+        bkSt.src = await bkCanvasOf(f);
+        bkSt.rot = 0;
+        show();
+        msg(`${f.name} · 사진이 누워 있으면 돌리기를 누르세요`);
+      } catch (e) {
+        msg(e.message || String(e), true);
+      }
+    };
+    q('#bsFile').onchange = e => take(e.target.files && e.target.files[0]).finally(() => (e.target.value = ''));
+    q('#bsPick').onclick = () => q('#bsFile').click();
+    const dr = q('#bsDrop');
+    dr.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      dr.classList.add('ov');
+    });
+    dr.addEventListener('dragleave', () => dr.classList.remove('ov'));
+    dr.addEventListener('drop', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      dr.classList.remove('ov');
+      take(e.dataTransfer.files && e.dataTransfer.files[0]);
+    });
+    const turn = k => {
+      if (!bkSt.src) {
+        // 이미 넣은 사본을 돌림
+        if (!r.bk) return msg('먼저 통장 사본 파일을 넣어 주세요.', true);
+        const im = new Image();
+        im.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = im.naturalWidth;
+          c.height = im.naturalHeight;
+          c.getContext('2d').drawImage(im, 0, 0);
+          bkSt.src = c;
+          bkSt.rot = (k + 360) % 360;
+          show();
+        };
+        im.src = r.bk;
+        return;
+      }
+      bkSt.rot = (bkSt.rot + k + 360) % 360;
+      show();
+    };
+    q('#bsL').onclick = () => turn(-90);
+    q('#bsR').onclick = () => turn(90);
+    const rows = bkRows(r),
+      where = () => [...new Set(rows.map(x => (bkRowGian(x) || '').trim()).filter(Boolean))];
+    const del = q('#bsDel');
+    if (del)
+      del.onclick = () => {
+        if (
+          !confirm(
+            `${dn(r.name)} 강사의 통장 사본을 지울까요?\n이 PC의 기안 ${rows.length}곳 명부에서 함께 지워지고, 개인별 지급신청서에 통장 사본이 들어가지 않습니다.`
+          )
+        )
+          return;
+        rows.forEach(x => ['bk', 'bkW', 'bkH', 'bkAt'].forEach(f => delete x[f]));
+        bkSaved(title, `${dn(r.name)} 강사의 통장 사본을 지웠습니다`);
+        close();
+      };
+    q('#bsOk').onclick = async () => {
+      if (!bkSt.out) return msg('통장 사본 파일을 넣어 주세요.', true);
+      const w = where();
+      if (r.bk && !confirm(`${dn(r.name)} 강사의 지금 통장 사본을 새 그림으로 바꿀까요?`)) return;
+      if (rows.length > 1 && !confirm(`${dn(r.name)} 강사가 든 기안 ${rows.length}곳 명부에 함께 넣을까요?\n${w.join(', ')}`)) return;
+      busyBtn(q('#bsOk'), '저장 중…');
+      await new Promise(z => setTimeout(z, 30));
+      const at = sigYmd(new Date());
+      rows.forEach(x => Object.assign(x, { bk: bkSt.out.url, bkW: bkSt.out.w, bkH: bkSt.out.h, bkAt: at }));
+      bkSaved(title, `${dn(r.name)} 강사의 통장 사본을 저장했습니다` + (rows.length > 1 ? ` · 기안 ${rows.length}곳` : ''));
+      close();
+    };
+  }
+  if (!d.open) d.showModal();
+}
+// 명부 줄이 든 기안 이름(확인 창 안내용)
+function bkRowGian(r) {
+  const w = (typeof wsReady !== 'undefined' && wsReady ? wsets.list : []).find(x => ((x.id === wsets.cur ? work : x.work).roster || []).includes(r));
+  return w ? w.name : '';
+}
+function bkSaved(title, m) {
+  saveWork();
+  wsetsPersist();
+  render();
+  showMsg(m);
+}
+// 개인별 지급신청서용: 이 강사의 통장 사본(지금 사업 기안 명부에서, 서명과 같은 방식)
+const bankFor = (name, jumin) => rosImgFor('bk', name, jumin);
+onPaper('click', '[data-act="bkEdit"],[data-act="bkPool"]', 'edit', t => {
+  if (t.dataset.act === 'bkEdit') return bkDlg(work.roster[+t.dataset.i]);
+  const p = poolPeople().find(x => x.key === rosSel);
+  if (p && p.refs.length) bkDlg(p.refs[0].r);
+});
 /* --- 백업 파일 --- */
 const BK_INFO = '백업정보',
   BK_ROS = '강사 명부',
@@ -12019,9 +12259,12 @@ function hwFillSection(xml, v) {
   // 서명란 「(인)」: 강사 카드 서명 그림
   const sigN = empty ? 0 : hwSigAll(doc, v);
   if (sigN) filled.push('서명');
+  // 통장 사본 쪽: 강사 통장 사본 그림(13e)
+  const bkN = !empty && v.bank && hwPutBank(doc, v.bank) ? 1 : 0;
+  if (bkN) filled.push('통장 사본');
   let out = new XMLSerializer().serializeToString(doc);
   if (!/^<\?xml/.test(out)) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + out;
-  return { xml: out, filled, empty, sigN };
+  return { xml: out, filled, empty, sigN, bkN };
 }
 // 날짜만 있는 문단(「2026년 9월  일」처럼 월·일이 비었거나 예전 날짜)을 신청일(YYYY-MM-DD)로.
 // 글자 조각(run)마다 글자 모양이 달라 조각을 나눈 그대로 고치고, 늘어난 글자 수만큼 앞 띄어쓰기를 줄여 줄 끝 위치를 맞춤
@@ -12104,7 +12347,8 @@ async function hwBuild(P, sectionXmls, bins = []) {
     out.file(n, await f.async('uint8array'));
   }
   let head = P.head != null ? P.head : P.zip.file('Contents/header.xml') ? await P.zip.file('Contents/header.xml').async('string') : '';
-  bins.forEach(b => out.file(`BinData/${b.id}.png`, dataUrlBytes(b.url), { createFolders: false })); // 한글 파일처럼 폴더 항목은 따로 만들지 않음
+  const ext = b => (/^data:image\/jpe?g/.test(b.url) ? 'jpg' : 'png'); // 서명 = PNG, 통장 사본 = JPG
+  bins.forEach(b => out.file(`BinData/${b.id}.${ext(b)}`, dataUrlBytes(b.url), { createFolders: false })); // 한글 파일처럼 폴더 항목은 따로 만들지 않음
   if (head) out.file('Contents/header.xml', head.replace(/(<hh:head\b[^>]*\bsecCnt=")\d+/, `$1${sectionXmls.length}`));
   sectionXmls.forEach((x, i) => out.file(`Contents/section${i}.xml`, x));
   // 목록(content.hpf)의 구역 항목을 새로
@@ -12113,7 +12357,7 @@ async function hwBuild(P, sectionXmls, bins = []) {
     hpf = hpf.replace(/<opf:item\b[^>]*href="Contents\/section\d+\.xml"[^>]*\/>/g, '').replace(/<opf:itemref\b[^>]*idref="section\d+"[^>]*\/>/g, '');
     const items = sectionXmls.map((_, i) => `<opf:item id="section${i}" href="Contents/section${i}.xml" media-type="application/xml"/>`).join('');
     const refs = sectionXmls.map((_, i) => `<opf:itemref idref="section${i}" linear="yes"/>`).join('');
-    const binItems = bins.map(b => `<opf:item id="${b.id}" href="BinData/${b.id}.png" media-type="image/png" isEmbeded="1"/>`).join('');
+    const binItems = bins.map(b => `<opf:item id="${b.id}" href="BinData/${b.id}.${ext(b)}" media-type="image/${ext(b)}" isEmbeded="1"/>`).join('');
     hpf = hpf.replace('</opf:manifest>', items + binItems + '</opf:manifest>').replace('</opf:spine>', refs + '</opf:spine>');
     out.file(P.hpfPath, hpf);
   }
@@ -12357,16 +12601,19 @@ function hwOutPlan() {
   const sigOn = $('hwOutSig').checked,
     sigs = rows.map(p => (sigOn ? sigFor(p.name, p.jumin) : null));
   const noSig = sigOn && (parts.app || parts.agree) ? rows.filter((p, k) => !sigs[k]).map(p => dn(p.name)) : [];
+  const banks = rows.map(p => (parts.bank ? bankFor(p.name, p.jumin) : null)),
+    noBank = parts.bank ? rows.filter((p, k) => !banks[k]).map(p => dn(p.name)) : [];
   const noWhen = rows.filter(p => !(p.whenList && p.whenList.length) && !p.src).map(p => dn(p.name));
   const warn = [
     ...issues,
     ...(noWhen.length ? [`월별 수업 일수에서 일시를 찾지 못함: ${noWhen.join(', ')}`] : []),
-    ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : [])
+    ...(noSig.length ? [`서명 그림 없음(강사 카드 미등록): ${noSig.join(', ')}`] : []),
+    ...(noBank.length ? [`통장 사본 없음(통장 사본 쪽이 빈칸으로 나감): ${noBank.join(', ')}`] : [])
   ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return null;
   const once = hwOnceGet();
   if (!hwOnceConfirm(once, rows.length)) return null; // 이번만 바꿔 넣기: 모든 사람의 문서가 바뀌므로 한 번 더 확인
-  return { tpl, rows, parts, sigOn, sigs, warn, once, conv: hwOutFmt() === 'hpdf' };
+  return { tpl, rows, parts, sigOn, sigs, banks, warn, once, conv: hwOutFmt() === 'hpdf' };
 }
 // ② 사람마다 양식 구역을 채움 → [{ xmls, bins }] 와 서명을 넣은 사람 수
 function hwOutFill(P, plan) {
@@ -12377,11 +12624,17 @@ function hwOutFill(P, plan) {
   const per = plan.rows.map((p, k) => {
     const v = hwOutValues(p);
     hwOnceApply(v, plan.once);
-    Object.assign(v, { date, sigInfo, sig: plan.sigs[k] ? { ...plan.sigs[k], id: `hsig${k + 1}` } : null });
+    Object.assign(v, {
+      date,
+      sigInfo,
+      sig: plan.sigs[k] ? { ...plan.sigs[k], id: `hsig${k + 1}` } : null,
+      bank: plan.banks && plan.banks[k] ? { ...plan.banks[k], id: `hbk${k + 1}` } : null
+    });
     const R = P.secXml.map((x, si) => hwFillSection(x, { ...v, secStart: starts[si] })).filter(r => !r.empty);
     const put = R.some(r => r.sigN);
     if (put) nSig++;
-    return { xmls: R.map(r => r.xml), bins: put ? [{ id: v.sig.id, url: v.sig.url }] : [] };
+    const bins = [...(put ? [{ id: v.sig.id, url: v.sig.url }] : []), ...(R.some(r => r.bkN) ? [{ id: v.bank.id, url: v.bank.url }] : [])];
+    return { xmls: R.map(r => r.xml), bins };
   });
   if (per.some(x => !x.xmls.length)) throw new Error('고른 서류가 양식에 없습니다');
   return { per, nSig };
@@ -12813,27 +13066,81 @@ function hwPutSig(p, v, info) {
   H = Math.round(H);
   const X = Math.round(Math.max(leftLim, Math.min(Rp - fh * 0.8 - W / 2, rightLim - W))),
     Y = Math.round(fh * 0.55 - H / 2);
+  const pic = hwPicXml(
+    v.sig.id,
+    pw,
+    ph,
+    W,
+    H,
+    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="${org.cell ? 1 : 0}" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="${org.cell ? 'PARA' : 'PAPER'}" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>`,
+    'IN_FRONT_OF_TEXT'
+  );
+  run.insertBefore(hwPicNode(p, pic), ts[tI]);
+  return true;
+}
+// 그림 개체(hp:pic) XML: id = BinData 항목, pw·ph = 원본 픽셀, W·H = 넣을 크기(HWPUNIT), pos = <hp:pos …/>
+function hwPicXml(id, pw, ph, W, H, pos, wrap) {
   const oW = pw * 75,
     oH = ph * 75,
     rnd = n => n + Math.floor(Math.random() * 1e8);
-  const pic =
-    `<hp:pic id="${rnd(1900000000)}" zOrder="${rnd(100)}" numberingType="PICTURE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${rnd(900000000)}" reverse="0">` +
+  return (
+    `<hp:pic id="${rnd(1900000000)}" zOrder="${rnd(100)}" numberingType="PICTURE" textWrap="${wrap}" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${rnd(900000000)}" reverse="0">` +
     `<hp:offset x="0" y="0"/><hp:orgSz width="${oW}" height="${oH}"/><hp:curSz width="${W}" height="${H}"/>` +
     `<hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${W >> 1}" centerY="${H >> 1}" rotateimage="1"/>` +
     `<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="${(W / oW).toFixed(6)}" e2="0" e3="0" e4="0" e5="${(H / oH).toFixed(6)}" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>` +
     `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${oW}" y="0"/><hc:pt2 x="${oW}" y="${oH}"/><hc:pt3 x="0" y="${oH}"/></hp:imgRect>` +
     `<hp:imgClip left="0" right="${oW}" top="0" bottom="${oH}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/>` +
     `<hp:imgDim dimwidth="${oW}" dimheight="${oH}"/>` +
-    `<hc:img binaryItemIDRef="${v.sig.id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
+    `<hc:img binaryItemIDRef="${id}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/>` +
     `<hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/>` +
-    `<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="${org.cell ? 1 : 0}" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="${org.cell ? 'PARA' : 'PAPER'}" vertAlign="TOP" horzAlign="LEFT" vertOffset="${Y}" horzOffset="${X}"/>` +
-    `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
+    pos +
+    `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`
+  );
+}
+function hwPicNode(p, pic) {
   const doc = p.ownerDocument,
-    root = doc.documentElement;
-  const hpNS = p.namespaceURI,
-    hcNS = root.lookupNamespaceURI('hc') || 'http://www.hancom.co.kr/hwpml/2011/core';
-  const el = hwParse(`<w xmlns:hp="${hpNS}" xmlns:hc="${hcNS}">${pic}</w>`).documentElement.firstElementChild;
-  run.insertBefore(doc.importNode(el, true), ts[tI]);
+    hcNS = doc.documentElement.lookupNamespaceURI('hc') || 'http://www.hancom.co.kr/hwpml/2011/core';
+  const el = hwParse(`<w xmlns:hp="${p.namespaceURI}" xmlns:hc="${hcNS}">${pic}</w>`).documentElement.firstElementChild;
+  return doc.importNode(el, true);
+}
+/* --- 통장 사본: 「통장 사본」 표의 빈 칸(가장 큰 칸)에 그림을 글자처럼 넣음(칸 안 가운데, 칸 크기 안에서 비율 그대로) --- */
+function hwPutBank(doc, bank) {
+  if (!bank || !bank.url) return false;
+  const kid = (e, nm) => e && [...e.children].find(c => c.localName === nm);
+  const num = (e, a) => (e ? +e.getAttribute(a) || 0 : 0);
+  const tbl = byLocalName(doc, 'tbl').find(t => !hwInMemo(t) && /^통장사본/.test(hwNorm(tcText(t))));
+  if (!tbl) return false;
+  const cells = byLocalName(tbl, 'tc').filter(c => !hwPText(c).trim() && !byLocalName(c, 'pic').length);
+  const tc = cells.sort((a, b) => num(kid(b, 'cellSz'), 'height') - num(kid(a, 'cellSz'), 'height'))[0];
+  const p = tc && byLocalName(tc, 'p')[0],
+    run = p && byLocalName(p, 'run')[0];
+  if (!run) return false;
+  const sz = kid(tc, 'cellSz'),
+    cm = kid(tc, 'cellMargin') || kid(tbl, 'inMargin');
+  const maxW = num(sz, 'width') - num(cm, 'left') - num(cm, 'right') - 600,
+    maxH = num(sz, 'height') - num(cm, 'top') - num(cm, 'bottom') - 1400;
+  if (maxW < 2000 || maxH < 2000) return false;
+  const pw = bank.w || 1000,
+    ph = bank.h || 700;
+  let W = maxW,
+    H = (W * ph) / pw;
+  if (H > maxH) {
+    H = maxH;
+    W = (H * pw) / ph;
+  }
+  W = Math.round(W);
+  H = Math.round(H);
+  const pic = hwPicXml(
+    bank.id,
+    pw,
+    ph,
+    W,
+    H,
+    '<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>',
+    'TOP_AND_BOTTOM'
+  );
+  run.appendChild(hwPicNode(p, pic));
+  [...p.childNodes].filter(n => n.localName === 'linesegarray').forEach(n => p.removeChild(n)); // 줄 배치는 한글이 다시 계산
   return true;
 }
 // 이름과 「(인)」 사이 띄어쓰기를 n칸으로. 앞에 이름이 있으면 true
@@ -14017,14 +14324,18 @@ async function dbsLocal() {
   return L;
 }
 // 명부의 서명 그림을 따로 떼어 냄: 명부에는 'sg:해시', 그림은 sg|사업|해시 단위로
+const DBS_IMG = ['sig', 'bk']; // 명부 줄의 그림: 서명 · 통장 사본(13e)
 async function dbsSigOut(w, b, put) {
   const roster = [];
   for (const r of w.roster || []) {
-    if (typeof r.sig === 'string' && r.sig.length > DBS.sigMin) {
-      const h = await dbSha(r.sig);
-      await put('sg|' + b + '|' + h, r.sig);
-      roster.push({ ...r, sig: 'sg:' + h });
-    } else roster.push(r);
+    const o = { ...r };
+    for (const f of DBS_IMG)
+      if (typeof r[f] === 'string' && r[f].length > DBS.sigMin) {
+        const h = await dbSha(r[f]);
+        await put('sg|' + b + '|' + h, r[f]);
+        o[f] = 'sg:' + h;
+      }
+    roster.push(o);
   }
   return { ...w, roster };
 }
@@ -14036,17 +14347,18 @@ async function dbsSigFill(items, loc) {
   for (const l of loc.values()) if (dbsIsSig(l.key)) have.set(l.key, l.obj);
   for (const it of items)
     for (const r of (it.obj && it.obj.work && it.obj.work.roster) || [])
-      if (typeof r.sig === 'string' && r.sig.startsWith('sg:')) {
-        const key = 'sg|' + (it.obj.biz || 'nb') + '|' + r.sig.slice(3);
-        refs.push([r, key]);
-        if (!have.has(key)) need.set(await dbsId(key), key);
-      }
+      for (const f of DBS_IMG)
+        if (typeof r[f] === 'string' && r[f].startsWith('sg:')) {
+          const key = 'sg|' + (it.obj.biz || 'nb') + '|' + r[f].slice(3);
+          refs.push([r, key, f]);
+          if (!have.has(key)) need.set(await dbsId(key), key);
+        }
   for (const row of await dbRows('pay_store', [...need.keys()])) {
     const o = await dbDec(row.secret);
     have.set(o.k, o.v);
   }
-  refs.forEach(([r, key]) => {
-    if (have.has(key)) r.sig = have.get(key);
+  refs.forEach(([r, key, f]) => {
+    if (have.has(key)) r[f] = have.get(key);
   });
 }
 // 확인 창에 보일 이름
@@ -15135,7 +15447,7 @@ $('perfBox').addEventListener('click', () => {
    - 새 버전 알림 띠: 인터넷 주소로 열었을 때 같은 곳의 version.json을 10분마다 · 창으로 돌아올 때 읽어, 더 새 판이면 화면 맨 위에.
      [새로 고침] = 저장 · 동기화가 끝나길 기다렸다가 주소 끝에 ?v=새판을 붙여 엶(브라우저에 남은 예전 파일을 피함)
    ===================================================================== */
-const APP_CHANGES = [{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
+const APP_CHANGES = [{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
 const UPD = { hideCard: false, later: '', latest: '', kind: 'all', timer: 0 };
 const UPD_KIND = { new: '새 기능', imp: '개선', fix: '고침' };
 // 판 비교: 2026.12.17-8 < 2026.12.21 < 2026.12.21-2
