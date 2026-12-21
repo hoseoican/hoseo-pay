@@ -15,7 +15,12 @@ const idb = {
       q.onsuccess = () => ok(q.result);
       q.onerror = () => no(q.error);
     }),
+  // 잠근 PC(07a)는 로그인으로 풀릴 때까지 기다렸다가 풀어서 줌
   async get(k) {
+    await LK.ready;
+    return lkOpen(await this.raw(k));
+  },
+  async raw(k) {
     const db = await this.open();
     return new Promise((ok, no) => {
       const t = db.transaction('kv').objectStore('kv').get(k);
@@ -23,18 +28,24 @@ const idb = {
       t.onerror = () => no(t.error);
     });
   },
-  // frozen: 다른 PC의 자료를 받아 화면을 다시 열기 전까지 화면 쪽 저장을 막음(force = 동기화가 쓰는 것) — 19b
-  async set(k, v, force) {
-    if (this.frozen && !force) return;
-    const db = await this.open();
-    if (!bkSkip(k)) bkDirty();
-    if (!force && typeof dbsWatch === 'function' && dbsWatch(k)) dbQueue();
+  // 잠금(07a)만 거쳐 그대로 씀(동기화 · 백업 표시 없이)
+  async rawSet(k, v) {
+    const db = await this.open(),
+      s = await lkSeal(v);
     return new Promise((ok, no) => {
       const t = db.transaction('kv', 'readwrite');
-      t.objectStore('kv').put(v, k);
+      t.objectStore('kv').put(s, k);
       t.oncomplete = () => ok();
       t.onerror = () => no(t.error);
     });
+  },
+  // frozen: 다른 PC의 자료를 받아 화면을 다시 열기 전까지 화면 쪽 저장을 막음(force = 동기화가 쓰는 것) — 19b
+  async set(k, v, force) {
+    if (this.frozen && !force) return;
+    await LK.ready;
+    if (!bkSkip(k)) bkDirty();
+    if (!force && typeof dbsWatch === 'function' && dbsWatch(k)) dbQueue();
+    return this.rawSet(k, v);
   },
   async keys() {
     const db = await this.open();

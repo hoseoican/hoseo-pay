@@ -220,10 +220,10 @@ function specView(g, gk, sp) {
       const a = M.get(sameName(r.name));
       if (!a || a.length < 2) return r;
       const tot = sumOf(a, x => x.amt),
-        C = insCalc(tot, String(g.ym).slice(0, 4)),
+        C = insCalc(tot, g.ym),
         mix = { ym: g.ym, tot, i: C.i, g: C.g, parts: a, rec: { i: +r.ins1 || 0, g: +r.ins2 || 0 }, paid: rowPaid(sp, r) };
       if (mix.paid) return { ...r, mix };
-      const own = insCalc(+r.amt || 0, String(g.ym).slice(0, 4));
+      const own = insCalc(+r.amt || 0, g.ym);
       return { ...r, ins1: own.i, ins2: own.g, net: (+r.amt || 0) - (+r.it || 0) - (+r.lt || 0) - own.i - own.g, mix };
     })
   };

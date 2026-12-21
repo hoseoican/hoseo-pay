@@ -291,7 +291,7 @@
       여러 파일에 같은 이름이 있으면 <b>처음 나온 그룹에 합산</b>합니다. 그룹 순서는 ▲▼로, 그룹명(J열)은 직접 고칠 수 있습니다(파일이 하나일 때도 가능).</span></span>
     <div class="row" style="margin:8px 0 0">
       <span><b>필요경비율</b> <span id="rate">19.3</span>% · 고용 <span id="rateEmp">0.8</span>% · 산재 <span id="rateAcc">0.33</span>% <small id="rateYear" class="st-src"></small></span>
-      <span class="hint tip" tabindex="0">연도별 보험료 기준<i class="ti">i</i><span class="tipbody">요율 · 구간 · 필요경비율은 관리자가 계정 메뉴 「사업 관리 › 보험료 기준」에서 연도별로 정합니다. 귀속 연월의 연도 기준을 쓰고, 엑셀의 E9 칸 · 머리글 · 고용 · 산재 수식에 모두 반영됩니다.</span></span>
+      <span class="hint tip" tabindex="0">연도별 보험료 기준<i class="ti">i</i><span class="tipbody">요율 · 구간 · 필요경비율은 관리자가 계정 메뉴 「사업 관리 › 보험료 기준」에서 적용 시작 연월별로 정합니다(필요경비율은 해마다 7월 고시). 귀속 연월에 맞는 기준을 쓰고, 엑셀의 E9 칸 · 머리글 · 고용 · 산재 수식에 모두 반영됩니다.</span></span>
     </div>
     <div id="flist"></div>
   </div>
@@ -434,10 +434,10 @@
   <p class="dbnote">사업을 지우는 기능은 없습니다(지급 기록은 증빙이라 남김). 종료한 사업은 사업 구분 줄 맨 아래 「종료된 사업」에 접혀 들어가고, 자료는 그대로 볼 수 있습니다. 바꾼 제목 · 서식은 이 사업의 새 파일부터 적용됩니다.</p>
   </div>
   <div id="bmInsPane" role="tabpanel" aria-labelledby="bmTabIns" hidden>
-    <p class="dbnote" style="margin-top:0">귀속 연월의 연도 기준을 씁니다. 그 해 기준이 없으면 직전 해 기준으로 계산하고 화면에 안내합니다. 지난 자료는 그 해 요율 그대로 남습니다.</p>
-    <div class="st-wrap" tabindex="0" role="region" aria-label="연도별 보험료 기준"><table class="st-t bi-t"><thead><tr><th scope="col">연도</th><th scope="col">고용보험률(%)</th><th scope="col">산재보험률(%)</th><th scope="col">고용보험 제외 미만(원)</th><th scope="col">정액 구간 이하(원)</th><th scope="col">정액 고용보험료(원)</th><th scope="col">필요경비율(%)</th><th scope="col"><span class="sr-only">지우기</span></th></tr></thead><tbody id="biBody"></tbody></table></div>
+    <p class="dbnote" style="margin-top:0">줄마다 적용 시작 연월을 적습니다. 직종별 필요경비율은 고용노동부 고시로 해마다 7월 1일부터 다음 해 6월까지 적용되므로 7월에 새 줄을 넣으세요. 귀속 연월에 맞는 가장 최근 줄로 계산하고, 지난 자료는 그때 기준 그대로 남습니다.</p>
+    <div class="st-wrap" tabindex="0" role="region" aria-label="기간별 보험료 기준"><table class="st-t bi-t"><thead><tr><th scope="col">적용 시작</th><th scope="col">고용보험률(%)</th><th scope="col">산재보험률(%)</th><th scope="col">고용보험 제외 미만(원)</th><th scope="col">정액 구간 이하(원)</th><th scope="col">정액 고용보험료(원)</th><th scope="col">필요경비율(%)</th><th scope="col"><span class="sr-only">지우기</span></th></tr></thead><tbody id="biBody"></tbody></table></div>
     <div id="biMsg" class="acmsg" role="status"></div>
-    <div class="bm-act"><button type="button" id="biAdd" class="ghost">연도 추가</button><span class="bm-who" id="biWho"></span><button type="button" id="biSave">저장</button></div>
+    <div class="bm-act"><button type="button" id="biAdd" class="ghost">기준 추가(다음 7월)</button><span class="bm-who" id="biWho"></span><button type="button" id="biSave">저장</button></div>
   </div>
 
 </dialog>

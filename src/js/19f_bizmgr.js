@@ -1,7 +1,7 @@
 /* =====================================================================
    사업 관리: 사업 설정표(00b)를 화면에서 — 목록 · 설정 고치기 · 사업 추가(비슷한 사업 복사) · 종료 / 다시 진행
    - 관리자 = 모든 사업 · 모든 칸 · 추가 · 종료, 담당자 = 접근할 수 있는 사업의 BIZ_MINE 칸만(bizOv · 'bz|사업'), 열람자는 메뉴 없음
-   - 「보험료 기준」 탭: 연도별 요율 · 구간 · 필요경비율(06 INS_STD), 관리자만 고침
+   - 「보험료 기준」 탭: 적용 시작 연월별 요율 · 구간 · 필요경비율(06 INS_STD, 필요경비율은 해마다 7월 고시), 관리자만 고침
    - 저장하면 IndexedDB 'bizList' → 서버 동기화(19b 'bz|list', 관리자만 씀) → 다른 PC는 받아서 화면을 다시 엶
    - 지우기는 없음(지급 기록은 증빙이라 남김) — 종료하면 사업 구분 줄의 「종료된 사업」에 접힘, 새 입력은 그대로 할 수 있으나 목록에서 숨김
    ===================================================================== */
@@ -169,10 +169,10 @@ function bmTab(t) {
 }
 function biOpen() {
   BI.rows = Object.entries(INS_STD.years || {})
-    .map(([y, v]) => ({ y: +y, ...INS_STD0, ...v }))
-    .sort((a, b) => b.y - a.y);
+    .map(([k, v]) => ({ y: insYm(k), ...INS_STD0, ...v }))
+    .sort((a, b) => b.y.localeCompare(a.y));
   biDraw();
-  $('biMsg').textContent = bmAdmin() ? insStdNote(new Date().getFullYear()) : '보험료 기준은 관리자만 바꿉니다.';
+  $('biMsg').textContent = bmAdmin() ? insStdNote(new Date().toISOString().slice(0, 7)) : '보험료 기준은 관리자만 바꿉니다.';
   $('biWho').textContent = INS_STD.at ? `마지막 수정: ${INS_STD.by || '알 수 없음'} · ${bmWhen(INS_STD.at)}` : '';
   $('biAdd').hidden = $('biSave').hidden = !bmAdmin();
 }
@@ -181,8 +181,9 @@ function biDraw() {
   $('biBody').innerHTML = BI.rows
     .map(
       (r, i) =>
-        `<tr><th scope="row"><input type="number" class="bi-y" data-bi="${i}|y" value="${r.y}" min="2020" max="2100" aria-label="연도"${ro}></th>${INS_STD_F.map(
-          ([f, l]) => `<td><input type="text" inputmode="decimal" data-bi="${i}|${f}" value="${eAttr(r[f])}" aria-label="${r.y}년 ${l}"${ro}></td>`
+        `<tr><th scope="row"><input type="month" class="bi-y" data-bi="${i}|y" value="${eAttr(r.y)}" aria-label="적용 시작 연월"${ro}></th>${INS_STD_F.map(
+          ([f, l]) =>
+            `<td><input type="text" inputmode="decimal" data-bi="${i}|${f}" value="${eAttr(r[f])}" aria-label="${eAttr(r.y)} 기준 ${l}"${ro}></td>`
         ).join('')}<td>${bmAdmin() && BI.rows.length > 1 ? `<button type="button" class="ghost dg" data-bidel="${i}">지우기</button>` : ''}</td></tr>`
     )
     .join('');
@@ -199,38 +200,41 @@ $('biBody').addEventListener('click', e => {
   const b = e.target.closest('[data-bidel]');
   if (!b) return;
   const r = BI.rows[+b.dataset.bidel];
-  if (!confirm(`${r.y}년 보험료 기준을 지울까요?\n저장하면 ${r.y}년 자료는 직전 해 기준으로 계산됩니다.`)) return;
+  if (!confirm(`${insYmText(r.y)}부터 적용하는 보험료 기준을 지울까요?\n저장하면 그 기간 자료는 바로 앞 기준으로 계산됩니다.`)) return;
   BI.rows.splice(+b.dataset.bidel, 1);
   biDraw();
   $('biMsg').textContent = '지웠습니다. [저장]을 눌러야 반영됩니다.';
 });
 $('biAdd').addEventListener('click', () => {
-  const top = BI.rows[0] || { y: new Date().getFullYear() - 1, ...INS_STD0 };
-  BI.rows.unshift({ ...top, y: top.y + 1 });
+  const top = BI.rows[0] || { y: new Date().getFullYear() - 1 + '-07', ...INS_STD0 };
+  // 다음 7월(필요경비율 고시가 바뀌는 달)
+  const ny = +top.y.slice(0, 4) + (+top.y.slice(5, 7) >= 7 ? 1 : 0),
+    y = `${ny}-07`;
+  BI.rows.unshift({ ...top, y });
   biDraw();
-  $('biMsg').textContent = `${top.y + 1}년 줄을 직전 해 값으로 넣었습니다. 바뀐 요율을 고친 뒤 저장하세요.`;
+  $('biMsg').textContent = `${insYmText(y)}부터 적용할 줄을 바로 앞 기준 값으로 넣었습니다. 새 고시 값(필요경비율 등)으로 고친 뒤 저장하세요.`;
 });
 $('biSave').addEventListener('click', async () => {
   if (!bmAdmin()) return;
   const Y = {},
     bad = [];
   BI.rows.forEach(r => {
-    const y = parseInt(r.y, 10);
-    if (!(y > 2000 && y < 2101)) return bad.push('연도');
-    if (Y[y]) return bad.push(`${y}년이 두 번 있음`);
+    const y = insYm(r.y);
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(y)) return bad.push('적용 시작 연월');
+    if (Y[y]) return bad.push(`${insYmText(y)}이 두 번 있음`);
     const v = {};
     INS_STD_F.forEach(([f, l]) => {
       const n = parseFloat(String(r[f]).replace(/[,%\s원]/g, ''));
-      if (!isFinite(n) || n < 0 || (/(emp|acc|cost)/.test(f) && n >= 100)) bad.push(`${y}년 ${l}`);
+      if (!isFinite(n) || n < 0 || (/(emp|acc|cost)/.test(f) && n >= 100)) bad.push(`${insYmText(y)} ${l}`);
       v[f] = n;
     });
     Y[y] = v;
   });
-  if (!Object.keys(Y).length) bad.push('연도 줄이 하나도 없음');
+  if (!Object.keys(Y).length) bad.push('기준 줄이 하나도 없음');
   if (bad.length) return ($('biMsg').textContent = '확인할 칸: ' + [...new Set(bad)].join(', '));
   if (
     !confirm(
-      `보험료 기준(${Object.keys(Y).sort().join(' · ')}년)을 저장할까요?\n그 해 귀속 자료의 보험료 계산 · 산출 양식 · 현황표에 바로 반영됩니다.`
+      `보험료 기준(${Object.keys(Y).sort().map(insYmText).join(' · ')}부터)을 저장할까요?\n그 기간 귀속 자료의 보험료 계산 · 산출 양식 · 현황표에 바로 반영됩니다.`
     )
   )
     return;

@@ -2,7 +2,7 @@
    데이터 백업·복원 (IndexedDB 전체 + 이 프로그램의 설정)
    ===================================================================== */
 function bkSkip(k) {
-  return /^(dbSynced|bkDir)$/.test(k);
+  return /^(dbSynced|bkDir|lk:sec)$/.test(k);
 } // 백업·자동 저장 대상에서 뺄 IndexedDB 키
 function bkLsKey(k) {
   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
@@ -81,7 +81,7 @@ async function bkDec(v, zip) {
    암호화 백업 파일(.zip): backup-info.json(개인정보 없는 요약 + 키 확인값) + backup.enc(IV 16 + 암호문 + MAC 32, 속은 예전 형식 백업 zip) */
 const BK_KEY_LS = 'bkKey';
 const bkCryptoOk = () => !!(window.crypto && crypto.subtle);
-const bkKeyText = () => lsGet(BK_KEY_LS, '');
+const bkKeyText = () => lkSecGet(BK_KEY_LS); // 잠근 PC는 잠긴 자료 안(07a)
 const bkKeyNorm = t =>
   'HPK1-' +
   String(t)
@@ -185,7 +185,7 @@ async function bkDecryptZip(zip, f, keyText, mode) {
   const ab = await bkUnseal(await ef.async('arraybuffer'), K);
   bkAskHide();
   if (keyText && !mine && confirm(`이 백업 키(키 확인값 ${K.kid})를 이 PC에도 저장할까요?\n저장하면 이후 이 PC의 백업도 같은 키로 암호화됩니다.`)) {
-    lsSet(BK_KEY_LS, bkKeyNorm(keyText));
+    await lkSecPut(BK_KEY_LS, bkKeyNorm(keyText));
     await bkKeyRender();
   }
   return { ab, info: I };
@@ -326,7 +326,8 @@ $('bkKeyNew').addEventListener('click', async () => {
   try {
     const kt = bkKeyNewText(),
       kid = (await bkKeys(bkKeyBytes(kt))).kid;
-    localStorage.setItem(BK_KEY_LS, kt); // 저장 실패를 알리려고 lsSet 대신 직접
+    if (LK.wrapped) await lkSecPut(BK_KEY_LS, kt);
+    else localStorage.setItem(BK_KEY_LS, kt); // 저장 실패를 알리려고 lsSet 대신 직접
     await bkKeyRender();
     bkKeyBox(kt, kid, true);
     bkMsg('');
@@ -349,7 +350,7 @@ $('bkKeyDel').addEventListener('click', async () => {
     )
   )
     return;
-  lsDel(BK_KEY_LS);
+  await lkSecPut(BK_KEY_LS, '');
   $('bkKeyShow').hidden = true;
   $('bkKeyShow').innerHTML = '';
   await bkKeyRender();
@@ -376,7 +377,8 @@ $('bkAskOk').addEventListener('click', async () => {
     if (bkKeyText()) return;
     try {
       const kid = (await bkKeys(raw)).kid;
-      localStorage.setItem(BK_KEY_LS, bkKeyNorm(t)); // 저장 실패를 알리려고 lsSet 대신 직접(실패하면 catch로)
+      if (LK.wrapped) await lkSecPut(BK_KEY_LS, bkKeyNorm(t));
+      else localStorage.setItem(BK_KEY_LS, bkKeyNorm(t)); // 저장 실패를 알리려고 lsSet 대신 직접(실패하면 catch로)
       bkAskHide();
       await bkKeyRender();
       bkMsg(`백업 키를 저장했습니다(키 확인값 ${kid}). 이후 이 PC의 백업도 이 키로 암호화됩니다.`);

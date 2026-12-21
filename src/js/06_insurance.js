@@ -254,9 +254,11 @@ function buildIns() {
   return insMergeGroups(insFiles.map(f => ({ name: f.group.trim(), people: adjustPeople(f.people, f.fname === loadedFname ? adj : null) })));
 }
 
-/* --- 보험료 기준(연도별, 관리자가 사업 관리 › 보험료 기준에서 정함 — 19f) ---
-   귀속 연월의 연도 기준. 그 해 기준이 없으면 직전 해(없으면 가장 이른 해)를 씀 → 지난 자료는 그 해 요율 그대로
-   IndexedDB 'insStd' = { years: { 2026: { emp, acc, low, flatTo, flat, cost } }, by, at } · 동기화 19b 'bz|ins'(관리자만 씀) */
+/* --- 보험료 기준(기간별, 관리자가 사업 관리 › 보험료 기준에서 정함 — 19f) ---
+   줄마다 적용 시작 연월(예: 2026-07). 직종별 필요경비율은 고용노동부 고시로 해마다 7월 1일부터 다음 해 6월까지 적용되므로 7월에 새 줄
+   귀속 연월에 맞는 가장 최근 줄을 씀(없으면 가장 이른 줄) → 지난 자료는 그때 기준 그대로
+   IndexedDB 'insStd' = { years: { 'YYYY-MM': { emp, acc, low, flatTo, flat, cost } }, by, at } · 동기화 19b 'bz|ins'(관리자만 씀)
+   (예전 열쇠 '2026' 같은 연도만 있는 줄은 그해 1월부터로 봄) */
 const INS_STD0 = { emp: 0.8, acc: 0.33, low: 800000, flatTo: 1330000, flat: 10640, cost: 19.3 };
 const INS_STD_F = [
   ['emp', '고용보험률(%)'],
@@ -266,22 +268,30 @@ const INS_STD_F = [
   ['flat', '정액 구간 고용보험료'],
   ['cost', '필요경비율(%)']
 ];
-let INS_STD = lsJson('insStdC', null) || { years: { 2026: { ...INS_STD0 } } };
-const insYearNow = () => {
-  try {
-    const y = +curYM().y;
-    if (y > 2000) return y;
-  } catch (e) {}
-  return new Date().getFullYear();
+let INS_STD = lsJson('insStdC', null) || { years: { '2026-01': { ...INS_STD0 } } };
+const insYm = k => {
+  const m = String(k || '').match(/^(\d{4})(?:-(\d{1,2}))?/);
+  return m ? `${m[1]}-${String(m[2] || 1).padStart(2, '0')}` : '';
 };
-function insStdY(y) {
-  y = +y || insYearNow();
+const insYmNow = () => {
+  try {
+    const { y, m } = curYM();
+    if (+y > 2000) return `${y}-${String(m).padStart(2, '0')}`;
+  } catch (e) {}
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+const insYmText = k => `${+k.slice(0, 4)}년 ${+k.slice(5, 7)}월`;
+// ym = 귀속 연월('2026-11') 또는 연도(2026 → 그해 12월로 봄). 없으면 지금 보는 달
+function insStdY(ym) {
+  const want = ym == null || ym === '' ? insYmNow() : /^\d{4}$/.test(String(ym)) ? `${ym}-12` : insYm(ym);
   const Y = INS_STD.years || {},
-    ys = Object.keys(Y)
-      .map(Number)
-      .sort((a, b) => a - b);
-  const pick = ys.filter(v => v <= y).pop() || ys[0];
-  return { ...INS_STD0, ...(Y[pick] || {}), y: pick || y, ask: y };
+    ks = Object.keys(Y)
+      .map(k => [insYm(k), k])
+      .filter(x => x[0])
+      .sort((a, b) => a[0].localeCompare(b[0]));
+  const hit = ks.filter(x => x[0] <= want).pop() || ks[0];
+  return { ...INS_STD0, ...(hit ? Y[hit[1]] : {}), from: hit ? hit[0] : want, ask: want };
 }
 function insStdSet(v, save = true) {
   INS_STD = v;
@@ -307,13 +317,16 @@ const insLbl = y => {
   const s = insStdY(y);
   return { g: `고용보험료(${s.emp}%)`, i: `산재보험료(${s.acc}%)` };
 };
-// 그 해 기준이 없어 직전 해를 쓰는 중이면 안내 문구
-const insStdNote = y => {
-  const s = insStdY(y);
-  return s.y !== s.ask ? `${s.ask}년 보험료 기준이 없어 ${s.y}년 기준으로 계산합니다 — 관리자가 사업 관리 › 보험료 기준에서 확인하세요` : '';
+// 7월(새 고시)이 지났는데 그 해 7월 줄이 없으면 안내 — 예전 기준으로 계산 중
+const insStdNote = ym => {
+  const s = insStdY(ym),
+    july = s.ask.slice(0, 4) + '-07';
+  return s.ask >= july && s.from < july
+    ? `${insYmText(july)} 보험료 기준(새 필요경비율 고시)이 없어 ${insYmText(s.from)} 기준으로 계산합니다 — 관리자가 사업 관리 › 보험료 기준에서 확인하세요`
+    : '';
 };
 const rdown10 = x => Math.floor(x / 10 + 1e-9) * 10;
-// 양식 수식과 같은 계산 (엑셀에 미리 넣어 두는 결과값·화면 미리보기용). y = 귀속 연도(없으면 지금 보는 달)
+// 양식 수식과 같은 계산 (엑셀에 미리 넣어 두는 결과값·화면 미리보기용). y = 귀속 연월(없으면 지금 보는 달)
 function insCalc(d, y) {
   const s = insStdY(y),
     e = d * pctN(s.cost),
@@ -355,7 +368,7 @@ function insStdShow() {
   $('rate').textContent = rateLabel();
   $('rateEmp').textContent = s.emp;
   $('rateAcc').textContent = s.acc;
-  $('rateYear').textContent = n || `(${s.y}년 보험료 기준)`;
+  $('rateYear').textContent = n || `(${insYmText(s.from)}부터 적용 기준)`;
   $('rateYear').classList.toggle('bad', !!n);
 }
 function renderIns(gOverride, srcLabel) {

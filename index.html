@@ -1007,7 +1007,7 @@
   .bm-tabs { margin: 0 0 0 4px; } .bm-lock { margin: 0; padding: 8px 10px; background: #F7F3F3; border-radius: 8px; font-size: 12.5px; color: #5A4E4F; }
   .bm-f input:disabled, .bm-f select:disabled { background: #F3F1F1; color: #5A4E4F; cursor: not-allowed; }
   .bm-who { font-size: 12px; color: #5A4E4F; align-self: center; }
-  table.bi-t input { width: 100%; min-width: 70px; padding: 5px 6px; font-size: 13px; } table.bi-t input.bi-y { min-width: 72px; } table.bi-t th, table.bi-t td { padding: 4px 4px; }
+  table.bi-t input { width: 100%; min-width: 70px; padding: 5px 6px; font-size: 13px; } table.bi-t input.bi-y { min-width: 130px; } table.bi-t th, table.bi-t td { padding: 4px 4px; }
   #biMsg { min-height: 1.2em; }
   .bm-act .dg { margin-left: auto; color: #A1160C; border-color: #E9B8B4; }
   @media (max-width: 640px) { .bm-f { grid-template-columns: 1fr; } }
@@ -1379,7 +1379,7 @@
       여러 파일에 같은 이름이 있으면 <b>처음 나온 그룹에 합산</b>합니다. 그룹 순서는 ▲▼로, 그룹명(J열)은 직접 고칠 수 있습니다(파일이 하나일 때도 가능).</span></span>
     <div class="row" style="margin:8px 0 0">
       <span><b>필요경비율</b> <span id="rate">19.3</span>% · 고용 <span id="rateEmp">0.8</span>% · 산재 <span id="rateAcc">0.33</span>% <small id="rateYear" class="st-src"></small></span>
-      <span class="hint tip" tabindex="0">연도별 보험료 기준<i class="ti">i</i><span class="tipbody">요율 · 구간 · 필요경비율은 관리자가 계정 메뉴 「사업 관리 › 보험료 기준」에서 연도별로 정합니다. 귀속 연월의 연도 기준을 쓰고, 엑셀의 E9 칸 · 머리글 · 고용 · 산재 수식에 모두 반영됩니다.</span></span>
+      <span class="hint tip" tabindex="0">연도별 보험료 기준<i class="ti">i</i><span class="tipbody">요율 · 구간 · 필요경비율은 관리자가 계정 메뉴 「사업 관리 › 보험료 기준」에서 적용 시작 연월별로 정합니다(필요경비율은 해마다 7월 고시). 귀속 연월에 맞는 기준을 쓰고, 엑셀의 E9 칸 · 머리글 · 고용 · 산재 수식에 모두 반영됩니다.</span></span>
     </div>
     <div id="flist"></div>
   </div>
@@ -1522,10 +1522,10 @@
   <p class="dbnote">사업을 지우는 기능은 없습니다(지급 기록은 증빙이라 남김). 종료한 사업은 사업 구분 줄 맨 아래 「종료된 사업」에 접혀 들어가고, 자료는 그대로 볼 수 있습니다. 바꾼 제목 · 서식은 이 사업의 새 파일부터 적용됩니다.</p>
   </div>
   <div id="bmInsPane" role="tabpanel" aria-labelledby="bmTabIns" hidden>
-    <p class="dbnote" style="margin-top:0">귀속 연월의 연도 기준을 씁니다. 그 해 기준이 없으면 직전 해 기준으로 계산하고 화면에 안내합니다. 지난 자료는 그 해 요율 그대로 남습니다.</p>
-    <div class="st-wrap" tabindex="0" role="region" aria-label="연도별 보험료 기준"><table class="st-t bi-t"><thead><tr><th scope="col">연도</th><th scope="col">고용보험률(%)</th><th scope="col">산재보험률(%)</th><th scope="col">고용보험 제외 미만(원)</th><th scope="col">정액 구간 이하(원)</th><th scope="col">정액 고용보험료(원)</th><th scope="col">필요경비율(%)</th><th scope="col"><span class="sr-only">지우기</span></th></tr></thead><tbody id="biBody"></tbody></table></div>
+    <p class="dbnote" style="margin-top:0">줄마다 적용 시작 연월을 적습니다. 직종별 필요경비율은 고용노동부 고시로 해마다 7월 1일부터 다음 해 6월까지 적용되므로 7월에 새 줄을 넣으세요. 귀속 연월에 맞는 가장 최근 줄로 계산하고, 지난 자료는 그때 기준 그대로 남습니다.</p>
+    <div class="st-wrap" tabindex="0" role="region" aria-label="기간별 보험료 기준"><table class="st-t bi-t"><thead><tr><th scope="col">적용 시작</th><th scope="col">고용보험률(%)</th><th scope="col">산재보험률(%)</th><th scope="col">고용보험 제외 미만(원)</th><th scope="col">정액 구간 이하(원)</th><th scope="col">정액 고용보험료(원)</th><th scope="col">필요경비율(%)</th><th scope="col"><span class="sr-only">지우기</span></th></tr></thead><tbody id="biBody"></tbody></table></div>
     <div id="biMsg" class="acmsg" role="status"></div>
-    <div class="bm-act"><button type="button" id="biAdd" class="ghost">연도 추가</button><span class="bm-who" id="biWho"></span><button type="button" id="biSave">저장</button></div>
+    <div class="bm-act"><button type="button" id="biAdd" class="ghost">기준 추가(다음 7월)</button><span class="bm-who" id="biWho"></span><button type="button" id="biSave">저장</button></div>
   </div>
 
 </dialog>
@@ -1545,7 +1545,7 @@
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.21-9';
+const APP_VERSION = '2026.12.21-10';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -4021,9 +4021,11 @@ function buildIns() {
   return insMergeGroups(insFiles.map(f => ({ name: f.group.trim(), people: adjustPeople(f.people, f.fname === loadedFname ? adj : null) })));
 }
 
-/* --- 보험료 기준(연도별, 관리자가 사업 관리 › 보험료 기준에서 정함 — 19f) ---
-   귀속 연월의 연도 기준. 그 해 기준이 없으면 직전 해(없으면 가장 이른 해)를 씀 → 지난 자료는 그 해 요율 그대로
-   IndexedDB 'insStd' = { years: { 2026: { emp, acc, low, flatTo, flat, cost } }, by, at } · 동기화 19b 'bz|ins'(관리자만 씀) */
+/* --- 보험료 기준(기간별, 관리자가 사업 관리 › 보험료 기준에서 정함 — 19f) ---
+   줄마다 적용 시작 연월(예: 2026-07). 직종별 필요경비율은 고용노동부 고시로 해마다 7월 1일부터 다음 해 6월까지 적용되므로 7월에 새 줄
+   귀속 연월에 맞는 가장 최근 줄을 씀(없으면 가장 이른 줄) → 지난 자료는 그때 기준 그대로
+   IndexedDB 'insStd' = { years: { 'YYYY-MM': { emp, acc, low, flatTo, flat, cost } }, by, at } · 동기화 19b 'bz|ins'(관리자만 씀)
+   (예전 열쇠 '2026' 같은 연도만 있는 줄은 그해 1월부터로 봄) */
 const INS_STD0 = { emp: 0.8, acc: 0.33, low: 800000, flatTo: 1330000, flat: 10640, cost: 19.3 };
 const INS_STD_F = [
   ['emp', '고용보험률(%)'],
@@ -4033,22 +4035,30 @@ const INS_STD_F = [
   ['flat', '정액 구간 고용보험료'],
   ['cost', '필요경비율(%)']
 ];
-let INS_STD = lsJson('insStdC', null) || { years: { 2026: { ...INS_STD0 } } };
-const insYearNow = () => {
-  try {
-    const y = +curYM().y;
-    if (y > 2000) return y;
-  } catch (e) {}
-  return new Date().getFullYear();
+let INS_STD = lsJson('insStdC', null) || { years: { '2026-01': { ...INS_STD0 } } };
+const insYm = k => {
+  const m = String(k || '').match(/^(\d{4})(?:-(\d{1,2}))?/);
+  return m ? `${m[1]}-${String(m[2] || 1).padStart(2, '0')}` : '';
 };
-function insStdY(y) {
-  y = +y || insYearNow();
+const insYmNow = () => {
+  try {
+    const { y, m } = curYM();
+    if (+y > 2000) return `${y}-${String(m).padStart(2, '0')}`;
+  } catch (e) {}
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+const insYmText = k => `${+k.slice(0, 4)}년 ${+k.slice(5, 7)}월`;
+// ym = 귀속 연월('2026-11') 또는 연도(2026 → 그해 12월로 봄). 없으면 지금 보는 달
+function insStdY(ym) {
+  const want = ym == null || ym === '' ? insYmNow() : /^\d{4}$/.test(String(ym)) ? `${ym}-12` : insYm(ym);
   const Y = INS_STD.years || {},
-    ys = Object.keys(Y)
-      .map(Number)
-      .sort((a, b) => a - b);
-  const pick = ys.filter(v => v <= y).pop() || ys[0];
-  return { ...INS_STD0, ...(Y[pick] || {}), y: pick || y, ask: y };
+    ks = Object.keys(Y)
+      .map(k => [insYm(k), k])
+      .filter(x => x[0])
+      .sort((a, b) => a[0].localeCompare(b[0]));
+  const hit = ks.filter(x => x[0] <= want).pop() || ks[0];
+  return { ...INS_STD0, ...(hit ? Y[hit[1]] : {}), from: hit ? hit[0] : want, ask: want };
 }
 function insStdSet(v, save = true) {
   INS_STD = v;
@@ -4074,13 +4084,16 @@ const insLbl = y => {
   const s = insStdY(y);
   return { g: `고용보험료(${s.emp}%)`, i: `산재보험료(${s.acc}%)` };
 };
-// 그 해 기준이 없어 직전 해를 쓰는 중이면 안내 문구
-const insStdNote = y => {
-  const s = insStdY(y);
-  return s.y !== s.ask ? `${s.ask}년 보험료 기준이 없어 ${s.y}년 기준으로 계산합니다 — 관리자가 사업 관리 › 보험료 기준에서 확인하세요` : '';
+// 7월(새 고시)이 지났는데 그 해 7월 줄이 없으면 안내 — 예전 기준으로 계산 중
+const insStdNote = ym => {
+  const s = insStdY(ym),
+    july = s.ask.slice(0, 4) + '-07';
+  return s.ask >= july && s.from < july
+    ? `${insYmText(july)} 보험료 기준(새 필요경비율 고시)이 없어 ${insYmText(s.from)} 기준으로 계산합니다 — 관리자가 사업 관리 › 보험료 기준에서 확인하세요`
+    : '';
 };
 const rdown10 = x => Math.floor(x / 10 + 1e-9) * 10;
-// 양식 수식과 같은 계산 (엑셀에 미리 넣어 두는 결과값·화면 미리보기용). y = 귀속 연도(없으면 지금 보는 달)
+// 양식 수식과 같은 계산 (엑셀에 미리 넣어 두는 결과값·화면 미리보기용). y = 귀속 연월(없으면 지금 보는 달)
 function insCalc(d, y) {
   const s = insStdY(y),
     e = d * pctN(s.cost),
@@ -4122,7 +4135,7 @@ function insStdShow() {
   $('rate').textContent = rateLabel();
   $('rateEmp').textContent = s.emp;
   $('rateAcc').textContent = s.acc;
-  $('rateYear').textContent = n || `(${s.y}년 보험료 기준)`;
+  $('rateYear').textContent = n || `(${insYmText(s.from)}부터 적용 기준)`;
   $('rateYear').classList.toggle('bad', !!n);
 }
 function renderIns(gOverride, srcLabel) {
@@ -4764,7 +4777,12 @@ const idb = {
       q.onsuccess = () => ok(q.result);
       q.onerror = () => no(q.error);
     }),
+  // 잠근 PC(07a)는 로그인으로 풀릴 때까지 기다렸다가 풀어서 줌
   async get(k) {
+    await LK.ready;
+    return lkOpen(await this.raw(k));
+  },
+  async raw(k) {
     const db = await this.open();
     return new Promise((ok, no) => {
       const t = db.transaction('kv').objectStore('kv').get(k);
@@ -4772,18 +4790,24 @@ const idb = {
       t.onerror = () => no(t.error);
     });
   },
-  // frozen: 다른 PC의 자료를 받아 화면을 다시 열기 전까지 화면 쪽 저장을 막음(force = 동기화가 쓰는 것) — 19b
-  async set(k, v, force) {
-    if (this.frozen && !force) return;
-    const db = await this.open();
-    if (!bkSkip(k)) bkDirty();
-    if (!force && typeof dbsWatch === 'function' && dbsWatch(k)) dbQueue();
+  // 잠금(07a)만 거쳐 그대로 씀(동기화 · 백업 표시 없이)
+  async rawSet(k, v) {
+    const db = await this.open(),
+      s = await lkSeal(v);
     return new Promise((ok, no) => {
       const t = db.transaction('kv', 'readwrite');
-      t.objectStore('kv').put(v, k);
+      t.objectStore('kv').put(s, k);
       t.oncomplete = () => ok();
       t.onerror = () => no(t.error);
     });
+  },
+  // frozen: 다른 PC의 자료를 받아 화면을 다시 열기 전까지 화면 쪽 저장을 막음(force = 동기화가 쓰는 것) — 19b
+  async set(k, v, force) {
+    if (this.frozen && !force) return;
+    await LK.ready;
+    if (!bkSkip(k)) bkDirty();
+    if (!force && typeof dbsWatch === 'function' && dbsWatch(k)) dbQueue();
+    return this.rawSet(k, v);
   },
   async keys() {
     const db = await this.open();
@@ -5316,6 +5340,227 @@ function payResultHtml(rows) {
     <div class="hint tip" tabindex="0" style="margin:0 0 6px"><b>노란 칸</b> = 프로그램이 채우는 칸<i class="ti">i</i><span class="tipbody">노란 칸이 이 프로그램이 채우는 입력 칸이고, 나머지는 양식의 수식이 계산한 값입니다(엑셀에서 열면 수식이 다시 계산됩니다). 지출일자 열은 양식 수식 그대로 <b>저장하는 날짜</b>가 들어갑니다.</span></div>
     <div class="payscroll"><table class="data m-payres"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
+/* =====================================================================
+   PC 자료 잠금(로그인 비밀번호로): 이 PC의 저장 자료(IndexedDB)를 자료 키 K(AES-GCM)로 암호화
+   - K는 이 PC에서 처음 잠글 때 만듦. 저장은 감싼 것만(localStorage 'lkWrap'):
+       users[이름] = 그 직원의 로그인 비밀번호로 감쌈 / pass = 연결 설정의 암호 문구로 감쌈(처음 여는 직원 · 비밀번호가 초기화된 직원용)
+   - 로그인하면 풀림. 「로그인 상태 유지」면 그날 자정까지 이 PC에 K를 남겨 다시 열 때 자동으로(lkDay), 아니면 이 창을 닫을 때까지(lkSes)
+   - 비밀 값(암호 문구 dbPass · 백업 키 bkKey)도 localStorage 대신 잠긴 자료 'lk:sec' 안에
+   - 잠그기 전(처음 쓰는 PC · 연결 설정이 없는 PC · 시험)은 예전처럼 평문. 예전 평문 값도 그대로 읽힘(다음 저장 때 암호화)
+   - 모든 저장은 07 idb를 거침 → idb.get/set이 여기서 풀고 잠금
+   ===================================================================== */
+const LK = { key: null, raw: null, sec: {}, wrapped: false, _res: null, auto: Promise.resolve() };
+LK.ready = new Promise(r => (LK._res = r));
+const LK_ITER = 210000;
+const lkE64 = u => {
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const lkMidnight = () => {
+  const d = new Date();
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+};
+const lkWrapGet = () => lsJson('lkWrap', null);
+const lkUserId = name => (typeof dbNameNorm === 'function' ? dbNameNorm(name) : String(name || '').trim());
+async function lkDerive(secret, salt) {
+  const b = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: LK_ITER, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, [
+    'encrypt',
+    'decrypt'
+  ]);
+}
+async function lkWrap(raw, secret) {
+  const s = crypto.getRandomValues(new Uint8Array(16)),
+    iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await lkDerive(secret, s), raw));
+  return { s: lkE64(s), iv: lkE64(iv), ct: lkE64(ct) };
+}
+async function lkUnwrap(w, secret) {
+  const k = await lkDerive(secret, b64u8(w.s));
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(w.iv) }, k, b64u8(w.ct))); // 틀리면 오류
+}
+const lkSecUser = (name, pw) => 'u|' + lkUserId(name) + '|' + pw;
+const lkSecPass = pass => 'p|' + pass;
+
+/* --- 값 잠그기 · 풀기: 글자 + 이진 자료(ArrayBuffer · Uint8Array 등)를 한 덩어리로 --- */
+function lkPack(v) {
+  const bins = [];
+  const json = JSON.stringify(v, (k, x) => {
+    if (x instanceof ArrayBuffer) return { __ab: bins.push(new Uint8Array(x)) - 1 };
+    if (ArrayBuffer.isView(x)) return { __tv: bins.push(new Uint8Array(x.buffer, x.byteOffset, x.byteLength).slice()) - 1, t: x.constructor.name };
+    if (typeof Blob !== 'undefined' && x instanceof Blob) throw new Error('blob');
+    return x;
+  });
+  const J = new TextEncoder().encode(json == null ? 'null' : json),
+    head = new Uint32Array([bins.length, J.length, ...bins.map(b => b.length)]);
+  const out = new Uint8Array(head.byteLength + J.length + bins.reduce((a, b) => a + b.length, 0));
+  out.set(new Uint8Array(head.buffer), 0);
+  out.set(J, head.byteLength);
+  let p = head.byteLength + J.length;
+  bins.forEach(b => {
+    out.set(b, p);
+    p += b.length;
+  });
+  return out;
+}
+function lkUnpack(u) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    n = dv.getUint32(0, true),
+    jl = dv.getUint32(4, true),
+    lens = [];
+  for (let i = 0; i < n; i++) lens.push(dv.getUint32(8 + i * 4, true));
+  let p = 8 + n * 4;
+  const json = new TextDecoder().decode(u.subarray(p, p + jl));
+  p += jl;
+  const bins = lens.map(l => {
+    const b = u.slice(p, p + l);
+    p += l;
+    return b;
+  });
+  return JSON.parse(json, (k, x) => {
+    if (x && typeof x === 'object' && x.__ab != null && Object.keys(x).length === 1) return bins[x.__ab].buffer;
+    if (x && typeof x === 'object' && x.__tv != null) {
+      const C = (x.t && globalThis[x.t]) || Uint8Array,
+        b = bins[x.__tv];
+      return C === Uint8Array ? b : new C(b.buffer);
+    }
+    return x;
+  });
+}
+const lkIsSealed = v => !!(v && typeof v === 'object' && v.__lk === 1 && v.d instanceof ArrayBuffer);
+async function lkSeal(v) {
+  if (!LK.key || v == null) return v;
+  let pt;
+  try {
+    pt = lkPack(v);
+  } catch (e) {
+    return v; // 잠글 수 없는 모양(파일 객체 등)은 그대로
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12)),
+    ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, LK.key, pt)),
+    d = new Uint8Array(12 + ct.length);
+  d.set(iv, 0);
+  d.set(ct, 12);
+  return { __lk: 1, d: d.buffer };
+}
+async function lkOpen(v) {
+  if (!lkIsSealed(v)) return v; // 예전 평문 값
+  if (!LK.key) return undefined;
+  const u = new Uint8Array(v.d);
+  return lkUnpack(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, LK.key, u.slice(12))));
+}
+
+/* --- 키 정하기 · 기억 --- */
+async function lkUse(raw, keep) {
+  LK.raw = raw;
+  LK.key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  LK.sec = (await lkOpen(await idb.raw('lk:sec')).catch(() => null)) || {};
+  if (keep !== undefined) lkRemember(keep);
+  LK._res();
+}
+function lkRemember(keep) {
+  if (!LK.raw) return;
+  try {
+    sessionStorage.setItem('lkSes', lkE64(LK.raw));
+    if (keep) localStorage.setItem('lkDay', JSON.stringify({ k: lkE64(LK.raw), until: lkMidnight() }));
+    else localStorage.removeItem('lkDay');
+  } catch (e) {}
+}
+function lkForget() {
+  try {
+    sessionStorage.removeItem('lkSes');
+    localStorage.removeItem('lkDay');
+  } catch (e) {}
+}
+const lkSecSave = () => idb.rawSet('lk:sec', LK.sec);
+// 비밀 값: 잠근 PC는 잠긴 자료 안, 아니면 예전처럼 localStorage
+const lkSecGet = k => (LK.wrapped ? LK.sec[k] || '' : lsGet(k, ''));
+async function lkSecPut(k, v) {
+  if (!LK.wrapped) return v ? lsSet(k, v) : lsDel(k);
+  if (v) LK.sec[k] = v;
+  else delete LK.sec[k];
+  lsDel(k);
+  if (LK.key) await lkSecSave();
+}
+// 로그인 비밀번호로 풀기(이 직원의 감싼 키가 있으면) → true
+async function lkTryUser(name, pw) {
+  const w = lkWrapGet(),
+    u = w && w.users && w.users[lkUserId(name)];
+  if (!u) return false;
+  try {
+    await lkUse(await lkUnwrap(u, lkSecUser(name, pw)));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+// 암호 문구로 풀기 → true
+async function lkTryPass(pass) {
+  const w = lkWrapGet();
+  if (!w || !w.pass) return false;
+  try {
+    await lkUse(await lkUnwrap(w.pass, lkSecPass(pass)));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+// 이 직원의 비밀번호로 감싼 키를 넣거나 바꿈(로그인 · 비밀번호 변경 뒤)
+async function lkAddUser(name, pw) {
+  if (!LK.raw) return;
+  const w = lkWrapGet() || { v: 1, users: {} };
+  w.users = w.users || {};
+  w.users[lkUserId(name)] = await lkWrap(LK.raw, lkSecUser(name, pw));
+  localStorage.setItem('lkWrap', JSON.stringify(w));
+}
+async function lkSetPass(pass) {
+  if (!LK.raw) return;
+  const w = lkWrapGet() || { v: 1, users: {} };
+  w.pass = await lkWrap(LK.raw, lkSecPass(pass));
+  localStorage.setItem('lkWrap', JSON.stringify(w));
+}
+// 처음 잠그기: 키를 만들고(감싼 것 먼저 저장) → 모든 저장 자료를 암호화 → 비밀 값을 잠긴 자료로 옮김
+async function lkEnable(name, pw, pass, keep) {
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  LK.raw = raw;
+  LK.key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  localStorage.setItem('lkWrap', JSON.stringify({ v: 1, users: {}, pass: await lkWrap(raw, lkSecPass(pass)) }));
+  await lkAddUser(name, pw);
+  LK.wrapped = true;
+  lkRemember(keep);
+  let n = 0;
+  for (const k of await idb.keys()) {
+    if (k === 'lk:sec') continue;
+    const v = await idb.raw(k);
+    if (v == null || lkIsSealed(v)) continue;
+    await idb.rawSet(k, v);
+    n++;
+  }
+  LK.sec = { dbPass: pass, ...(lsGet('bkKey') ? { bkKey: lsGet('bkKey') } : {}) };
+  await lkSecSave();
+  lsDel('dbPass');
+  lsDel('bkKey');
+  return n;
+}
+// 잠글 차례인 PC(연결 설정이 있고 아직 안 잠근 PC)
+const lkNeed = () => !LK.wrapped && !window.__TEST_NO_GATE && !!lsGet('dbCfg') && !!(window.crypto && crypto.subtle);
+
+/* --- 시작: 잠근 PC면 그날 키(자정 전) · 이 창의 키로 자동으로 풀고, 없으면 로그인할 때까지 저장 자료를 기다리게 함 --- */
+(function lkInit() {
+  const w = lkWrapGet();
+  LK.wrapped = !window.__TEST_NO_GATE && !!w && !!(window.crypto && crypto.subtle);
+  if (!LK.wrapped) return LK._res();
+  let raw = '';
+  try {
+    raw = sessionStorage.getItem('lkSes') || '';
+    const d = lsJson('lkDay', null);
+    if (d && d.until > Date.now()) raw = raw || d.k;
+    else localStorage.removeItem('lkDay');
+  } catch (e) {}
+  if (raw) LK.auto = lkUse(b64u8(raw)).catch(() => lkForget());
+})();
 /* ---------- 인력등록파일: 강사마다 1줄 실지급액, 2줄 공제액 ---------- */
 // 보내주신 인력등록 양식에서 예시 이름·주민번호를 지운 것
 const REG_TPL_B64 = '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';
@@ -15807,7 +16052,7 @@ $('perfBox').addEventListener('click', () => {
    - 새 버전 알림 띠: 인터넷 주소로 열었을 때 같은 곳의 version.json을 10분마다 · 창으로 돌아올 때 읽어, 더 새 판이면 화면 맨 위에.
      [새로 고침] = 저장 · 동기화가 끝나길 기다렸다가 주소 끝에 ?v=새판을 붙여 엶(브라우저에 남은 예전 파일을 피함)
    ===================================================================== */
-const APP_CHANGES = [{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
+const APP_CHANGES = [{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
 const UPD = { hideCard: false, later: '', latest: '', kind: 'all', timer: 0 };
 const UPD_KIND = { new: '새 기능', imp: '개선', fix: '고침' };
 // 판 비교: 2026.12.17-8 < 2026.12.21 < 2026.12.21-2
@@ -15920,7 +16165,7 @@ addEventListener('focus', () => updCheck());
 /* =====================================================================
    사업 관리: 사업 설정표(00b)를 화면에서 — 목록 · 설정 고치기 · 사업 추가(비슷한 사업 복사) · 종료 / 다시 진행
    - 관리자 = 모든 사업 · 모든 칸 · 추가 · 종료, 담당자 = 접근할 수 있는 사업의 BIZ_MINE 칸만(bizOv · 'bz|사업'), 열람자는 메뉴 없음
-   - 「보험료 기준」 탭: 연도별 요율 · 구간 · 필요경비율(06 INS_STD), 관리자만 고침
+   - 「보험료 기준」 탭: 적용 시작 연월별 요율 · 구간 · 필요경비율(06 INS_STD, 필요경비율은 해마다 7월 고시), 관리자만 고침
    - 저장하면 IndexedDB 'bizList' → 서버 동기화(19b 'bz|list', 관리자만 씀) → 다른 PC는 받아서 화면을 다시 엶
    - 지우기는 없음(지급 기록은 증빙이라 남김) — 종료하면 사업 구분 줄의 「종료된 사업」에 접힘, 새 입력은 그대로 할 수 있으나 목록에서 숨김
    ===================================================================== */
@@ -16088,10 +16333,10 @@ function bmTab(t) {
 }
 function biOpen() {
   BI.rows = Object.entries(INS_STD.years || {})
-    .map(([y, v]) => ({ y: +y, ...INS_STD0, ...v }))
-    .sort((a, b) => b.y - a.y);
+    .map(([k, v]) => ({ y: insYm(k), ...INS_STD0, ...v }))
+    .sort((a, b) => b.y.localeCompare(a.y));
   biDraw();
-  $('biMsg').textContent = bmAdmin() ? insStdNote(new Date().getFullYear()) : '보험료 기준은 관리자만 바꿉니다.';
+  $('biMsg').textContent = bmAdmin() ? insStdNote(new Date().toISOString().slice(0, 7)) : '보험료 기준은 관리자만 바꿉니다.';
   $('biWho').textContent = INS_STD.at ? `마지막 수정: ${INS_STD.by || '알 수 없음'} · ${bmWhen(INS_STD.at)}` : '';
   $('biAdd').hidden = $('biSave').hidden = !bmAdmin();
 }
@@ -16100,8 +16345,9 @@ function biDraw() {
   $('biBody').innerHTML = BI.rows
     .map(
       (r, i) =>
-        `<tr><th scope="row"><input type="number" class="bi-y" data-bi="${i}|y" value="${r.y}" min="2020" max="2100" aria-label="연도"${ro}></th>${INS_STD_F.map(
-          ([f, l]) => `<td><input type="text" inputmode="decimal" data-bi="${i}|${f}" value="${eAttr(r[f])}" aria-label="${r.y}년 ${l}"${ro}></td>`
+        `<tr><th scope="row"><input type="month" class="bi-y" data-bi="${i}|y" value="${eAttr(r.y)}" aria-label="적용 시작 연월"${ro}></th>${INS_STD_F.map(
+          ([f, l]) =>
+            `<td><input type="text" inputmode="decimal" data-bi="${i}|${f}" value="${eAttr(r[f])}" aria-label="${eAttr(r.y)} 기준 ${l}"${ro}></td>`
         ).join('')}<td>${bmAdmin() && BI.rows.length > 1 ? `<button type="button" class="ghost dg" data-bidel="${i}">지우기</button>` : ''}</td></tr>`
     )
     .join('');
@@ -16118,38 +16364,41 @@ $('biBody').addEventListener('click', e => {
   const b = e.target.closest('[data-bidel]');
   if (!b) return;
   const r = BI.rows[+b.dataset.bidel];
-  if (!confirm(`${r.y}년 보험료 기준을 지울까요?\n저장하면 ${r.y}년 자료는 직전 해 기준으로 계산됩니다.`)) return;
+  if (!confirm(`${insYmText(r.y)}부터 적용하는 보험료 기준을 지울까요?\n저장하면 그 기간 자료는 바로 앞 기준으로 계산됩니다.`)) return;
   BI.rows.splice(+b.dataset.bidel, 1);
   biDraw();
   $('biMsg').textContent = '지웠습니다. [저장]을 눌러야 반영됩니다.';
 });
 $('biAdd').addEventListener('click', () => {
-  const top = BI.rows[0] || { y: new Date().getFullYear() - 1, ...INS_STD0 };
-  BI.rows.unshift({ ...top, y: top.y + 1 });
+  const top = BI.rows[0] || { y: new Date().getFullYear() - 1 + '-07', ...INS_STD0 };
+  // 다음 7월(필요경비율 고시가 바뀌는 달)
+  const ny = +top.y.slice(0, 4) + (+top.y.slice(5, 7) >= 7 ? 1 : 0),
+    y = `${ny}-07`;
+  BI.rows.unshift({ ...top, y });
   biDraw();
-  $('biMsg').textContent = `${top.y + 1}년 줄을 직전 해 값으로 넣었습니다. 바뀐 요율을 고친 뒤 저장하세요.`;
+  $('biMsg').textContent = `${insYmText(y)}부터 적용할 줄을 바로 앞 기준 값으로 넣었습니다. 새 고시 값(필요경비율 등)으로 고친 뒤 저장하세요.`;
 });
 $('biSave').addEventListener('click', async () => {
   if (!bmAdmin()) return;
   const Y = {},
     bad = [];
   BI.rows.forEach(r => {
-    const y = parseInt(r.y, 10);
-    if (!(y > 2000 && y < 2101)) return bad.push('연도');
-    if (Y[y]) return bad.push(`${y}년이 두 번 있음`);
+    const y = insYm(r.y);
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(y)) return bad.push('적용 시작 연월');
+    if (Y[y]) return bad.push(`${insYmText(y)}이 두 번 있음`);
     const v = {};
     INS_STD_F.forEach(([f, l]) => {
       const n = parseFloat(String(r[f]).replace(/[,%\s원]/g, ''));
-      if (!isFinite(n) || n < 0 || (/(emp|acc|cost)/.test(f) && n >= 100)) bad.push(`${y}년 ${l}`);
+      if (!isFinite(n) || n < 0 || (/(emp|acc|cost)/.test(f) && n >= 100)) bad.push(`${insYmText(y)} ${l}`);
       v[f] = n;
     });
     Y[y] = v;
   });
-  if (!Object.keys(Y).length) bad.push('연도 줄이 하나도 없음');
+  if (!Object.keys(Y).length) bad.push('기준 줄이 하나도 없음');
   if (bad.length) return ($('biMsg').textContent = '확인할 칸: ' + [...new Set(bad)].join(', '));
   if (
     !confirm(
-      `보험료 기준(${Object.keys(Y).sort().join(' · ')}년)을 저장할까요?\n그 해 귀속 자료의 보험료 계산 · 산출 양식 · 현황표에 바로 반영됩니다.`
+      `보험료 기준(${Object.keys(Y).sort().map(insYmText).join(' · ')}부터)을 저장할까요?\n그 기간 귀속 자료의 보험료 계산 · 산출 양식 · 현황표에 바로 반영됩니다.`
     )
   )
     return;
@@ -16446,10 +16695,10 @@ function specView(g, gk, sp) {
       const a = M.get(sameName(r.name));
       if (!a || a.length < 2) return r;
       const tot = sumOf(a, x => x.amt),
-        C = insCalc(tot, String(g.ym).slice(0, 4)),
+        C = insCalc(tot, g.ym),
         mix = { ym: g.ym, tot, i: C.i, g: C.g, parts: a, rec: { i: +r.ins1 || 0, g: +r.ins2 || 0 }, paid: rowPaid(sp, r) };
       if (mix.paid) return { ...r, mix };
-      const own = insCalc(+r.amt || 0, String(g.ym).slice(0, 4));
+      const own = insCalc(+r.amt || 0, g.ym);
       return { ...r, ins1: own.i, ins2: own.g, net: (+r.amt || 0) - (+r.it || 0) - (+r.lt || 0) - own.i - own.g, mix };
     })
   };
@@ -17845,7 +18094,7 @@ function ledgerRowsOf(gs) {
             pd: ipd,
             kind: kd,
             role,
-            type: insLbl(String(g.ym).slice(0, 4)).i,
+            type: insLbl(g.ym).i,
             name: r.name,
             id: String(r.jumin || '').slice(0, 6),
             amt: r.ins1,
@@ -17860,7 +18109,7 @@ function ledgerRowsOf(gs) {
             pd: ipd,
             kind: kd,
             role,
-            type: insLbl(String(g.ym).slice(0, 4)).g,
+            type: insLbl(g.ym).g,
             name: r.name,
             id: String(r.jumin || '').slice(0, 6),
             amt: r.ins2,
@@ -20641,7 +20890,7 @@ histLoad()
    데이터 백업·복원 (IndexedDB 전체 + 이 프로그램의 설정)
    ===================================================================== */
 function bkSkip(k) {
-  return /^(dbSynced|bkDir)$/.test(k);
+  return /^(dbSynced|bkDir|lk:sec)$/.test(k);
 } // 백업·자동 저장 대상에서 뺄 IndexedDB 키
 function bkLsKey(k) {
   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
@@ -20720,7 +20969,7 @@ async function bkDec(v, zip) {
    암호화 백업 파일(.zip): backup-info.json(개인정보 없는 요약 + 키 확인값) + backup.enc(IV 16 + 암호문 + MAC 32, 속은 예전 형식 백업 zip) */
 const BK_KEY_LS = 'bkKey';
 const bkCryptoOk = () => !!(window.crypto && crypto.subtle);
-const bkKeyText = () => lsGet(BK_KEY_LS, '');
+const bkKeyText = () => lkSecGet(BK_KEY_LS); // 잠근 PC는 잠긴 자료 안(07a)
 const bkKeyNorm = t =>
   'HPK1-' +
   String(t)
@@ -20824,7 +21073,7 @@ async function bkDecryptZip(zip, f, keyText, mode) {
   const ab = await bkUnseal(await ef.async('arraybuffer'), K);
   bkAskHide();
   if (keyText && !mine && confirm(`이 백업 키(키 확인값 ${K.kid})를 이 PC에도 저장할까요?\n저장하면 이후 이 PC의 백업도 같은 키로 암호화됩니다.`)) {
-    lsSet(BK_KEY_LS, bkKeyNorm(keyText));
+    await lkSecPut(BK_KEY_LS, bkKeyNorm(keyText));
     await bkKeyRender();
   }
   return { ab, info: I };
@@ -20965,7 +21214,8 @@ $('bkKeyNew').addEventListener('click', async () => {
   try {
     const kt = bkKeyNewText(),
       kid = (await bkKeys(bkKeyBytes(kt))).kid;
-    localStorage.setItem(BK_KEY_LS, kt); // 저장 실패를 알리려고 lsSet 대신 직접
+    if (LK.wrapped) await lkSecPut(BK_KEY_LS, kt);
+    else localStorage.setItem(BK_KEY_LS, kt); // 저장 실패를 알리려고 lsSet 대신 직접
     await bkKeyRender();
     bkKeyBox(kt, kid, true);
     bkMsg('');
@@ -20988,7 +21238,7 @@ $('bkKeyDel').addEventListener('click', async () => {
     )
   )
     return;
-  lsDel(BK_KEY_LS);
+  await lkSecPut(BK_KEY_LS, '');
   $('bkKeyShow').hidden = true;
   $('bkKeyShow').innerHTML = '';
   await bkKeyRender();
@@ -21015,7 +21265,8 @@ $('bkAskOk').addEventListener('click', async () => {
     if (bkKeyText()) return;
     try {
       const kid = (await bkKeys(raw)).kid;
-      localStorage.setItem(BK_KEY_LS, bkKeyNorm(t)); // 저장 실패를 알리려고 lsSet 대신 직접(실패하면 catch로)
+      if (LK.wrapped) await lkSecPut(BK_KEY_LS, bkKeyNorm(t));
+      else localStorage.setItem(BK_KEY_LS, bkKeyNorm(t)); // 저장 실패를 알리려고 lsSet 대신 직접(실패하면 catch로)
       bkAskHide();
       await bkKeyRender();
       bkMsg(`백업 키를 저장했습니다(키 확인값 ${kid}). 이후 이 PC의 백업도 이 키로 암호화됩니다.`);
