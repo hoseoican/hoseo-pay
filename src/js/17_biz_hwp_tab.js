@@ -112,6 +112,11 @@ function renderHwp() {
     fee = isFee(),
     KN = fee ? '자문료' : '강사료';
   $('hwApply').style.display = !fee && wb && !srcHwp && apps.length ? '' : 'none';
+  // 지울 신청서가 없으면 삭제 단추는 눌리지 않게(빈 화면에서 위험 단추가 살아 있지 않도록)
+  $('hwWipeM').disabled = !apps.length;
+  $('hwWipeAll').disabled = !bizApps().some(x => !!x.fee === fee);
+  $('hwWipeM').title = apps.length ? '' : '이 달에 지울 신청서가 없습니다';
+  $('hwWipeAll').title = $('hwWipeAll').disabled ? '지울 신청서가 없습니다' : '';
   const flash = hwpFlash;
   hwpFlash = '';
   msg.style.color = /※/.test(flash) ? '#dc2626' : '';

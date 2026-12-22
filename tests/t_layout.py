@@ -11,6 +11,8 @@ SEED = """async()=>{ localStorage.setItem('biz','nb'); setMode('edit'); await ne
   saveWork(); render(); }"""
 TOP = "(()=>{ const t = [...document.querySelectorAll('#paper table')].find(x => x.getClientRects().length); return t ? Math.round(t.getBoundingClientRect().top + scrollY) : null })()"
 ROWS = "[...document.querySelectorAll('#optCard > [id$=Row]')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id)"
+# 화면 전체가 옆으로 밀리는지: 문서 너비와 #main 안쪽 너비 둘 다(#main 은 자기 안에서 밀리므로 문서만 보면 놓침)
+OVER = "Math.max(document.documentElement.scrollWidth - innerWidth, $('main').scrollWidth - $('main').clientWidth)"
 PRIM = "[...document.querySelectorAll('#main button')].filter(b => b.getClientRects().length && getComputedStyle(b).backgroundColor === 'rgb(137, 23, 26)' && getComputedStyle(b).backgroundImage === 'none').map(b => b.textContent.trim())"
 try:
   with sync_playwright() as p:
@@ -23,7 +25,7 @@ try:
     limit = {'edit': 600, 'hwp': 440, 'info': 460, 'days': 460, 'acq': 460, 'pay': 460, 'app': 700, 'reg': 380}
     for m in ['edit', 'hwp', 'info', 'days', 'ins', 'acq', 'pay', 'app', 'reg', 'stat']:
         pg.evaluate(MODE(m)); pg.wait_for_timeout(700)
-        top = pg.evaluate(TOP); rows = pg.evaluate(ROWS); prim = pg.evaluate(PRIM); over = pg.evaluate("document.documentElement.scrollWidth - innerWidth")
+        top = pg.evaluate(TOP); rows = pg.evaluate(ROWS); prim = pg.evaluate(PRIM); over = pg.evaluate(OVER)
         d = pg.evaluate("[document.body.dataset.mode, document.body.dataset.src, document.body.dataset.part]")
         print(f'{m}: 표 시작 {top} · 줄 {rows} · 주 단추 {prim} · 넘침 {over} · {d}')
         assert rows == want[m], (m, rows)
@@ -101,9 +103,30 @@ try:
         pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(400)
         for m in ['info', 'edit', 'pay', 'stat']:
             pg.evaluate(MODE(m)); pg.wait_for_timeout(500)
-            over = pg.evaluate("document.documentElement.scrollWidth - innerWidth"); side = pg.evaluate("Math.round($('side').getBoundingClientRect().height)")
+            over = pg.evaluate(OVER); side = pg.evaluate("Math.round($('side').getBoundingClientRect().height)")
             print(f'  너비 {w} · {m}: 넘침 {over} · 위 메뉴 높이 {side}'); assert over <= 0
             if w == 1093: assert side <= 180, side
     pg.screenshot(path=os.path.join(OUT, 'layout_narrow.png'))
+    # 11) 조금 좁은 창(1280 · 1200): 제목 줄이 두 줄로 넘어가지 않고(단계 → 사업 로고 순으로 숨김), 넓은 서식은 서식 상자 안에서만 가로로 밀림
+    HEAD = "(()=>{ const h = $('pageHead'), l = h.querySelector('.ph-l'), a = $('actBar'); const vis = [...a.children].some(e => e.getClientRects().length); return [Math.round(h.getBoundingClientRect().height), vis && a.getBoundingClientRect().top > l.getBoundingClientRect().bottom - 6, getComputedStyle($('phStep')).display, getComputedStyle($('bizLogo')).display] })()"
+    for w, logo in [(1366, True), (1280, True), (1200, False)]:
+        pg.set_viewport_size({'width': w, 'height': 768}); pg.wait_for_timeout(400)
+        for m in ['edit', 'info', 'days', 'ins', 'acq', 'pay', 'app', 'reg', 'stat']:
+            pg.evaluate(MODE(m)); pg.wait_for_timeout(450)
+            hd = pg.evaluate(HEAD); over = pg.evaluate(OVER); box = pg.evaluate("[$('paper').parentElement.id, $('paperBox').scrollWidth - $('paperBox').clientWidth]")
+            if m in ('ins', 'stat'): print(f'  너비 {w} · {m}: 제목 줄 {hd} · 넘침 {over} · 서식 상자 {box}')
+            assert hd[0] <= 64 and not hd[1], (w, m, hd)
+            assert over <= 0 and box[0] == 'paperBox', (w, m, over, box)
+            assert (hd[2] != 'none') == (w > 1340) and (hd[3] != 'none') == logo, (w, hd)
+            if m == 'info' and w == 1280: assert box[1] > 0, '서식(A4 가로)이 창보다 넓으면 서식 상자 안에서 밀림'
+    # 12) 표 위 줄: 설명(ⓘ)이 혼자 다음 줄에 남지 않음(칸과 한 묶음), 자문료에는 「기본 학급」과 그 설명이 함께 숨음
+    pg.set_viewport_size({'width': 1280, 'height': 768}); pg.evaluate(MODE('pay')); pg.wait_for_timeout(600)
+    TG = "[...document.querySelectorAll('#payRow .tool .tg')].map(g => { const k = [...g.children].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)); return [g.hidden, k.length, k.length ? Math.max(...k) - Math.min(...k) : 0]; })"
+    g = pg.evaluate(TG); print('묶음(강사료):', g); assert len(g) == 2 and all(not x[0] and x[1] == 2 and x[2] <= 4 for x in g)
+    pg.evaluate("(()=>{ const r = document.querySelector('#appPartSel input[value=fee]'); r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true})); })()"); pg.wait_for_timeout(600)
+    g = pg.evaluate(TG); print('묶음(자문료):', g); assert g[0][0] is True and g[0][1] == 0 and not g[1][0]
+    pg.evaluate("(()=>{ const r = document.querySelector('#appPartSel input[value=lec]'); r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true})); })()"); pg.wait_for_timeout(500)
+    # 13) 지급신청서 등록: 지울 신청서가 없으면 삭제 단추는 눌리지 않음
+    pg.evaluate(MODE('hwp')); pg.wait_for_timeout(600); d = pg.evaluate("[$('hwWipeM').disabled, $('hwWipeAll').disabled, $('hwWipeM').title]"); print('신청서 삭제 단추(없을 때):', d); assert d[0] and d[1] and '없습니다' in d[2]
     print('errors', errs); b.close()
 finally: srv.kill()

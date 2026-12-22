@@ -18,6 +18,7 @@ try:
     tbl=lambda: pg.evaluate("[...document.querySelectorAll('.st-grid tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim()).join(' | '))")
     for r in tbl(): print(' ', r)
     # 천안월봉 취득신고(–) 눌러 완료 표시
+    pg.hover('.st-grid tbody tr:has-text("천안월봉") td:has(button[data-ds="acq"])'); pg.wait_for_timeout(450)  # 「완료 표시」는 칸에 마우스를 올려야 보이고 눌림
     pg.click('.st-grid tbody tr:has-text("천안월봉") button[data-ds="acq"]'); pg.wait_for_timeout(700)
     print('확인창:', dl[-1]); print('메시지:', pg.inner_text('#msg'))
     print('  ', [r for r in tbl() if '천안월봉' in r][0])

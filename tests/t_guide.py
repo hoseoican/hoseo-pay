@@ -103,8 +103,11 @@ try:
     s = pg.evaluate("[mode, $('msg').textContent]"); print('자료가 없는 기안의 [이어서 하기] →', s); assert s[0] == 'stat' and '자료가 이 PC에 없습니다' in s[1]
     # 「완료 표시」는 그 칸에 마우스를 올리거나 키보드로 갔을 때 보이고, 누르면 한 번 더 물음
     pg.mouse.move(700, 5); pg.evaluate("document.activeElement.blur()"); pg.wait_for_timeout(250)
-    op0 = pg.evaluate("getComputedStyle(document.querySelector('#paper .st-todo .st-dc.no')).opacity"); pg.hover('#paper .st-todo'); pg.wait_for_timeout(250)
-    op1 = pg.evaluate("getComputedStyle(document.querySelector('#paper .st-todo .st-dc.no')).opacity"); print('완료 표시 보이기:', op0, '→', op1); assert op0 == '0' and op1 == '1'
+    ST = "(()=>{ const b = document.querySelector('#paper .st-todo .st-dc.no'), s = getComputedStyle(b); return [s.opacity, s.pointerEvents, s.position]; })()"
+    op0 = pg.evaluate(ST); pg.hover('#paper .st-todo'); pg.wait_for_timeout(500)
+    op1 = pg.evaluate(ST); print('완료 표시 보이기:', op0, '→', op1); assert op0 == ['0', 'none', 'absolute'] and op1 == ['1', 'auto', 'absolute'], '안 보일 때는 눌리지 않고, 칸 너비를 차지하지 않음'
+    # 진행 표는 화면 안에 들어오고(표만 가로로 밀림), 화면 전체가 옆으로 밀리지 않음
+    w = pg.evaluate("(()=>{ const t = document.querySelector('#paper table.st-grid'), sc = t.parentElement, m = document.getElementById('main'); return [sc.className, sc.scrollWidth - sc.clientWidth, m.scrollWidth - m.clientWidth]; })()"); print('진행 표 너비:', w); assert w[0] == 'st-scroll' and w[1] <= 0 and w[2] <= 0
     # ---------- 7) [예정일대로 지출 처리]: 예정일이 된 미지출 줄만 각자 예정일에 지출한 것으로(취소하면 그대로, 자동으로는 안 바뀜)
     st0 = pg.evaluate(f"HIST.groups[histKey(biz,'lec','2026-11')].specs[{gk!r}].rows.map(r => [r.name, !!r.paid, r.payDate])"); print('처음:', st0); assert [r[1] for r in st0] == [False, False]
     ans[0] = False; n0 = len(dlg); pg.click(f'#paper table.st-grid tr:has-text("{gk}") [data-payplan]'); pg.wait_for_timeout(400)

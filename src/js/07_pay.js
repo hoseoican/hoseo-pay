@@ -326,7 +326,7 @@ function renderPay() {
   const fee = isFee();
   $('payFeeRow').hidden = !fee;
   $('payFmtRow').hidden = fee;
-  $('payClass').closest('.bf').hidden = fee;
+  $('payClass').closest('.tg').hidden = fee; // 자문료에는 학급이 없음 — 칸과 그 설명(ⓘ)을 함께 숨김
   $('payMoreSum').textContent = $('payMoreSum').title = payDetail({ name: '홍길동', cls: $('payClass').value.trim() || '초등학교', fee }); // 접어 둔 칸의 요약 = 서식 미리보기
   const need = [];
   if (!payTpl) need.push('대량청구 일괄등록 양식을 불러오지 못했습니다 ([다른 양식으로 교체]로 양식 파일을 넣어 주세요)');

@@ -566,7 +566,7 @@ function drawStat(H) {
       return sp ? `<td class="c">${specPayTxt(sp)}${planGo(gk, sp)}</td>` : '<td class="c"><span class="no">–</span></td>';
     };
     const prog = gians.length
-      ? `<table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +
+      ? `<div class="st-scroll"><table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +
         gians
           .map(gk => {
             const sp = g && g.specs[gk],
@@ -574,7 +574,7 @@ function drawStat(H) {
             return `<tr><td><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}</td>${steps.map(s => cell(gk, s)).join('')}${payCell(gk)}</tr>`;
           })
           .join('') +
-        `</tbody></table>`
+        `</tbody></table></div>`
       : '<div class="st-empty">이 달에 처리한 기안이 없습니다.</div>';
     // 기안별 명세(접어 둠)
     const det =

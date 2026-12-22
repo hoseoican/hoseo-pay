@@ -1116,7 +1116,10 @@ select { background-color: #fff; color: var(--ink); }
 #phName { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; margin: 0; color: var(--ink); text-wrap: balance; }
 #appPartSel { margin: 0 0 0 4px; }
 #appPartSel label { padding: 5px 14px; font-size: 13px; }
-#actBar { gap: 8px; }
+#actBar { gap: 8px; margin-left: auto; } /* 줄이 바뀌어도 저장 단추는 늘 오른쪽 */
+/* 창이 좁으면 제목 줄이 두 줄로 넘어가 표를 밀어 내리지 않게 — 왼쪽 메뉴 · 다음 단계 띠에 이미 있는 것부터 숨김(단계 → 사업 로고) */
+@media (max-width: 1340px) { #phStep { display: none; } }
+@media (max-width: 1240px) { #bizLogo { display: none; } }
 #actBar button { padding: 8px 16px; }
 /* 통합 엑셀 저장: 단추 + 넣을 시트 고르기 */
 .allsave { display: inline-flex; align-items: stretch; position: relative; }
@@ -1195,6 +1198,9 @@ body[data-mode='stat'] #optCard { display: none; }
 body[data-mode='reg'][data-src='man'][data-part='lec'] #optCard, body[data-mode='reg'][data-src='hwp'][data-part='lec'] #optCard { padding: 5px 12px; }
 .tool { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13.5px; }
 .tool > label, .tool > .row > label, .tool .bf { display: inline-flex; align-items: center; gap: 6px; }
+/* 묶음: 칸과 그 설명(ⓘ)이 줄이 바뀔 때 같이 넘어가게 — ⓘ만 혼자 다음 줄에 남지 않음 */
+.tool .tg { display: inline-flex; align-items: center; gap: 6px; }
+.tool .tg > label { display: inline-flex; align-items: center; gap: 6px; }
 .tool .row { margin: 0; gap: 6px 10px; font-size: 13.5px; }
 .tool input[type='text'], .tool input[type='date'], .tool select { padding: 5px 8px; font-size: 13.5px; }
 .tool input.small { width: 56px; }
@@ -1217,6 +1223,8 @@ body:not([data-mode='days']) #noteRow { display: none; }
 #saveInfoRow { background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 10px; padding: 7px 12px; font-size: 13px; margin-bottom: 8px; }
 #saveInfoRow #saveInfo { flex: 1; min-width: 260px; }
 #paper { margin-top: 10px; }
+/* 넓은 서식(A4 가로 폭)은 이 상자 안에서만 가로로 밀림 — 창이 좁아도 제목 줄 · 표 위 줄 · 다음 단계 띠는 제자리(화면 전체가 옆으로 밀리지 않음). 아래 여백은 서식 그림자 자리 */
+#paperBox { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 16px; margin-bottom: -16px; }
 
 /* 올리기 상자: 지급신청서 등록 · 보험료 집계에서는 늘, 그 밖에는 엑셀로 불러온 기안의 파일 이름 줄로만(자료가 없으면 표 자리의 빈 화면 안내가 대신함) */
 #main #drop { display: none; margin: 0 0 10px; }
@@ -1272,6 +1280,7 @@ details.pop[open] > .pop-b { @starting-style { opacity: 0; transform: scale(0.97
 
 /* 이 PC 값 / 사업 설정 값 고르기(09b bfMoveAsk) */
 .bf-t th button { margin-left: 6px; font-weight: 600; }
+.bf-t tbody th { width: 22%; min-width: 150px; word-break: keep-all; text-align: left; } /* 항목 이름이 낱말 중간에서 끊기지 않게 */
 .bf-t td label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; min-height: 26px; }
 .bf-t td label span { overflow-wrap: anywhere; }
 .bf-t td label:has(input:disabled) { color: var(--mute); cursor: not-allowed; }
@@ -1325,16 +1334,28 @@ table.flist button { margin: 1px 0; }
 .stat .st-tl .tl-b, .stat .st-tl .tl-s { max-width: none; overflow: visible; text-overflow: clip; }
 /* 진행 표: 기안 이름 칸은 넉넉히(긴 이름은 줄바꿈), 안 한 단계는 [이어서 하기] 하나만 눈에 띄게 — 나머지 [하기]는 글자 단추, 「완료 표시」는 그 칸에 마우스를 올리거나 키보드로 갔을 때 */
 .stat table.st-grid td:first-child, .stat table.st-grid th:first-child { min-width: 200px; width: 24%; overflow-wrap: anywhere; }
-.stat .st-todo { white-space: nowrap; }
+.stat .st-scroll:has(> .st-grid) { scrollbar-width: thin; } /* 칸이 모자라면 표만 가로로 밀림(화면 전체가 옆으로 밀리지 않게) */
+.stat table.st-grid th, .stat table.st-grid th .st-th { white-space: normal; text-wrap: balance; word-break: keep-all; } /* 긴 단계 이름은 두 줄로 — 칸이 좁아져 표가 한 화면에 들어옴 */
+@media (max-width: 1240px) { .stat table.st-grid td:first-child, .stat table.st-grid th:first-child { min-width: 150px; } }
+.stat .st-todo { position: relative; white-space: nowrap; }
 .stat .st-todo .st-do:not(.now) { border-color: transparent; background: none; padding: 3px 6px; text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .stat .st-todo .st-do:not(.now):hover { background: var(--hs-50); } }
-.stat .st-todo .st-dc.no { min-width: 0; margin-left: 2px; padding: 3px 6px; font-size: 12px; color: var(--mute); text-decoration: underline; text-underline-offset: 3px; opacity: 0; transition: opacity 0.12s ease; }
-.stat .st-todo:hover .st-dc.no, .stat .st-todo:focus-within .st-dc.no { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .stat .st-todo .st-dc.no:hover { background: none; color: var(--hs); } }
-@media (hover: none) { .stat .st-todo .st-dc.no { opacity: 1; } }
+/* 「완료 표시」: 칸 너비를 차지하지 않게 [하기] 위에 뜨는 작은 단추 — 그 칸에 마우스를 올리거나 키보드로 갔을 때만 보이고, 안 보일 때는 눌리지 않음 */
+.stat .st-todo .st-dc.no { position: absolute; left: 50%; bottom: calc(100% - 10px); z-index: 4; translate: -50% 0; min-width: 0; margin: 0; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 99px; box-shadow: 0 6px 16px rgba(60, 20, 20, 0.16); opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
+.stat .st-todo:hover .st-dc.no { opacity: 1; pointer-events: auto; transition-delay: 0.15s; }
+.stat .st-todo:focus-within .st-dc.no { opacity: 1; pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) { .stat .st-todo .st-dc.no:hover { background: var(--hs-50); color: var(--hs); border-color: var(--hs-200); } }
+/* 터치 화면: 마우스를 올릴 수 없으므로 [하기] 아래 한 줄로 늘 보임 */
+@media (hover: none) { .stat .st-todo { white-space: normal; } .stat .st-todo .st-dc.no { position: static; display: block; translate: none; margin: 2px auto 0; padding: 3px 6px; border: 0; box-shadow: none; background: none; color: var(--mute); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; opacity: 1; pointer-events: auto; } }
 .stat .st-grid .st-unpaid, .stat .st-grid .st-late, .stat .st-grid .st-plan, .stat .st-grid .ok { white-space: nowrap; }
 .stat .st-plango { display: inline-block; margin: 3px 0 0 6px; padding: 3px 10px; font-size: 12px; border-radius: 99px; white-space: nowrap; }
-.stat .st-bar .st-plango { margin: 0 0 0 6px; }
+.stat .st-grid .st-plango { display: block; margin: 4px auto 0; } /* 진행 표: 상태 아래 한 줄 — 지출 칸이 넓어져 다른 칸 제목이 두 줄로 밀리지 않게 */
+/* 수업 · 명부 표를 옆으로 밀어도 표 아래 [수업 추가] · [강사 추가] 줄은 제자리(표와 함께 밀려 나가지 않음) */
+.escroll > .eadd { position: sticky; left: 0; width: max-content; max-width: 100%; }
+/* 명세 위 줄: 단추 크기 · 모양을 하나로(권하는 단추 [예정일대로 지출 처리]만 옅은 자주 바탕) */
+.stat .st-bar .st-pay button.ghost { padding: 5px 12px; font-size: 12.5px; border-radius: 6px; }
+.stat .st-bar .st-pay .st-plango { margin: 0; background: var(--hs-50); border-color: var(--hs-200); color: var(--hs-d); font-weight: 700; }
 #chkBox .chk-who { font-weight: 500; color: #7a271a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat .st-tomanual { padding: 5px 12px; font-size: 12.5px; margin-left: 6px; }
 .stat .st-lnk.st-danger, .stat .st-danger { color: #a1160c; }
@@ -1433,6 +1454,7 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
 }
 @media print {
   #ctx, #nextBar, #chkBox, .tour-hole, .tour-pop, .tour-block { display: none !important; }
+  #paperBox { overflow: visible; padding: 0; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   button, .pop-b, .bulkbar, .tour-pop, .tour-hole, details.fold > summary::before, #drop { transition: none !important; }
@@ -1575,8 +1597,8 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
       <div class="row" id="searchRow">
         <label>성명 조회 <input type="text" id="q" class="search" autocomplete="off" placeholder="예: 홍길동, 김철수…"></label>
         <button type="button" id="qGo" class="b-sub">조회</button>
-        <button type="button" class="ghost" id="qClear">전체 보기</button>
-        <span class="hint tip" tabindex="0">쉼표로 여러 명 검색 · ☑ 체크 해제한 행은 저장에서 빠짐<i class="ti">i</i><span class="tipbody">이름을 입력하고 [조회] 단추(또는 Enter)를 누르면 적용됩니다. 쉼표(,)로 여러 명도 가능합니다. (예: 홍길동, 김철수) · [전체 보기]를 누르면 전체가 다시 나옵니다.<br>☑ 표 왼쪽 체크박스로 저장할 사람을 고를 수 있습니다. 체크를 해제한 행은 합계 · 엑셀 저장에서 빠집니다. (머리글 칸 체크박스 = 전체 선택/해제) · 강사정보에서 바꾸면 월별 수업일수의 같은 강사(주강사) 행도 함께 바뀝니다. · 월별 수업일수에서 해제한 수업의 총액은 강사정보 청구액·취득신고와 보험료 총 지급액에서 차감됩니다(주강사·보조강사 모두). 0원이 되면 자동 제외되고, 직접 다시 체크하면 0원으로 남습니다.</span></span>
+        <span class="tg"><button type="button" class="ghost" id="qClear">전체 보기</button>
+          <span class="hint tip" tabindex="0">쉼표로 여러 명 검색 · ☑ 체크 해제한 행은 저장에서 빠짐<i class="ti">i</i><span class="tipbody">이름을 입력하고 [조회] 단추(또는 Enter)를 누르면 적용됩니다. 쉼표(,)로 여러 명도 가능합니다. (예: 홍길동, 김철수) · [전체 보기]를 누르면 전체가 다시 나옵니다.<br>☑ 표 왼쪽 체크박스로 저장할 사람을 고를 수 있습니다. 체크를 해제한 행은 합계 · 엑셀 저장에서 빠집니다. (머리글 칸 체크박스 = 전체 선택/해제) · 강사정보에서 바꾸면 월별 수업일수의 같은 강사(주강사) 행도 함께 바뀝니다. · 월별 수업일수에서 해제한 수업의 총액은 강사정보 청구액·취득신고와 보험료 총 지급액에서 차감됩니다(주강사·보조강사 모두). 0원이 되면 자동 제외되고, 직접 다시 체크하면 0원으로 남습니다.</span></span></span>
       </div>
       <div class="row" id="priv" role="group" aria-label="가리기">
         <b>가리기</b>
@@ -1641,12 +1663,12 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
         <label><b>지출일</b> <input type="date" id="payDate"></label>
         <label class="ym"><b>연도</b> <input type="text" id="payYear" class="small" inputmode="numeric" autocomplete="off"></label>
         <label class="ym"><b>월</b> <input type="text" id="payMonth" class="small" inputmode="numeric" autocomplete="off"></label>
-        <span class="bf" data-bf="payClass"><label for="payClass"><b>기본 학급</b></label> <input type="text" id="payClass" autocomplete="off"></span>
-        <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">학급은 아래 표에서 사람마다 따로 고칠 수 있고, 이름별로 기억됩니다.</span></span>
+        <span class="tg"><span class="bf" data-bf="payClass"><label for="payClass"><b>기본 학급</b></label> <input type="text" id="payClass" autocomplete="off"></span>
+          <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">학급은 아래 표에서 사람마다 따로 고칠 수 있고, 이름별로 기억됩니다.</span></span></span>
         <label class="pay-noins" title="이 기안만: 산재·고용보험을 공제하지 않고 기타소득세만 공제합니다. 기안마다 따로 기억하고, 바꿀 때 한 번 더 확인합니다"><input type="checkbox" id="payNoIns"> <b>보험료 제외</b> <span>(기타소득세만 공제)</span></label>
         <label><input type="checkbox" id="payPrev" checked> 업로드 시트 미리보기</label>
-        <label><input type="checkbox" id="payMask"> 개인식별번호 가리기</label>
-        <span class="hint tip" tabindex="0">체크 해제·0원은 제외, 차감 반영 · 은행명 자동 맞춤<i class="ti">i</i><span class="tipbody">강사정보 미리보기에서 체크를 해제한 사람과 0원이 된 사람은 빠지고, 월별 수업일수 해제분이 차감된 청구액이 들어갑니다. 은행명은 양식의 「2.은행코드」 시트와 맞춰 자동으로 고칩니다(국민 → 국민은행).</span></span>
+        <span class="tg"><label><input type="checkbox" id="payMask"> 개인식별번호 가리기</label>
+          <span class="hint tip" tabindex="0">체크 해제·0원은 제외, 차감 반영 · 은행명 자동 맞춤<i class="ti">i</i><span class="tipbody">강사정보 미리보기에서 체크를 해제한 사람과 0원이 된 사람은 빠지고, 월별 수업일수 해제분이 차감된 청구액이 들어갑니다. 은행명은 양식의 「2.은행코드」 시트와 맞춰 자동으로 고칩니다(국민 → 국민은행).</span></span></span>
       </div>
       <details class="fold" id="payMore"><summary><b>청구내역 서식 · 양식</b><span class="fold-s" id="payMoreSum"></span></summary>
         <div class="fold-b">
@@ -1744,8 +1766,8 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
       <span class="hint tip" tabindex="0">지역별 파일의 보험료를 한 장으로 취합 · 같은 이름은 합산<i class="ti">i</i><span class="tipbody">지역(사업)별 파일의 「보험료 산출 양식」 시트에서 강사별 총 지급액을 가져와 한 장으로 취합합니다.
       여러 파일에 같은 이름이 있으면 <b>처음 나온 그룹에 합산</b>합니다. 그룹 순서는 ▲▼로, 그룹명(J열)은 직접 고칠 수 있습니다(파일이 하나일 때도 가능).</span></span>
       <div class="tool">
-        <span><b>필요경비율</b> <span id="rate">19.3</span>% · 고용 <span id="rateEmp">0.8</span>% · 산재 <span id="rateAcc">0.33</span>% <small id="rateYear" class="st-src"></small></span>
-        <span class="hint tip" tabindex="0">연도별 보험료 기준<i class="ti">i</i><span class="tipbody">요율 · 구간 · 필요경비율은 관리자가 계정 메뉴 「사업 관리 › 보험료 기준」에서 적용 시작 연월별로 정합니다(필요경비율은 해마다 7월 고시). 귀속 연월에 맞는 기준을 쓰고, 엑셀의 E9 칸 · 머리글 · 고용 · 산재 수식에 모두 반영됩니다.</span></span>
+        <span class="tg"><span><b>필요경비율</b> <span id="rate">19.3</span>% · 고용 <span id="rateEmp">0.8</span>% · 산재 <span id="rateAcc">0.33</span>% <small id="rateYear" class="st-src"></small></span>
+          <span class="hint tip" tabindex="0">연도별 보험료 기준<i class="ti">i</i><span class="tipbody">요율 · 구간 · 필요경비율은 관리자가 계정 메뉴 「사업 관리 › 보험료 기준」에서 적용 시작 연월별로 정합니다(필요경비율은 해마다 7월 고시). 귀속 연월에 맞는 기준을 쓰고, 엑셀의 E9 칸 · 머리글 · 고용 · 산재 수식에 모두 반영됩니다.</span></span></span>
       </div>
       <div id="flist"></div>
     </div>
@@ -1759,7 +1781,7 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
   <div class="row" id="msgRow"><span class="hint" id="msg" role="status">강사료 엑셀 파일을 업로드하세요.</span></div>
 </div>
 
-<div id="paper"></div>
+<div id="paperBox"><div id="paper"></div></div>
 <div id="nextBar" hidden></div>
 
 <footer class="copy"><img src="data:image/png;base64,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" alt="" style="height:16px;vertical-align:-3px;margin-right:5px">© 호서대학교 앵커늘봄총괄센터 · 만든이 이지훈 · <span id="verFoot"></span></footer>
@@ -5253,7 +5275,7 @@ function renderPay() {
   const fee = isFee();
   $('payFeeRow').hidden = !fee;
   $('payFmtRow').hidden = fee;
-  $('payClass').closest('.bf').hidden = fee;
+  $('payClass').closest('.tg').hidden = fee; // 자문료에는 학급이 없음 — 칸과 그 설명(ⓘ)을 함께 숨김
   $('payMoreSum').textContent = $('payMoreSum').title = payDetail({ name: '홍길동', cls: $('payClass').value.trim() || '초등학교', fee }); // 접어 둔 칸의 요약 = 서식 미리보기
   const need = [];
   if (!payTpl) need.push('대량청구 일괄등록 양식을 불러오지 못했습니다 ([다른 양식으로 교체]로 양식 파일을 넣어 주세요)');
@@ -12342,6 +12364,11 @@ function renderHwp() {
     fee = isFee(),
     KN = fee ? '자문료' : '강사료';
   $('hwApply').style.display = !fee && wb && !srcHwp && apps.length ? '' : 'none';
+  // 지울 신청서가 없으면 삭제 단추는 눌리지 않게(빈 화면에서 위험 단추가 살아 있지 않도록)
+  $('hwWipeM').disabled = !apps.length;
+  $('hwWipeAll').disabled = !bizApps().some(x => !!x.fee === fee);
+  $('hwWipeM').title = apps.length ? '' : '이 달에 지울 신청서가 없습니다';
+  $('hwWipeAll').title = $('hwWipeAll').disabled ? '지울 신청서가 없습니다' : '';
   const flash = hwpFlash;
   hwpFlash = '';
   msg.style.color = /※/.test(flash) ? '#dc2626' : '';
@@ -16261,7 +16288,7 @@ $('perfBox').addEventListener('click', () => {
    - 새 버전 알림 띠: 인터넷 주소로 열었을 때 같은 곳의 version.json을 10분마다 · 창으로 돌아올 때 읽어, 더 새 판이면 화면 맨 위에.
      [새로 고침] = 저장 · 동기화가 끝나길 기다렸다가 주소 끝에 ?v=새판을 붙여 엶(브라우저에 남은 예전 파일을 피함)
    ===================================================================== */
-const APP_CHANGES = [{"v":"2026.12.22-2","d":"2026-12-22","items":[{"k":"imp","w":"화면 구성","t":"표가 첫 화면에 보이게 정리","s":"왼쪽 메뉴를 네 줄로 줄이고, 제목 · 단계 · 기안과 달 · 표 위 한 줄로 모았습니다. 화면마다 그 화면에 필요한 칸만 보이고, 자주 바꾸지 않는 서식은 접어 두었습니다. 좁은 창에서도 메뉴가 낮게 접힙니다."},{"k":"new","w":"화면 구성","t":"다음 단계 띠","s":"화면 아래에 지금 몇 번째 단계인지, 무엇을 확인하는지, [이전] · [다음] 단추가 나옵니다. [다음]을 누르며 따라가면 한 달 처리가 끝납니다."},{"k":"new","w":"화면 구성","t":"확인할 것 목록","s":"붉은 글 한 줄로 보이던 확인 사항을 「확인할 것 n건」 목록으로 모았습니다. [고치러 가기]를 누르면 고칠 칸으로 갑니다."},{"k":"new","w":"화면 구성","t":"빈 화면 안내 · 사용 방법","s":"자료가 없는 화면에는 먼저 할 일과 바로 가는 단추가 나옵니다. 처음 한 번 화면을 차례로 짚어 주는 「사용 방법」이 뜨고, [건너뛰기]로 닫을 수 있습니다. 왼쪽 아래 「사용 방법」에서 다시 볼 수 있습니다."},{"k":"new","w":"처리 현황","t":"진행 표에서 이어서 하기","s":"아직 안 한 단계에 [이어서 하기] · [하기]가 나오고, 누르면 그 기안 · 그 달 화면으로 갑니다. 「완료 표시」는 그 칸에 마우스를 올리면 나옵니다."},{"k":"new","w":"처리 현황","t":"예정일대로 지출 처리","s":"지출 예정일이 된 미지출 건은 [예정일대로 지출 처리]로 한 번에 지출 완료로 바꿉니다. 저절로 바뀌지는 않고, 누르면 한 번 더 확인합니다."},{"k":"imp","w":"지급 청구","t":"서식 · 제목 · 서명란은 사업 설정 하나로","s":"청구내역 서식, 기본 학급, 지급신청서 제목 · 내용 서식 · 소속 · 서명란을 PC마다 따로 기억하지 않고 사업 설정으로 씁니다. 화면에서 고치면 이번에만 쓰이고, [이 사업 설정으로 저장]을 누르면 모든 PC에 적용됩니다. 예전에 PC에 기억해 둔 값은 어느 쪽을 쓸지 한 번 묻습니다. 서명란은 사업마다 한 번 적어 저장해 주세요."},{"k":"imp","w":"내역 검토","t":"가리기는 꺼진 채로 시작","s":"개인식별번호 · 계좌번호 · 연락처 가리기는 처음에 꺼져 있고, 켜 두면 이 PC에서 기억합니다."},{"k":"imp","w":"자료 등록","t":"달 띠 · 일괄 변경","s":"달은 한 줄 띠에서 고르고 건수가 함께 보입니다. 일괄 변경 줄은 줄을 체크했을 때만 나옵니다. 엑셀을 화면에 끌어다 놓으면 [엑셀에서 수업 가져오기] 창이 열립니다."},{"k":"imp","w":"화면 구성","t":"안 쓰는 기능 정리","s":"파일명 줄, 인쇄 · 통합 PDF 저장, 인쇄 설정(날인란은 남김), 수기 입력 백업 · 복원 단추, 인력 등록의 강사료 직접 입력 표, 사용 현황표 불러오기 · 내보내기를 없앴습니다. 예전 수기 백업 파일은 「데이터 백업·복원」에서 엽니다."},{"k":"fix","w":"화면 구성","t":"키보드 · 글자 크기 · 확인 창","s":"왼쪽 메뉴와 사업 구분을 키보드로 고를 수 있고, 작은 글자와 옅은 글자를 읽기 쉽게 키웠습니다. 보험료 취합 목록에서 파일을 빼거나 비울 때 한 번 더 묻습니다."}]},{"v":"2026.12.22","d":"2026-12-22","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준은 필요경비율만","s":"보험료 기준 표에는 적용 시작과 필요경비율만 보입니다. 고용 · 산재 요율과 구간은 「고용 · 산재 요율도 보기」를 눌러 법이 바뀔 때만 고칩니다."}]},{"v":"2026.12.21-11","d":"2026-12-21","items":[{"k":"new","w":"로그인","t":"PC 자료 잠금","s":"이 PC에 저장된 자료를 로그인 비밀번호로 암호화합니다. 로그인해야 자료가 열리고, 「로그인 상태 유지」를 켜면 그날 자정까지 다시 열어도 자동으로 열립니다. 처음 잠글 때 백업 파일을 먼저 내려받습니다."},{"k":"imp","w":"로그인","t":"다른 직원이 처음 여는 PC","s":"이 PC에서 처음 로그인하는 직원이나 비밀번호가 초기화된 직원은 연결 설정 때 정한 암호 문구를 한 번 넣으면 열립니다."}]},{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
+const APP_CHANGES = [{"v":"2026.12.22-2","d":"2026-12-22","items":[{"k":"imp","w":"화면 구성","t":"표가 첫 화면에 보이게 정리","s":"왼쪽 메뉴를 네 줄로 줄이고, 제목 · 단계 · 기안과 달 · 표 위 한 줄로 모았습니다. 화면마다 그 화면에 필요한 칸만 보이고, 자주 바꾸지 않는 서식은 접어 두었습니다. 좁은 창에서는 메뉴가 위로 낮게 접히고, 넓은 서식은 서식 상자 안에서만 가로로 밀립니다."},{"k":"new","w":"화면 구성","t":"다음 단계 띠","s":"화면 아래에 지금 몇 번째 단계인지, 무엇을 확인하는지, [이전] · [다음] 단추가 나옵니다. [다음]을 누르며 따라가면 한 달 처리가 끝납니다."},{"k":"new","w":"화면 구성","t":"확인할 것 목록","s":"붉은 글 한 줄로 보이던 확인 사항을 「확인할 것 n건」 목록으로 모았습니다. [고치러 가기]를 누르면 고칠 칸으로 갑니다."},{"k":"new","w":"화면 구성","t":"빈 화면 안내 · 사용 방법","s":"자료가 없는 화면에는 먼저 할 일과 바로 가는 단추가 나옵니다. 처음 한 번 화면을 차례로 짚어 주는 「사용 방법」이 뜨고, [건너뛰기]로 닫을 수 있습니다. 왼쪽 아래 「사용 방법」에서 다시 볼 수 있습니다."},{"k":"new","w":"처리 현황","t":"진행 표에서 이어서 하기","s":"아직 안 한 단계에 [이어서 하기] · [하기]가 나오고, 누르면 그 기안 · 그 달 화면으로 갑니다. 「완료 표시」는 그 칸에 마우스를 올리면 나옵니다."},{"k":"new","w":"처리 현황","t":"예정일대로 지출 처리","s":"지출 예정일이 된 미지출 건은 [예정일대로 지출 처리]로 한 번에 지출 완료로 바꿉니다. 저절로 바뀌지는 않고, 누르면 한 번 더 확인합니다."},{"k":"imp","w":"지급 청구","t":"서식 · 제목 · 서명란은 사업 설정 하나로","s":"청구내역 서식, 기본 학급, 지급신청서 제목 · 내용 서식 · 소속 · 서명란을 PC마다 따로 기억하지 않고 사업 설정으로 씁니다. 화면에서 고치면 이번에만 쓰이고, [이 사업 설정으로 저장]을 누르면 모든 PC에 적용됩니다. 예전에 PC에 기억해 둔 값은 어느 쪽을 쓸지 한 번 묻습니다. 서명란은 사업마다 한 번 적어 저장해 주세요."},{"k":"imp","w":"내역 검토","t":"가리기는 꺼진 채로 시작","s":"개인식별번호 · 계좌번호 · 연락처 가리기는 처음에 꺼져 있고, 켜 두면 이 PC에서 기억합니다."},{"k":"imp","w":"자료 등록","t":"달 띠 · 일괄 변경","s":"달은 한 줄 띠에서 고르고 건수가 함께 보입니다. 일괄 변경 줄은 줄을 체크했을 때만 나옵니다. 엑셀을 화면에 끌어다 놓으면 [엑셀에서 수업 가져오기] 창이 열립니다."},{"k":"imp","w":"화면 구성","t":"안 쓰는 기능 정리","s":"파일명 줄, 인쇄 · 통합 PDF 저장, 인쇄 설정(날인란은 남김), 수기 입력 백업 · 복원 단추, 인력 등록의 강사료 직접 입력 표, 사용 현황표 불러오기 · 내보내기를 없앴습니다. 예전 수기 백업 파일은 「데이터 백업·복원」에서 엽니다."},{"k":"fix","w":"화면 구성","t":"키보드 · 글자 크기 · 확인 창","s":"왼쪽 메뉴와 사업 구분을 키보드로 고를 수 있고, 작은 글자와 옅은 글자를 읽기 쉽게 키웠습니다. 보험료 취합 목록에서 파일을 빼거나 비울 때 한 번 더 묻습니다."}]},{"v":"2026.12.22","d":"2026-12-22","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준은 필요경비율만","s":"보험료 기준 표에는 적용 시작과 필요경비율만 보입니다. 고용 · 산재 요율과 구간은 「고용 · 산재 요율도 보기」를 눌러 법이 바뀔 때만 고칩니다."}]},{"v":"2026.12.21-11","d":"2026-12-21","items":[{"k":"new","w":"로그인","t":"PC 자료 잠금","s":"이 PC에 저장된 자료를 로그인 비밀번호로 암호화합니다. 로그인해야 자료가 열리고, 「로그인 상태 유지」를 켜면 그날 자정까지 다시 열어도 자동으로 열립니다. 처음 잠글 때 백업 파일을 먼저 내려받습니다."},{"k":"imp","w":"로그인","t":"다른 직원이 처음 여는 PC","s":"이 PC에서 처음 로그인하는 직원이나 비밀번호가 초기화된 직원은 연결 설정 때 정한 암호 문구를 한 번 넣으면 열립니다."}]},{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
 const UPD = { hideCard: false, later: '', latest: '', kind: 'all', timer: 0 };
 const UPD_KIND = { new: '새 기능', imp: '개선', fix: '고침' };
 // 판 비교: 2026.12.17-8 < 2026.12.21 < 2026.12.21-2
@@ -17265,7 +17292,7 @@ function drawStat(H) {
       return sp ? `<td class="c">${specPayTxt(sp)}${planGo(gk, sp)}</td>` : '<td class="c"><span class="no">–</span></td>';
     };
     const prog = gians.length
-      ? `<table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +
+      ? `<div class="st-scroll"><table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +
         gians
           .map(gk => {
             const sp = g && g.specs[gk],
@@ -17273,7 +17300,7 @@ function drawStat(H) {
             return `<tr><td><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}</td>${steps.map(s => cell(gk, s)).join('')}${payCell(gk)}</tr>`;
           })
           .join('') +
-        `</tbody></table>`
+        `</tbody></table></div>`
       : '<div class="st-empty">이 달에 처리한 기안이 없습니다.</div>';
     // 기안별 명세(접어 둠)
     const det =
@@ -21028,7 +21055,7 @@ const NEXT_TXT = {
   acq: '취득신고 대상과 수업일 표시를 확인하고 [취득신고서 저장]을 누릅니다.',
   pay: '지출일과 청구내역을 확인하고 [일괄등록 파일 저장]을 누릅니다.',
   app: '제목 · 서명란을 확인하고 [지급신청서 저장]을 누릅니다.',
-  reg: '실지급액 · 공제액을 확인하고 [인력 등록 파일 저장]을 누릅니다. 끝나면 처리 현황에서 지출을 표시합니다.'
+  reg: '실지급액 · 공제액을 확인하고 [인력 등록 파일 저장]을 누릅니다.'
 };
 const NEXT_NAME = { 'edit:les': '수기 입력', 'edit:ros': '강사 명부', stat: '처리 현황' };
 const nextName = k => NEXT_NAME[k] || (MODE_META[k] || ['', k])[1];

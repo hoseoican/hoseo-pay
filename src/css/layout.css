@@ -97,7 +97,10 @@ select { background-color: #fff; color: var(--ink); }
 #phName { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; margin: 0; color: var(--ink); text-wrap: balance; }
 #appPartSel { margin: 0 0 0 4px; }
 #appPartSel label { padding: 5px 14px; font-size: 13px; }
-#actBar { gap: 8px; }
+#actBar { gap: 8px; margin-left: auto; } /* 줄이 바뀌어도 저장 단추는 늘 오른쪽 */
+/* 창이 좁으면 제목 줄이 두 줄로 넘어가 표를 밀어 내리지 않게 — 왼쪽 메뉴 · 다음 단계 띠에 이미 있는 것부터 숨김(단계 → 사업 로고) */
+@media (max-width: 1340px) { #phStep { display: none; } }
+@media (max-width: 1240px) { #bizLogo { display: none; } }
 #actBar button { padding: 8px 16px; }
 /* 통합 엑셀 저장: 단추 + 넣을 시트 고르기 */
 .allsave { display: inline-flex; align-items: stretch; position: relative; }
@@ -176,6 +179,9 @@ body[data-mode='stat'] #optCard { display: none; }
 body[data-mode='reg'][data-src='man'][data-part='lec'] #optCard, body[data-mode='reg'][data-src='hwp'][data-part='lec'] #optCard { padding: 5px 12px; }
 .tool { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13.5px; }
 .tool > label, .tool > .row > label, .tool .bf { display: inline-flex; align-items: center; gap: 6px; }
+/* 묶음: 칸과 그 설명(ⓘ)이 줄이 바뀔 때 같이 넘어가게 — ⓘ만 혼자 다음 줄에 남지 않음 */
+.tool .tg { display: inline-flex; align-items: center; gap: 6px; }
+.tool .tg > label { display: inline-flex; align-items: center; gap: 6px; }
 .tool .row { margin: 0; gap: 6px 10px; font-size: 13.5px; }
 .tool input[type='text'], .tool input[type='date'], .tool select { padding: 5px 8px; font-size: 13.5px; }
 .tool input.small { width: 56px; }
@@ -198,6 +204,8 @@ body:not([data-mode='days']) #noteRow { display: none; }
 #saveInfoRow { background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 10px; padding: 7px 12px; font-size: 13px; margin-bottom: 8px; }
 #saveInfoRow #saveInfo { flex: 1; min-width: 260px; }
 #paper { margin-top: 10px; }
+/* 넓은 서식(A4 가로 폭)은 이 상자 안에서만 가로로 밀림 — 창이 좁아도 제목 줄 · 표 위 줄 · 다음 단계 띠는 제자리(화면 전체가 옆으로 밀리지 않음). 아래 여백은 서식 그림자 자리 */
+#paperBox { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 16px; margin-bottom: -16px; }
 
 /* 올리기 상자: 지급신청서 등록 · 보험료 집계에서는 늘, 그 밖에는 엑셀로 불러온 기안의 파일 이름 줄로만(자료가 없으면 표 자리의 빈 화면 안내가 대신함) */
 #main #drop { display: none; margin: 0 0 10px; }
@@ -253,6 +261,7 @@ details.pop[open] > .pop-b { @starting-style { opacity: 0; transform: scale(0.97
 
 /* 이 PC 값 / 사업 설정 값 고르기(09b bfMoveAsk) */
 .bf-t th button { margin-left: 6px; font-weight: 600; }
+.bf-t tbody th { width: 22%; min-width: 150px; word-break: keep-all; text-align: left; } /* 항목 이름이 낱말 중간에서 끊기지 않게 */
 .bf-t td label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; min-height: 26px; }
 .bf-t td label span { overflow-wrap: anywhere; }
 .bf-t td label:has(input:disabled) { color: var(--mute); cursor: not-allowed; }
@@ -306,16 +315,28 @@ table.flist button { margin: 1px 0; }
 .stat .st-tl .tl-b, .stat .st-tl .tl-s { max-width: none; overflow: visible; text-overflow: clip; }
 /* 진행 표: 기안 이름 칸은 넉넉히(긴 이름은 줄바꿈), 안 한 단계는 [이어서 하기] 하나만 눈에 띄게 — 나머지 [하기]는 글자 단추, 「완료 표시」는 그 칸에 마우스를 올리거나 키보드로 갔을 때 */
 .stat table.st-grid td:first-child, .stat table.st-grid th:first-child { min-width: 200px; width: 24%; overflow-wrap: anywhere; }
-.stat .st-todo { white-space: nowrap; }
+.stat .st-scroll:has(> .st-grid) { scrollbar-width: thin; } /* 칸이 모자라면 표만 가로로 밀림(화면 전체가 옆으로 밀리지 않게) */
+.stat table.st-grid th, .stat table.st-grid th .st-th { white-space: normal; text-wrap: balance; word-break: keep-all; } /* 긴 단계 이름은 두 줄로 — 칸이 좁아져 표가 한 화면에 들어옴 */
+@media (max-width: 1240px) { .stat table.st-grid td:first-child, .stat table.st-grid th:first-child { min-width: 150px; } }
+.stat .st-todo { position: relative; white-space: nowrap; }
 .stat .st-todo .st-do:not(.now) { border-color: transparent; background: none; padding: 3px 6px; text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .stat .st-todo .st-do:not(.now):hover { background: var(--hs-50); } }
-.stat .st-todo .st-dc.no { min-width: 0; margin-left: 2px; padding: 3px 6px; font-size: 12px; color: var(--mute); text-decoration: underline; text-underline-offset: 3px; opacity: 0; transition: opacity 0.12s ease; }
-.stat .st-todo:hover .st-dc.no, .stat .st-todo:focus-within .st-dc.no { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .stat .st-todo .st-dc.no:hover { background: none; color: var(--hs); } }
-@media (hover: none) { .stat .st-todo .st-dc.no { opacity: 1; } }
+/* 「완료 표시」: 칸 너비를 차지하지 않게 [하기] 위에 뜨는 작은 단추 — 그 칸에 마우스를 올리거나 키보드로 갔을 때만 보이고, 안 보일 때는 눌리지 않음 */
+.stat .st-todo .st-dc.no { position: absolute; left: 50%; bottom: calc(100% - 10px); z-index: 4; translate: -50% 0; min-width: 0; margin: 0; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 99px; box-shadow: 0 6px 16px rgba(60, 20, 20, 0.16); opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
+.stat .st-todo:hover .st-dc.no { opacity: 1; pointer-events: auto; transition-delay: 0.15s; }
+.stat .st-todo:focus-within .st-dc.no { opacity: 1; pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) { .stat .st-todo .st-dc.no:hover { background: var(--hs-50); color: var(--hs); border-color: var(--hs-200); } }
+/* 터치 화면: 마우스를 올릴 수 없으므로 [하기] 아래 한 줄로 늘 보임 */
+@media (hover: none) { .stat .st-todo { white-space: normal; } .stat .st-todo .st-dc.no { position: static; display: block; translate: none; margin: 2px auto 0; padding: 3px 6px; border: 0; box-shadow: none; background: none; color: var(--mute); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; opacity: 1; pointer-events: auto; } }
 .stat .st-grid .st-unpaid, .stat .st-grid .st-late, .stat .st-grid .st-plan, .stat .st-grid .ok { white-space: nowrap; }
 .stat .st-plango { display: inline-block; margin: 3px 0 0 6px; padding: 3px 10px; font-size: 12px; border-radius: 99px; white-space: nowrap; }
-.stat .st-bar .st-plango { margin: 0 0 0 6px; }
+.stat .st-grid .st-plango { display: block; margin: 4px auto 0; } /* 진행 표: 상태 아래 한 줄 — 지출 칸이 넓어져 다른 칸 제목이 두 줄로 밀리지 않게 */
+/* 수업 · 명부 표를 옆으로 밀어도 표 아래 [수업 추가] · [강사 추가] 줄은 제자리(표와 함께 밀려 나가지 않음) */
+.escroll > .eadd { position: sticky; left: 0; width: max-content; max-width: 100%; }
+/* 명세 위 줄: 단추 크기 · 모양을 하나로(권하는 단추 [예정일대로 지출 처리]만 옅은 자주 바탕) */
+.stat .st-bar .st-pay button.ghost { padding: 5px 12px; font-size: 12.5px; border-radius: 6px; }
+.stat .st-bar .st-pay .st-plango { margin: 0; background: var(--hs-50); border-color: var(--hs-200); color: var(--hs-d); font-weight: 700; }
 #chkBox .chk-who { font-weight: 500; color: #7a271a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat .st-tomanual { padding: 5px 12px; font-size: 12.5px; margin-left: 6px; }
 .stat .st-lnk.st-danger, .stat .st-danger { color: #a1160c; }
@@ -414,6 +435,7 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
 }
 @media print {
   #ctx, #nextBar, #chkBox, .tour-hole, .tour-pop, .tour-block { display: none !important; }
+  #paperBox { overflow: visible; padding: 0; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   button, .pop-b, .bulkbar, .tour-pop, .tour-hole, details.fold > summary::before, #drop { transition: none !important; }
