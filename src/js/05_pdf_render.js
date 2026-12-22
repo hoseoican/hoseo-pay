@@ -1,89 +1,4 @@
-/* ---------- 여러 항목을 PDF 한 파일로 (인쇄 창의 「PDF로 저장」 사용) ---------- */
-let pdfMode = false,
-  pdfTitleKeep = '';
-function exportPdf() {
-  const wantInfo = $('allInfo').checked,
-    wantDays = $('allDays').checked,
-    wantIns = $('allIns').checked;
-  if (!wantInfo && !wantDays && !wantIns && !$('allAcq').checked) {
-    alert('저장할 항목을 하나 이상 선택하세요.');
-    return;
-  }
-  titles[mode] = $('title').value;
-  curTitle();
-  const keep = { mode, sheet: $('sheet').value, title: $('title').value, note: $('note').value, q: appliedQ };
-  const miss = [],
-    secs = [];
-  const grab = (m, label) => {
-    if (!wb) {
-      miss.push(`${label}: 엑셀 파일을 먼저 불러오세요`);
-      return;
-    }
-    const p = pickSheet(m);
-    if (!p) {
-      miss.push(`${label}: 해당 시트를 찾지 못했습니다`);
-      return;
-    }
-    mode = m;
-    $('sheet').value = p;
-    $('title').value = titles[m] ?? '';
-    appliedQ = '';
-    loadNote();
-    printing = true;
-    render();
-    printing = false;
-    if (!(m === 'info' ? lastInfo : lastDays)) {
-      miss.push(`${label}: 표를 만들지 못했습니다`);
-      return;
-    }
-    secs.push({ cls: 'land', label, html: $('paper').innerHTML });
-  };
-  try {
-    if (wantInfo) grab('info', '강사정보');
-    if (wantDays) grab('days', '월별 수업일수');
-    if (wantIns) {
-      const { groups } = getInsGroups();
-      if (groups) {
-        renderIns(groups);
-        secs.push({ cls: 'land', label: '보험료 산출 양식', html: $('paper').innerHTML });
-      } else miss.push('보험료 산출: 취합할 파일이나 「보험료 산출 양식」 시트가 없습니다');
-    }
-    if ($('allAcq').checked) {
-      const a = buildAcq();
-      if (a && a.rows.length) secs.push({ cls: 'land', label: '취득신고 자료', html: acqHtml(a) });
-      else miss.push('취득신고: 「월별 수업 일수」 시트가 없습니다');
-    }
-  } finally {
-    printing = false;
-    mode = keep.mode;
-    appliedQ = keep.q;
-    if (wb) $('sheet').value = keep.sheet;
-    $('title').value = keep.title;
-    $('note').value = keep.note;
-  }
-  if (!secs.length) {
-    render();
-    alert('저장할 내용이 없습니다.\n' + miss.join('\n'));
-    return;
-  }
-
-  // 모든 페이지 가로 (강사정보·수업일수·보험료)
-  const mg = Math.max(0, parseFloat($('margin').value) || 0);
-  pgStyle.textContent = `@page { size: A4 landscape; margin: ${mg}mm; } @page land { size: A4 landscape; margin: ${mg}mm; } @page port { size: A4 portrait; margin: ${mg}mm; }`;
-  const paper = $('paper');
-  paper.style.width = '';
-  paper.innerHTML = secs.map(s => `<section class="pdfsec ${s.cls}">${s.html}</section>`).join('');
-  pdfMode = true;
-  pdfTitleKeep = document.title;
-  document.title = cleanFname($('fname').value) || '강사료 증빙 통합'; // PDF 기본 파일명
-  const msg = $('msg');
-  msg.style.color = miss.length ? '#dc2626' : '';
-  msg.textContent =
-    `인쇄 창에서 [대상]을 「PDF로 저장」으로 고르고 [저장]을 누르세요 (파일명: ${document.title}.pdf) · 포함: ${secs.map(s => s.label).join(', ')}` +
-    (miss.length ? ' · ※ 제외됨: ' + miss.join(' / ') : '');
-  setTimeout(() => window.print(), 100);
-}
-
+/* ---------- 통합 엑셀 저장 · 화면 그리기(render) · 강사 인적사항 / 월별 출강 내역 표 ---------- */
 async function exportAll() {
   if (typeof ExcelJS === 'undefined') {
     alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
@@ -193,7 +108,10 @@ async function exportAll() {
     (miss.length ? ' · ※ 제외됨: ' + miss.join(' / ') : '');
 }
 
+// 표 모양(화면 · 엑셀 · 브라우저 인쇄 공통): 여백 · 글자 크기 · 줄 높이는 고정, 데이터 줄 높이만 A4 가로 한 쪽에 맞춰 자동
+const PG = { mg: 5, fs: 11, tH: 12, hH: 8, sH: 8, NH: 7, rh: 10, sw: 22 };
 const pgStyle = document.createElement('style');
+pgStyle.textContent = `@page { size: A4 landscape; margin: ${PG.mg}mm; }`;
 document.head.appendChild(pgStyle);
 
 const DEF = {
@@ -234,9 +152,8 @@ function render() {
   msg.style.color = '';
   lastDays = null;
   lastInfo = null;
-  const mg = Math.max(0, parseFloat($('margin').value) || 0);
-  const fsz = parseFloat($('fs').value) || 11;
-  pgStyle.textContent = `@page { size: A4 landscape; margin: ${mg}mm; }`;
+  const mg = PG.mg,
+    fsz = PG.fs;
   paper.style.setProperty('--m', mg + 'mm');
   paper.style.setProperty('--fs', fsz + 'px');
   paper.style.width = '';
@@ -596,22 +513,19 @@ function renderSheet(paper, msg, mg, fsz) {
   const cell = (v, idx) => (mode === 'days' ? esc(rawCell(v, idx)).replace(/,/g, ',<wbr>').replace(/~/g, '~<wbr>') : esc(rawCell(v, idx)));
 
   const stampName = $('stampOn').checked ? $('stamps').value.trim() : '';
-  const sw = parseFloat($('stampW').value) || 22;
-  const tH = parseFloat($('titleH').value) || 12;
-  const hH = parseFloat($('headH').value) || 8;
-  const sH = parseFloat($('sumH').value) || 8;
-  const NH = 7;
+  const { sw, tH, hH, sH, NH } = PG;
   const title = $('title').value.trim();
   const note = mode === 'days' ? $('note').value.trim() : '';
   const nSum = mode === 'days' ? (hasSub ? 2 : 1) : 1;
   // 고른 다른 기안에 같은 강사(22b, 지출증빙용): 인적사항은 그 줄 아래 합산 문구, 출강 내역은 합계 아래 덧붙임
   const xgNotes = mode === 'info' ? xgInfoNotes(data) : null,
     xgN = (xgNotes ? xgNotes.size : 0) + (xgDays ? 1 : 0);
-  let rh = parseFloat($('rowH').value) || 10,
+  let rh = PG.rh,
     rhView = rh;
-  if ($('fitH').checked && (data.length || viewRows.length)) {
+  if (data.length || viewRows.length) {
+    // 데이터 줄 높이: A4 가로 한 쪽에 맞춤(4~15mm). 날인란이 있으면 도장을 찍을 수 있게 8mm 이상(넘치면 다음 쪽)
     const avail = 210 - 2 * mg - (title ? tH : 0) - (note ? NH : 0) - hH - nSum * sH - 1;
-    const fitRh = cnt => Math.min(15, Math.max(4, Math.floor((avail / cnt) * 10) / 10));
+    const fitRh = cnt => Math.min(15, Math.max(stampName ? 8 : 4, Math.floor((avail / cnt) * 10) / 10));
     if (data.length) rh = fitRh(data.length + xgN); // 인쇄·저장: 선택한 행(+ 다른 기안 덧붙임)으로 한 페이지에 맞춤
     // 화면: 해제한 행도 함께 보이므로 보이는 행 수로 맞춤 (일부·전체 해제해도 칸 높이가 그대로) — 강사정보·월별 수업일수 공통
     rhView = printing ? rh : fitRh(Math.max(viewRows.length, data.length, 1) + xgN);
@@ -619,35 +533,13 @@ function renderSheet(paper, msg, mg, fsz) {
   const isNum = i => mode === 'info' && isAmtCol(cols[i]);
   const n = cols.length + (stampName ? 1 : 0);
 
-  // 열 너비 입력칸 (열 구성이 바뀔 때만 다시 만듦)
-  const wbox = $('widths');
-  const sig = mode + '|' + cols.join('|');
-  if (wbox.dataset.sig !== sig) {
-    wbox.dataset.sig = sig;
-    wbox.innerHTML =
-      '<b>열 너비(mm)</b>' +
-      cols
-        .map(
-          (c, i) =>
-            `<label>${subStart >= 0 && i > subStart ? '보조·' : ''}${esc(c)} <input type="text" data-col="${i}" class="small" value="${DEF[c] ?? 20}"></label>`
-        )
-        .join('') +
-      '<label><input type="checkbox" id="fit" checked> 용지 너비에 맞춰 늘리기</label>';
-    wbox.querySelectorAll('input').forEach(el => {
-      el.addEventListener('input', render);
-      el.addEventListener('change', render);
-    });
-  }
-  const cw = cols.map((c, i) => {
-    const el = wbox.querySelector(`input[data-col="${i}"]`);
-    return Math.max(3, parseFloat(el.value) || DEF[c] || 20);
-  });
+  // 열 너비: 열마다 정해 둔 기본 너비, 용지 너비를 넘으면 비율대로 줄임
+  const cw = cols.map(c => Math.max(3, DEF[c] ?? 20));
   const total = cw.reduce((a, b) => a + b, 0) + (stampName ? sw : 0);
-  const fit = $('fit').checked;
   // 열이 많아 용지 너비를 넘으면 비율대로 줄여서 한 장 너비에 맞춤
   // 화면에서는 왼쪽 체크박스 칸(7mm)과 굵은 테두리만큼 빼고 맞춤 (미리보기 칸 밖으로 나가지 않게)
   const availW = 297 - 2 * mg - (!printing ? 7 : 0) - 1;
-  const shrink = fit && total > availW ? availW / total : 1;
+  const shrink = total > availW ? availW / total : 1;
   const cwS = cw.map(w => w * shrink),
     swS = sw * shrink;
 
@@ -719,7 +611,7 @@ function renderSheet(paper, msg, mg, fsz) {
     .join('');
 
   paper.innerHTML = `
-    <table class="data m-${mode}" style="width:${fit ? '100%' : total + 'mm'}">
+    <table class="data m-${mode}" style="width:100%">
       <colgroup>${showChk ? '<col style="width:7mm">' : ''}${cwS.map(w => `<col style="width:${w}mm">`).join('')}${stampName ? `<col style="width:${swS}mm">` : ''}</colgroup>
       <thead>
         ${title ? `<tr style="height:${tH}mm">${chkBlank}<td class="title" colspan="${n}">${esc(title)}</td></tr>` : ''}
@@ -735,7 +627,7 @@ function renderSheet(paper, msg, mg, fsz) {
     ? ` · "${keywords.join(', ')}" 검색: 전체 ${totalBefore}행 중 ${data.length}행` + (data.length === 0 ? ' (검색 결과 없음)' : '')
     : '';
   const dedMsg = dedList.length ? ` · 월별 출강 내역 해제분 차감: ${dedList.join(', ')}` : '';
-  const selMsg = offCnt ? ` · ☑ 선택 ${data.length} / ${viewRows.length}행 (해제 ${offCnt}행은 인쇄·저장 제외)` : '';
+  const selMsg = offCnt ? ` · ☑ 선택 ${data.length} / ${viewRows.length}행 (해제 ${offCnt}행은 저장 제외)` : '';
 
   if (mode === 'days') {
     lastDays = {
@@ -763,7 +655,7 @@ function renderSheet(paper, msg, mg, fsz) {
       ? `주강사 차수 ${p0.cha} / 총액 ${fmtW(p0.tot)}원 · 보조강사 차수 ${parts[1].cha} / 총액 ${fmtW(parts[1].tot)}원 · 총 합계 ${fmtW(p0.tot + parts[1].tot)}원`
       : `합계 차수 ${p0.cha} / 총액 ${fmtW(p0.tot)}원`;
     msg.textContent =
-      `"${$('sheet').value}" 시트 · ${data.length}행 · ${sumMsg} · 데이터 행 높이 ${rh}mm${rh !== rhView ? `(인쇄 기준, 화면은 해제한 행 포함 ${rhView}mm)` : ''}` +
+      `"${$('sheet').value}" 시트 · ${data.length}행 · ${sumMsg}` +
       filterMsg +
       selMsg +
       (xgDays ? ` · 다른 기안 같은 강사 수업 ${xgDays.n}건 포함` : '') +
@@ -793,15 +685,13 @@ function renderSheet(paper, msg, mg, fsz) {
     msg.textContent =
       `"${$('sheet').value}" 시트 · ${data.length}명 + 합계 행 (수업일·서류제출 열 제외)` +
       (totMsg ? ` · 합계 ${totMsg}` : '') +
-      ` · 데이터 행 높이 ${rh}mm${rh !== rhView ? `(인쇄 기준, 화면은 해제한 행 포함 ${rhView}mm)` : ''}` +
       filterMsg +
       selMsg +
       dedMsg +
       linkMsg +
       (xgNotes ? ` · 다른 기안 같은 강사 ${xgNotes.size}명 한 달 합산` : '') +
       (xgInfo && xgInfo.blocked.length ? ` · ※ 합치지 않음: ${xgInfo.blocked.join(', ')}` : '') +
-      warn +
-      (stampName && rh < 8 ? ' · ※ 날인하기에 행이 좁습니다(8mm 이상 권장)' : '');
+      warn;
     if (warn) msg.style.color = '#dc2626';
   }
 }

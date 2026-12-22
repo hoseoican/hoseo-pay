@@ -80,16 +80,14 @@ function setMode(m) {
   $('regRow').style.display = reg ? 'block' : 'none';
   $('appRow').style.display = app ? 'block' : 'none';
   $('hwpRow').style.display = hwp ? 'block' : 'none';
-  $('btnPrint').style.display = pay || edit || reg || app || hwp || stat ? 'none' : '';
   $('allRow').style.display = pay || edit || reg || app || hwp || stat ? 'none' : 'flex';
-  $('saveRow').style.display = edit || hwp || stat ? 'none' : 'flex';
   $('paper').classList.toggle('statp', stat);
   $('optCard').style.display = stat ? 'none' : '';
   const plain = ins || pay || edit || acq || reg || app || hwp || stat;
   $('sheetLbl').style.display = plain ? 'none' : '';
   $('titleLbl').style.display = plain ? 'none' : '';
   $('searchRow').style.display = plain ? 'none' : 'flex';
-  $('optBox').style.display = plain ? 'none' : '';
+  $('stampRow').style.display = plain ? 'none' : 'flex';
   if (pay) payDefaults();
   if (reg) regDefaults();
   if (app) appDefaults();
@@ -401,20 +399,12 @@ const adjustPeople = (people, adj) =>
     : people.filter(p => !adj.off.has(exactName(p.name))).map(p => ({ ...p, amt: Math.max(0, p.amt - (adj.ded.get(exactName(p.name)) || 0)) }));
 const selKey = () => mode + '|' + $('sheet').value + '|';
 let printing = false;
+// 브라우저 인쇄(Ctrl+P): 체크 칸 없이 다시 그렸다가 되돌림(인쇄 단추는 없음)
 window.addEventListener('beforeprint', () => {
-  if (pdfMode) return;
   printing = true;
   render();
 });
 window.addEventListener('afterprint', () => {
-  if (pdfMode) {
-    // PDF 저장 창을 닫으면 원래 화면으로
-    pdfMode = false;
-    document.title = pdfTitleKeep;
-    render();
-    $('msg').textContent = 'PDF 저장 창을 닫았습니다. (「PDF로 저장」에서 [저장]을 눌렀다면 파일이 저장되었습니다)';
-    return;
-  }
   printing = false;
   render();
 });

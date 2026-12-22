@@ -33,7 +33,7 @@ function draftsPersist() {
   draftTimer = setTimeout(() => idb.set('drafts', { cur: draftCur, list: drafts.map(({ sig, ...d }) => d) }).catch(e => console.error(e)), 500);
 }
 function draftSnap() {
-  return { ex: [...excluded], lo: [...linkedOff], fo: [...forcedOn], note: noteMemo, titleUser, fname: $('fname').value };
+  return { ex: [...excluded], lo: [...linkedOff], fo: [...forcedOn], note: noteMemo, titleUser };
 }
 function draftTrack() {
   // render 때 지금 기안의 검토 상태를 기억
@@ -77,7 +77,6 @@ function applyLoadedWb(w2, fname, st) {
   srcHwp = false;
   lastSig = '';
   setAutoFname(cleanFname(fname.replace(/\.(xlsx|xlsm|xls)$/i, '')));
-  if (typeof st.fname === 'string') $('fname').value = st.fname;
   $('sheet').innerHTML = wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join('');
   let p = pickSheet(mode);
   if (!p && (mode === 'info' || mode === 'days')) {
@@ -290,7 +289,7 @@ function draftBar() {
         : ''
     }</div>
     <span class="gs-cnt">사용 중 ${act.length}${arch.length ? ` · 보관 ${arch.length}` : ''}</span>
-    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).<br>기안 이름을 사용 현황표의 비고와 같게 하면 처리 현황에서 같은 기안으로 이어집니다.</span></span>
+    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).</span></span>
     <button type="button" class="ghost gadd" id="${mode === 'edit' ? 'wAdd' : 'gianAdd'}" title="${mode === 'edit' ? '새 수기 입력 기안' : '강사료 엑셀 파일로 기안 추가'}">기안 추가</button>
     <span class="sr-sp"></span><div class="sr"><input type="search" id="srQ" placeholder="강사·학교·기관 검색" value="${eAttr(srQ)}" autocomplete="off" aria-label="강사·학교·기관 검색">${srOpen && srQ.trim() ? srDrop() : ''}</div>`;
   if (barPatch(bar, html)) return; // 검색칸에 입력 중이면 칸은 두고 목록만 바꿈 (칸을 다시 만들면 한글 조합이 끊겨 자모가 따로 들어감)
@@ -394,7 +393,7 @@ async function histRenameGian(from, to) {
 async function gianRename(name) {
   const e = gianEntries().find(x => x.name === name);
   if (!e) return;
-  const v = prompt('기안 이름 (사용 현황표의 비고와 같게 하면 같은 기안으로 이어집니다)', name);
+  const v = prompt('기안 이름', name);
   if (!v || !v.trim() || v.trim() === name) return;
   const nv = v.trim();
   if (

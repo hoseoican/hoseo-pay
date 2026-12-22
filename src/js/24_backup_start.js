@@ -6,7 +6,7 @@ function bkSkip(k) {
 } // 백업·자동 저장 대상에서 뺄 IndexedDB 키
 function bkLsKey(k) {
   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
-  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|hwOutParts|hwOutSig|hwOutFmt|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|regLec|regFee|insRatePct|pickSave)(_aisw)?$/.test(
+  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|hwOutParts|hwOutSig|hwOutFmt|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|stampOn|stamps)(_aisw)?$/.test(
     k
   );
 }
@@ -247,16 +247,10 @@ async function bkKeyRender() {
   $('bkKeyView').hidden = !raw;
   $('bkKeyFile').hidden = !raw;
   $('bkKeyDel').hidden = !kt;
-  bkHintSet();
   $('bkNote').textContent = raw
     ? '백업 파일은 백업 키로 암호화됩니다. 백업 키는 백업 파일과 다른 곳에 따로 보관하세요.'
     : '개인식별번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.';
   return kid;
-}
-// 수기 입력 화면의 백업 안내 글
-function bkHintSet() {
-  const e = $('eBkHint');
-  if (e) e.textContent = bkKeyBytes(bkKeyText()) ? '백업 파일은 백업 키로 암호화됩니다' : '백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관';
 }
 function bkKeyBox(kt, kid, fresh) {
   const box = $('bkKeyShow');
@@ -386,7 +380,6 @@ $('bkAskOk').addEventListener('click', async () => {
       bkMsg('백업 키를 저장하지 못했습니다: ' + (e.message || e), true);
     }
   } else if (bkAskMode === 'restore' && bkPend) bkRestore(bkPend, t);
-  else if (bkAskMode === 'manual' && bkPend) manRestoreZip(bkPend, t);
 });
 function bkShow(warn) {
   const c = bkCfg(),
@@ -476,27 +469,9 @@ $('bkNow').addEventListener('click', async () => {
     const blob = await bkMake(),
       d = new Date(),
       name = `강사료시스템_백업_${bkDay(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}.zip`;
-    let how = 'dl';
-    if (canPick && $('pick').checked) {
-      try {
-        const fh = await window.showSaveFilePicker({
-          suggestedName: name,
-          types: [{ description: '백업 파일', accept: { 'application/zip': ['.zip'] } }]
-        });
-        const w = await fh.createWritable();
-        await w.write(blob);
-        await w.close();
-        how = 'pick';
-      } catch (e) {
-        if (e && e.name === 'AbortError') {
-          bkMsg('백업을 취소했습니다.');
-          return;
-        }
-      }
-    }
-    if (how === 'dl') startDownload(blob, name);
+    startDownload(blob, name);
     bkDone();
-    bkMsg(`「${name}」(으)로 저장했습니다${how === 'dl' ? ' — [다운로드] 폴더(Ctrl+J)' : ''}.`);
+    bkMsg(`「${name}」(으)로 저장했습니다 — [다운로드] 폴더(Ctrl+J).`);
   } catch (e) {
     console.error(e);
     bkMsg('백업하지 못했습니다: ' + (e.message || e), true);
@@ -556,12 +531,15 @@ $('bkFile').addEventListener('change', () => {
 async function bkRestore(f, keyText) {
   const over = document.querySelector('input[name=bkHow]:checked').value === 'over';
   try {
+    // 예전 「수기 입력 › 백업」 파일: 엑셀 · JSON은 그대로, 암호화 묶음은 풀어서 지금 수기 입력 기안에 불러옴(14)
+    if (/\.json$/i.test(f.name)) return restoreWork(f);
+    if (/\.(xlsx|xlsm|xls)$/i.test(f.name)) return manRestoreBuf(await f.arrayBuffer());
     if (noZip()) return;
     let zip = await JSZip.loadAsync(await f.arrayBuffer());
     if (zip.file('backup.enc')) {
       const r = await bkDecryptZip(zip, f, keyText, 'restore');
       if (!r) return;
-      if (r.info.kind === 'manual') throw new Error('수기 입력 백업 파일입니다 — 「수기 입력」의 [복원]으로 불러오세요');
+      if (r.info.kind === 'manual') return manRestoreBuf(r.ab);
       zip = await JSZip.loadAsync(r.ab);
     }
     const jf = zip.file('backup.json');
@@ -711,7 +689,6 @@ async function bkRestore(f, keyText) {
   }
 }
 bkShow();
-bkHintSet();
 setTimeout(() => {
   const c = bkCfg();
   if (c.mode === 'daily') bkAuto();

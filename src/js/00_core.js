@@ -101,7 +101,6 @@ function dlgGet(id = 'tmDlg', cls) {
   if (cls !== undefined) d.className = cls;
   return d;
 }
-const canPick = typeof window.showSaveFilePicker === 'function';
 $('title').value = titles.info;
 // 제목 기본값 = 불러온 파일 이름(확장자 제외). 강사정보·월별 수업일수 모두. 직접 고친 제목은 다른 파일을 불러오기 전까지 유지
 let titleSrc = '';
@@ -133,41 +132,10 @@ function curTitle() {
   titles.days = t;
   return t;
 }
-// 저장 파일명 / 폴더 직접 고르기
-$('fnameLoaded').addEventListener('click', () => {
-  if (!loadedFname) {
-    $('msg').textContent = '먼저 엑셀 파일을 불러오세요.';
-    return;
-  }
-  $('fname').value = loadedFname.replace(/\.(xlsx|xlsm|xls)$/i, '');
-  $('fname').focus();
-});
-// 엑셀 파일을 불러오면 저장 파일명 기본값 = 불러온 파일 이름 그대로 (저장 창에서 폴더·이름은 고칠 수 있음)
+// 저장 파일 이름: 엑셀로 불러온 기안은 「불러온 파일 이름 + 구분 글자」, 그 밖에는 화면이 정한 기본 이름(04 downloadXlsx)
 let autoFname = '';
-function setAutoFname(v) {
-  $('fname').value = v;
-  autoFname = v;
-}
-function clearAutoFname() {
-  if (autoFname && $('fname').value.trim() === autoFname) $('fname').value = '';
-  autoFname = '';
-}
-$('fnameClear').addEventListener('click', () => {
-  $('fname').value = '';
-  $('fname').focus();
-});
-if (!canPick) {
-  $('pick').checked = false;
-  $('pick').disabled = true;
-  $('pickHint').textContent =
-    '이 브라우저는 폴더 고르기를 지원하지 않아 [다운로드] 폴더에 위 파일명으로 저장됩니다. (크롬·엣지에서는 폴더·파일명을 직접 고를 수 있습니다)';
-} else {
-  // 기본값 = 꺼짐([다운로드] 폴더로 저장 → 다운로드 기록에 남음). 이 PC에서 직접 켠 적이 있으면 그 값을 기억
-  if (lsGet('pickSave') === '1') $('pick').checked = true;
-  $('pick').addEventListener('change', () => {
-    lsSet('pickSave', $('pick').checked ? '1' : '0');
-  });
-}
+const setAutoFname = v => (autoFname = v);
+const clearAutoFname = () => (autoFname = '');
 // 엑셀 기능에 필요한 라이브러리(인터넷에서 받아 옴)를 못 불러왔으면 처음부터 알림
 let libMissing = false;
 (() => {
@@ -187,7 +155,11 @@ let libMissing = false;
   $('saveInfo').innerHTML =
     `※ <b>이 PC에서는 엑셀 기능을 쓸 수 없습니다</b> — ${esc(miss.join(', '))} 프로그램을 인터넷(cdn.jsdelivr.net)에서 불러오지 못했습니다. 인터넷 연결을 확인하거나, 기관 보안 프로그램·방화벽이 이 주소를 막고 있는지 전산 담당자에게 확인해 주세요. (불러오기·저장 버튼이 동작하지 않습니다)`;
 })();
-$('stampOn').checked = false; // 도장칸은 기본 꺼짐
+// 날인란(도장 칸): 켠 상태 · 칸 이름을 이 PC에서 기억
+$('stampOn').checked = lsGet('stampOn') === '1';
+$('stamps').value = lsGet('stamps', '') || '확인(도장)';
+$('stampOn').addEventListener('change', () => lsSet('stampOn', $('stampOn').checked ? '1' : '0'));
+$('stamps').addEventListener('change', () => lsSet('stamps', $('stamps').value.trim()));
 // 개인정보 가리기는 페이지를 열 때마다 항상 체크된 상태로 시작
 ['mask', 'maskAcc', 'maskTel'].forEach(id => {
   $(id).checked = true;

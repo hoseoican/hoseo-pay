@@ -512,27 +512,11 @@ function drawStat(H) {
   const top = `<div class="tl st-tl"><div class="tl-h"><b>${base}학년도</b><span class="st-src">${esc(bizName())} · ${KN}</span>
       <span class="st-ysum">합계 <b>${fmtN(sumOf(yRows, y => y.amt))}원</b>${unM ? ` · 미지출 <span class="st-unpaid">${unM}개월</span>` : ''}</span>
       <span class="tl-nav"><button type="button" class="st-lnk" data-smy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-smy="1" aria-label="다음 학년도">${base + 1} ›</button>
-      ${isFee() ? '' : `<details class="st-menu"><summary>사용 현황표</summary><div><button type="button" class="ghost" data-ledger="1">불러오기</button><button type="button" class="ghost" data-ledx="1">내보내기</button><button type="button" class="ghost" data-tomanual="1">기안을 수기 입력에 추가</button></div></details><input type="file" id="ledgerFile" accept=".xlsx,.xlsm,.xls" hidden>`}</span></div>
+      ${isFee() ? '' : `<button type="button" class="ghost st-tomanual" data-tomanual="1" title="처리 현황에만 있는 기안(예전 사용 현황표 기록 등)을 수기 입력 기안으로 만듭니다 — 강사 이름만 명부에 들어갑니다">기안을 수기 입력에 추가</button>`}</span></div>
     <div class="tl-g">${tms.map(scell).join('')}</div></div>`;
 
   let body = '';
-  if (false) {
-    const hist = groups.slice().sort((a, b) => (a.ym < b.ym ? 1 : -1));
-    const rowsY = hist
-      .map(x => {
-        const r = specRowsView(x),
-          sl = specList(x),
-          un = sl.filter(([, sp]) => specUnpaid(sp)).length;
-        return `<tr class="st-link" data-open="${x.ym}"><td><b>${ymText(x.ym)}</b></td><td class="num">${sl.length || '-'}</td><td class="num">${r.length ? new Set(r.map(y => y.name)).size : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.amt)) : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.net)) : '-'}</td><td>${un ? `<span class="st-unpaid">미지출 ${un}</span>` : sl.length ? '<span class="ok">완료</span>' : ''}</td></tr>`;
-      })
-      .join('');
-    const all = hist.flatMap(specRowsView);
-    body = hist.length
-      ? `<table class="st"><thead><tr><th>귀속 연월</th><th class="num">기안</th><th class="num">인원</th><th class="num">청구액</th><th class="num">실지급액</th><th>지출</th></tr></thead><tbody>${rowsY}
-      <tr class="sum"><td>합계</td><td></td><td class="num">${new Set(all.map(y => y.name)).size}</td><td class="num">${fmtN(sumOf(all, y => y.amt))}</td><td class="num">${fmtN(sumOf(all, y => y.net))}</td><td></td></tr></tbody></table>
-`
-      : '<div class="st-empty">아직 기록이 없습니다. 각 단계에서 파일을 저장하거나 사용 현황표를 불러오면 쌓입니다.</div>';
-  } else {
+  {
     // 요약 한 줄
     const sum = `<div class="st-kpi">
       <div><small>등록</small><b>${apps.length}<i>건</i></b>${chk ? `<span class="st-unpaid">확인 필요 ${chk}</span>` : ''}</div>

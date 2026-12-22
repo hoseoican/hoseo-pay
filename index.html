@@ -1182,7 +1182,6 @@
     <div class="ph-r" id="actBar">
         <button data-modes="hwp" type="button" id="hwApply" style="display:none;background:#ea580c">신청서 자료 적용</button>
         <button data-modes="edit" type="button" id="eApply" style="display:none;background:#ea580c">입력 자료 적용</button>
-        <button id="btnPrint" onclick="window.print()">인쇄</button>
         <button id="btnXlsx" onclick="exportExcel()" style="display:none;background:#16a34a">출강 내역 저장</button>
         <button id="btnIns" onclick="exportIns()" style="display:none;background:#16a34a">보험료 산출서 저장</button>
         <button data-modes="ins" type="button" id="btnInsPs" onclick="exportInsPerson()" title="강사마다 「강사보험료 사용 현황표」 한 장(PDF, 개인식별번호 포함)을 만들어 압축 파일 하나로 저장합니다">개인별 현황표 저장</button>
@@ -1193,14 +1192,6 @@
     </div>
   </div>
   <div class="flow" id="revFlow" hidden></div>
-  <div class="row" id="saveRow">
-    <label>파일명 <input type="text" id="fname" class="title" autocomplete="off"> <span id="fnameExt">.xlsx</span></label>
-    <button type="button" class="ghost" id="fnameLoaded">원본 파일명 적용</button>
-    <button type="button" class="ghost" id="fnameClear">초기화</button>
-    <label><input type="checkbox" id="pick"> 저장 위치 지정</label>
-    <span class="hint tip" tabindex="0" id="pickHint">모든 엑셀 저장에 적용<i class="ti">i</i><span class="tipbody">엑셀 파일을 불러오면 저장 파일명에 <b>불러온 파일 이름이 그대로</b> 들어가고, 뒤에 구분 글자가 붙습니다: 강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」, 그 밖의 탭 = 「_대량청구 일괄등록」「_대량청구 신청서」「_자문료 신청서」「_인력등록파일」. 모든 엑셀 저장 버튼에 적용됩니다. 파일명에 쓸 수 없는 문자(\ / : * ? " &lt; &gt; |)는 _ 로 바뀝니다.<br>체크하면 저장 창에서 고른 폴더에 바로 저장되며, 이때는 <b>브라우저 다운로드 기록(Ctrl+J)에 나오지 않습니다</b>. 체크를 끄면 [다운로드] 폴더로 저장되고 다운로드 기록에 나옵니다. 처음에는 꺼져 있고, 바꾼 값은 이 PC에서 기억합니다.</span></span>
-  </div>
-
   <div id="drop"><span id="dropText">강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)</span>
     <button type="button" id="closeFile" style="display:none;margin-left:12px;padding:3px 12px;font-size:12px;background:#dc2626">업로드 파일 삭제</button></div>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.zip,.hwpx,.hwp,.pdf" multiple style="display:none">
@@ -1218,20 +1209,11 @@
   <div id="editRow" style="display:none;margin-bottom:10px">
     <span class="hint tip" tabindex="0">명부와 이번 달 수업만 입력하면 <b>모든 탭이 자동으로</b> 만들어집니다 · 자동 저장<i class="ti">i</i><span class="tipbody">엑셀 파일 없이 여기서 <b>강사 명부</b>와 <b>이번 달 수업</b>만 입력하면 청구액·차수·보험료·취득신고가 자동으로 계산되고, 다른 탭(강사정보·월별 수업일수·취득신고·보험료·대량청구 일괄등록·신청서)이 이 자료로 만들어집니다. 입력한 내용은 이 브라우저에 자동 저장됩니다.</span></span>
     <div class="row" style="margin:8px 0 6px">
-      <label hidden><b>연도</b> <input type="text" id="eYear" class="small" style="width:60px"></label>
-      <label hidden><b>월</b> <input type="text" id="eMonth" class="small"></label>
       <label>강사 구분 <select id="eMain"><option>주강사</option><option>보조강사</option></select></label>
       <label>사업명 <input type="text" id="eProj" style="width:150px"></label>
-      <button type="button" class="ghost" id="eClear">당월 일자 초기화</button>
-      <button type="button" id="eWipeLes" style="background:#dc2626">수업 내역 삭제</button>
       <button type="button" id="eWipeRos" style="background:#dc2626">강사 명부 삭제</button>
       <span style="flex:1"></span>
       <label title="개인식별번호·계좌번호 마스킹"><input type="checkbox" id="eSec" checked> 마스킹</label>
-      <span class="hint tip" tabindex="0"><span id="eBkHint">백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관</span><i class="ti">i</i><span class="tipbody"><b>백업 키가 없을 때</b>: 엑셀(.xlsx)로 저장되어 열어서 확인·수정할 수 있습니다. 개인식별번호·계좌번호가 그대로 들어 있으니 안전한 곳에 보관하세요.<br><b>백업 키가 있을 때</b>: 엑셀 파일을 통째로 암호화해 「…_암호화.zip」으로 저장합니다. 엑셀에서 바로 열리지 않고 [복원]으로만 불러옵니다. 백업 키는 왼쪽 아래 [데이터 백업·복원]에서 만듭니다.<br>다른 PC에서는 백업 파일을 [복원]으로 불러오면 됩니다(암호화 파일은 백업 키 필요).</span></span>
-      <span class="vsep" aria-hidden="true" style="width:1px;height:22px;background:#d6d3d1"></span>
-      <button type="button" id="eBackup" style="background:#16a34a">백업</button>
-      <button type="button" class="ghost" id="eRestore">복원</button>
-      <input type="file" id="eFile" accept=".xlsx,.json,.zip" style="display:none">
     </div>
   </div>
 
@@ -1350,36 +1332,19 @@
 
   <div id="regRow" style="display:none;margin-bottom:10px">
     <span class="hint tip" tabindex="0">강사마다 2줄: <b>실지급액</b> / <b>공제액</b><i class="ti">i</i><span class="tipbody">「강사 정보」(체크 해제·차감 반영)의 청구액으로 강사마다 2줄을 만듭니다. <b>1번째 줄 = 실지급액</b>(청구액 − 공제액), <b>2번째 줄 = 공제액</b>(기타소득세 + 산재보험 + 고용보험, 자문료는 기타소득세만). 공제액이 0원이면 2번째 줄은 넣지 않습니다.<br>
-      기타소득세 = (청구액 − 필요경비 60%) × 20%, 지방소득세는 그 10% (각 10원 미만 절사, 기타소득금액 5만 원 이하면 0원) · 산재 = (청구액 − 필요경비율 <span id="regRate"></span>%) × 0.33%, 10원 미만 절사 (필요경비율은 「보험료 집계」 탭 값)</span></span>
+      기타소득세 = (청구액 − 필요경비 60%) × 20%, 지방소득세는 그 10% (각 10원 미만 절사, 기타소득금액 5만 원 이하면 0원) · 산재 = (청구액 − 필요경비율 <span id="regRate"></span>%) × 0.33%, 10원 미만 절사 · 고용보험 = 보수액(청구액 − 필요경비율) 80만 원 미만 0원, 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8% (10원 미만 절사) — 「보험료 집계」와 같은 기준</span></span>
     <div class="row" style="margin:8px 0 0">
       <label><b>연도</b> <input type="text" id="regYear" class="small" style="width:60px"></label>
       <label><b>월</b> <input type="text" id="regMonth" class="small"></label>
       <label><input type="checkbox" id="regMask"> 개인식별번호 마스킹</label>
       <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">연도·월은 기본 저장 파일명(인력등록파일_○○○○년○월)에만 쓰입니다.</span></span>
     </div>
-    <div class="row" style="margin:6px 0 0">
-      <b>반영 대상</b>
-      <label><input type="checkbox" id="regUseInfo" checked> 강사료(업로드 파일)</label>
-      <label><input type="checkbox" id="regUseLec" checked> 강사료(수기 입력)</label>
-      <label><input type="checkbox" id="regUseFee" checked> 자문료(수기 입력)</label>
-      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">강사료 = 기타소득세 + 산재보험 + 고용보험 공제 · 자문료 = 기타소득세만 공제</span></span>
+    <div id="regFeeBox" hidden>
+      <h3 class="eh">자문료 직접 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">지급신청서를 등록하지 않은 자문료를 <b>인력 등록 파일에만</b> 덧붙입니다(대량청구 · 지급신청서 · 처리 현황에는 들어가지 않습니다). 이름 · 개인식별번호 · 청구액(1명의 그달 금액)을 적으세요. 엑셀에서 3열(이름, 개인식별번호, 청구액)을 복사해 이름 칸에 붙여 넣으면 여러 줄이 한꺼번에 들어갑니다.<br>적은 내용은 이 PC에만 저장되고(PC 자료 잠금 적용) 다른 PC로 동기화되지 않습니다. 자문료는 기타소득세만 공제합니다.</span></span></h3>
+      <table class="data m-edit" id="regFeeTbl" style="width:auto;min-width:0"></table>
+      <div class="eadd"><button type="button" data-reg="add">행 추가</button>
+        <button type="button" data-reg="wipe" style="background:#dc2626">자문료 입력 삭제</button></div>
     </div>
-    <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-top:8px">
-      <div id="regLecBox">
-        <h3 class="eh">강사료 수기 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기타소득세 + 산재 + 고용)</span></span></h3>
-        <table class="data m-edit" id="regLecTbl" style="width:auto;min-width:0"></table>
-        <div class="eadd"><button type="button" data-reg="lec" data-act="add">행 추가</button>
-          <button type="button" data-reg="lec" data-act="wipe" style="background:#dc2626">강사료 입력 삭제</button></div>
-      </div>
-      <div id="regFeeBox">
-        <h3 class="eh">자문료 수기 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기타소득세만)</span></span></h3>
-        <table class="data m-edit" id="regFeeTbl" style="width:auto;min-width:0"></table>
-        <div class="eadd"><button type="button" data-reg="fee" data-act="add">행 추가</button>
-          <button type="button" data-reg="fee" data-act="wipe" style="background:#dc2626">자문료 입력 삭제</button></div>
-      </div>
-    </div>
-    <span class="hint tip" tabindex="0" style="display:block;margin-top:6px">이름·개인식별번호·청구액 입력 · 엑셀 3열 붙여넣기 가능 · 자동 저장<i class="ti">i</i><span class="tipbody">이름 · 개인식별번호 · 청구액(1명의 그달 금액)을 입력하세요. 엑셀에서 3열(이름, 개인식별번호, 청구액)을 복사해 이름 칸에 붙여넣으면 여러 줄이 한꺼번에 들어갑니다. 입력한 내용은 이 브라우저에 자동 저장됩니다.<br>
-      고용보험 = 보수액(청구액 − 필요경비율) 80만 원 미만 0원, 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8% (10원 미만 절사) — 「보험료 집계」과 같은 기준</span></span>
   </div>
 
   <div id="insRow">
@@ -1396,7 +1361,7 @@
     <label>성명 조회 <input type="text" id="q" class="search" autocomplete="off"></label>
     <button type="button" id="qGo">조회</button>
     <button type="button" class="ghost" id="qClear">초기화</button>
-    <span class="hint tip" tabindex="0">쉼표로 여러 명 검색 · ☑ 체크 해제한 행은 인쇄·저장에서 빠짐<i class="ti">i</i><span class="tipbody">이름을 입력하고 [검색] 버튼(또는 Enter)을 누르면 적용됩니다. 쉼표(,)로 여러 명도 가능합니다. (예: 홍길동, 김철수) · [초기화]를 누르면 전체가 다시 나옵니다.<br>☑ 미리보기 왼쪽 체크박스로 인쇄·저장할 사람을 고를 수 있습니다. 체크를 해제한 행은 인쇄·합계·엑셀 저장에서 빠집니다. (머리글 칸 체크박스 = 전체 선택/해제) · 강사정보에서 바꾸면 월별 수업일수의 같은 강사(주강사) 행도 함께 바뀝니다. · 월별 수업일수에서 해제한 수업의 총액은 강사정보 청구액·취득신고와 보험료 총 지급액에서 차감됩니다(주강사·보조강사 모두). 0원이 되면 자동 제외되고, 직접 다시 체크하면 0원으로 남습니다.</span></span>
+    <span class="hint tip" tabindex="0">쉼표로 여러 명 검색 · ☑ 체크 해제한 행은 저장에서 빠짐<i class="ti">i</i><span class="tipbody">이름을 입력하고 [검색] 버튼(또는 Enter)을 누르면 적용됩니다. 쉼표(,)로 여러 명도 가능합니다. (예: 홍길동, 김철수) · [초기화]를 누르면 전체가 다시 나옵니다.<br>☑ 표 왼쪽 체크박스로 저장할 사람을 고를 수 있습니다. 체크를 해제한 행은 합계 · 엑셀 저장에서 빠집니다. (머리글 칸 체크박스 = 전체 선택/해제) · 강사정보에서 바꾸면 월별 수업일수의 같은 강사(주강사) 행도 함께 바뀝니다. · 월별 수업일수에서 해제한 수업의 총액은 강사정보 청구액·취득신고와 보험료 총 지급액에서 차감됩니다(주강사·보조강사 모두). 0원이 되면 자동 제외되고, 직접 다시 체크하면 0원으로 남습니다.</span></span>
   </div>
 
   <div class="row" id="priv">
@@ -1404,39 +1369,18 @@
     <label><input type="checkbox" id="mask" checked> 개인식별번호 마스킹</label>
     <label><input type="checkbox" id="maskAcc" checked> 계좌번호 마스킹</label>
     <label><input type="checkbox" id="maskTel" checked> 연락처 마스킹</label>
-    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">화면·인쇄·PDF·엑셀 저장에 모두 적용</span></span>
+    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">화면 · 엑셀 저장에 모두 적용</span></span>
   </div>
 
   <div class="row" id="noteRow" style="display:none">
     <label>안내 문구 <input type="text" id="note" class="note"></label>
   </div>
 
-  <details class="opt" id="optBox">
-    <summary>인쇄 설정</summary>
-    <div class="inner">
-      <div class="row">
-        <span class="sub">날인란</span>
-        <label><input type="checkbox" id="stampOn"> 날인란 표시</label>
-        <label>이름 <input type="text" id="stamps" value="확인(도장)" style="width:120px"></label>
-        <label>너비 <input type="text" id="stampW" value="22" class="small"> mm</label>
-        <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기본은 도장칸 없음 · 체크하면 표 오른쪽에 도장칸이 생깁니다)</span></span>
-      </div>
-      <div class="row">
-        <span class="sub">높이(mm)</span>
-        <label>제목줄 <input type="text" id="titleH" value="12" class="small"></label>
-        <label>머리글줄 <input type="text" id="headH" value="8" class="small"></label>
-        <label>데이터 행 <input type="text" id="rowH" value="10" class="small"></label>
-        <label>합계 행 <input type="text" id="sumH" value="8" class="small"></label>
-        <label><input type="checkbox" id="fitH" checked> 한 페이지 높이에 맞추기 (데이터 행 높이 자동)</label>
-      </div>
-      <div class="row">
-        <span class="sub">용지·글자</span>
-        <label>용지 여백 <input type="text" id="margin" value="5" class="small"> mm</label>
-        <label>글자 크기 <input type="text" id="fs" value="11" class="small"> px</label>
-      </div>
-      <div class="row" id="widths"></div>
-    </div>
-  </details>
+  <div class="row" id="stampRow">
+    <label><input type="checkbox" id="stampOn"> 날인란 표시</label>
+    <label>칸 이름 <input type="text" id="stamps" value="확인(도장)" style="width:120px" autocomplete="off"></label>
+    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">켜면 표 오른쪽에 도장 칸이 생기고, [출강 내역 저장] · [통합 엑셀 저장] 엑셀에도 함께 들어갑니다. 줄 높이는 도장을 찍을 수 있게 8mm 이상으로 맞춥니다. 켠 상태는 이 PC에서 기억합니다.</span></span>
+  </div>
   </div>
 
   <div class="row" id="allRow" style="background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 12px">
@@ -1446,13 +1390,12 @@
     <label><input type="checkbox" id="allIns" checked> 보험료 산출</label>
     <label><input type="checkbox" id="allAcq" checked> 취득신고</label>
     <button type="button" onclick="exportAll()" style="background:#16a34a">통합 엑셀 저장</button>
-    <button type="button" onclick="exportPdf()" style="background:#dc2626">통합 PDF 저장</button>
-    <span class="hint tip" tabindex="0">선택한 항목을 시트별로 한 파일에 저장 · 체크 해제한 행은 빠짐<i class="ti">i</i><span class="tipbody">강사정보·월별 수업일수는 위에서 불러온 파일에서, 보험료 산출은 「보험료 집계」에 넣은 파일(없으면 불러온 파일의 보험료 산출 양식 시트)에서 가져옵니다. 이름 검색은 적용되지 않고 전체가 저장됩니다. 단, 미리보기에서 체크를 해제한 행은 빠집니다. PDF는 인쇄 창이 열리면 [대상]을 「PDF로 저장」으로 고르세요(모든 페이지 A4 가로, 파일명은 위 「저장 파일명」).</span></span>
+    <span class="hint tip" tabindex="0">선택한 항목을 시트별로 한 파일에 저장 · 체크 해제한 행은 빠짐<i class="ti">i</i><span class="tipbody">강사정보·월별 수업일수는 위에서 불러온 파일에서, 보험료 산출은 「보험료 집계」에 넣은 파일(없으면 불러온 파일의 보험료 산출 양식 시트)에서 가져옵니다. 이름 검색은 적용되지 않고 전체가 저장됩니다. 단, 미리보기에서 체크를 해제한 행은 빠집니다.</span></span>
   </div>
 
   <div class="row" id="saveInfoRow" style="display:none;background:#F3F9F5;border:1px solid #CFE3D7;border-radius:10px;padding:8px 12px;font-size:13px">
     <span id="saveInfo" style="flex:1;min-width:300px"></span>
-    <button type="button" class="ghost" id="reDl" style="padding:4px 12px;font-size:12px">다운로드 폴더로 재저장</button>
+    <button type="button" class="ghost" id="reDl">다시 받기</button>
   </div>
   <div class="row"><span class="hint" id="msg">강사료 엑셀 파일을 업로드하세요.</span></div>
 </div>
@@ -1484,8 +1427,8 @@
     <label class="opt"><input type="radio" name="bkMode" value="dir"><span>지정 폴더 자동 저장<small>자료가 바뀌고 2분 뒤 고른 폴더에 그날 파일로 저장 · 14일 지난 백업은 지움</small></span></label>
     <div class="bkrow" style="margin:0 0 6px 28px"><button type="button" class="ghost" id="bkPickDir">폴더 선택</button><span id="bkDirName" class="hint"></span></div>
     <label class="opt"><input type="radio" name="bkMode" value="daily"><span>하루 1회 자동 다운로드<small>그날 처음 자료가 바뀌거나 프로그램을 열 때 [다운로드] 폴더로 저장</small></span></label>
-    <h4>복원 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody"><b>합치기</b>: 지금 자료는 그대로 두고 백업에만 있는 신청서·강사·달·기록·설정을 더합니다.<br><b>덮어쓰기</b>: 지금 이 PC의 자료를 모두 지우고 백업 파일 내용으로 바꿉니다.<br>복원이 끝나면 화면을 다시 엽니다.</span></span></h4>
-    <div class="bkrow"><label><input type="radio" name="bkHow" value="merge" checked> 합치기</label><label><input type="radio" name="bkHow" value="over"> 덮어쓰기</label><button type="button" class="ghost" id="bkRestoreBtn">백업 파일 선택</button><input type="file" id="bkFile" accept=".zip" hidden></div>
+    <h4>복원 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody"><b>합치기</b>: 지금 자료는 그대로 두고 백업에만 있는 신청서·강사·달·기록·설정을 더합니다.<br><b>덮어쓰기</b>: 지금 이 PC의 자료를 모두 지우고 백업 파일 내용으로 바꿉니다.<br>복원이 끝나면 화면을 다시 엽니다.<br>예전 「수기 입력 › 백업」으로 만든 파일(강사료자료_백업_….xlsx · _암호화.zip)도 여기서 고르면 지금 수기 입력 기안에 불러옵니다.</span></span></h4>
+    <div class="bkrow"><label><input type="radio" name="bkHow" value="merge" checked> 합치기</label><label><input type="radio" name="bkHow" value="over"> 덮어쓰기</label><button type="button" class="ghost" id="bkRestoreBtn">백업 파일 선택</button><input type="file" id="bkFile" accept=".zip,.xlsx,.json" hidden></div>
     <div id="bkMsg"></div>
     <div class="bkrow" style="justify-content:flex-end"><button type="submit" class="ghost">닫기</button></div>
   </form>
@@ -1656,7 +1599,6 @@ function dlgGet(id = 'tmDlg', cls) {
   if (cls !== undefined) d.className = cls;
   return d;
 }
-const canPick = typeof window.showSaveFilePicker === 'function';
 $('title').value = titles.info;
 // 제목 기본값 = 불러온 파일 이름(확장자 제외). 강사정보·월별 수업일수 모두. 직접 고친 제목은 다른 파일을 불러오기 전까지 유지
 let titleSrc = '';
@@ -1688,41 +1630,10 @@ function curTitle() {
   titles.days = t;
   return t;
 }
-// 저장 파일명 / 폴더 직접 고르기
-$('fnameLoaded').addEventListener('click', () => {
-  if (!loadedFname) {
-    $('msg').textContent = '먼저 엑셀 파일을 불러오세요.';
-    return;
-  }
-  $('fname').value = loadedFname.replace(/\.(xlsx|xlsm|xls)$/i, '');
-  $('fname').focus();
-});
-// 엑셀 파일을 불러오면 저장 파일명 기본값 = 불러온 파일 이름 그대로 (저장 창에서 폴더·이름은 고칠 수 있음)
+// 저장 파일 이름: 엑셀로 불러온 기안은 「불러온 파일 이름 + 구분 글자」, 그 밖에는 화면이 정한 기본 이름(04 downloadXlsx)
 let autoFname = '';
-function setAutoFname(v) {
-  $('fname').value = v;
-  autoFname = v;
-}
-function clearAutoFname() {
-  if (autoFname && $('fname').value.trim() === autoFname) $('fname').value = '';
-  autoFname = '';
-}
-$('fnameClear').addEventListener('click', () => {
-  $('fname').value = '';
-  $('fname').focus();
-});
-if (!canPick) {
-  $('pick').checked = false;
-  $('pick').disabled = true;
-  $('pickHint').textContent =
-    '이 브라우저는 폴더 고르기를 지원하지 않아 [다운로드] 폴더에 위 파일명으로 저장됩니다. (크롬·엣지에서는 폴더·파일명을 직접 고를 수 있습니다)';
-} else {
-  // 기본값 = 꺼짐([다운로드] 폴더로 저장 → 다운로드 기록에 남음). 이 PC에서 직접 켠 적이 있으면 그 값을 기억
-  if (lsGet('pickSave') === '1') $('pick').checked = true;
-  $('pick').addEventListener('change', () => {
-    lsSet('pickSave', $('pick').checked ? '1' : '0');
-  });
-}
+const setAutoFname = v => (autoFname = v);
+const clearAutoFname = () => (autoFname = '');
 // 엑셀 기능에 필요한 라이브러리(인터넷에서 받아 옴)를 못 불러왔으면 처음부터 알림
 let libMissing = false;
 (() => {
@@ -1742,7 +1653,11 @@ let libMissing = false;
   $('saveInfo').innerHTML =
     `※ <b>이 PC에서는 엑셀 기능을 쓸 수 없습니다</b> — ${esc(miss.join(', '))} 프로그램을 인터넷(cdn.jsdelivr.net)에서 불러오지 못했습니다. 인터넷 연결을 확인하거나, 기관 보안 프로그램·방화벽이 이 주소를 막고 있는지 전산 담당자에게 확인해 주세요. (불러오기·저장 버튼이 동작하지 않습니다)`;
 })();
-$('stampOn').checked = false; // 도장칸은 기본 꺼짐
+// 날인란(도장 칸): 켠 상태 · 칸 이름을 이 PC에서 기억
+$('stampOn').checked = lsGet('stampOn') === '1';
+$('stamps').value = lsGet('stamps', '') || '확인(도장)';
+$('stampOn').addEventListener('change', () => lsSet('stampOn', $('stampOn').checked ? '1' : '0'));
+$('stamps').addEventListener('change', () => lsSet('stamps', $('stamps').value.trim()));
 // 개인정보 가리기는 페이지를 열 때마다 항상 체크된 상태로 시작
 ['mask', 'maskAcc', 'maskTel'].forEach(id => {
   $(id).checked = true;
@@ -1974,16 +1889,14 @@ function setMode(m) {
   $('regRow').style.display = reg ? 'block' : 'none';
   $('appRow').style.display = app ? 'block' : 'none';
   $('hwpRow').style.display = hwp ? 'block' : 'none';
-  $('btnPrint').style.display = pay || edit || reg || app || hwp || stat ? 'none' : '';
   $('allRow').style.display = pay || edit || reg || app || hwp || stat ? 'none' : 'flex';
-  $('saveRow').style.display = edit || hwp || stat ? 'none' : 'flex';
   $('paper').classList.toggle('statp', stat);
   $('optCard').style.display = stat ? 'none' : '';
   const plain = ins || pay || edit || acq || reg || app || hwp || stat;
   $('sheetLbl').style.display = plain ? 'none' : '';
   $('titleLbl').style.display = plain ? 'none' : '';
   $('searchRow').style.display = plain ? 'none' : 'flex';
-  $('optBox').style.display = plain ? 'none' : '';
+  $('stampRow').style.display = plain ? 'none' : 'flex';
   if (pay) payDefaults();
   if (reg) regDefaults();
   if (app) appDefaults();
@@ -2295,20 +2208,12 @@ const adjustPeople = (people, adj) =>
     : people.filter(p => !adj.off.has(exactName(p.name))).map(p => ({ ...p, amt: Math.max(0, p.amt - (adj.ded.get(exactName(p.name)) || 0)) }));
 const selKey = () => mode + '|' + $('sheet').value + '|';
 let printing = false;
+// 브라우저 인쇄(Ctrl+P): 체크 칸 없이 다시 그렸다가 되돌림(인쇄 단추는 없음)
 window.addEventListener('beforeprint', () => {
-  if (pdfMode) return;
   printing = true;
   render();
 });
 window.addEventListener('afterprint', () => {
-  if (pdfMode) {
-    // PDF 저장 창을 닫으면 원래 화면으로
-    pdfMode = false;
-    document.title = pdfTitleKeep;
-    render();
-    $('msg').textContent = 'PDF 저장 창을 닫았습니다. (「PDF로 저장」에서 [저장]을 눌렀다면 파일이 저장되었습니다)';
-    return;
-  }
   printing = false;
   render();
 });
@@ -2369,12 +2274,9 @@ function loadFiles(list) {
     addHwpFiles(files);
     return;
   }
-  if (/\.json$/i.test(files[0].name)) {
-    restoreWork(files[0]);
-    return;
-  }
-  if (/\.zip$/i.test(files[0].name)) {
-    manRestoreZip(files[0]);
+  // 백업 파일(.zip · 예전 수기 백업 .json): 「데이터 백업·복원」 창에서 복원(확인 창이 뜸)
+  if (/\.(zip|json)$/i.test(files[0].name)) {
+    bkRestore(files[0]);
     return;
   }
   if (mode === 'edit' && rosView === 'all' && editView === 'ros' && /\.(xlsx|xls|csv)$/i.test(files[0].name)) {
@@ -2382,11 +2284,11 @@ function loadFiles(list) {
     return;
   }
   if (mode === 'edit') {
-    importExcelFile(files[0]);
+    lesImpDrop(files[0]); // [엑셀에서 수업 가져오기]와 같은 창(11)
     return;
   }
   if (files.length === 1 && mode === 'ins' && /백업/.test(files[0].name)) {
-    importExcelFile(files[0]);
+    loadFile(files[0]); // 예전 수기 백업 엑셀 → 불러오기
     return;
   }
   if (files.length > 1 && mode !== 'ins') setMode('ins');
@@ -2444,12 +2346,10 @@ $('title').addEventListener('input', () => {
     curTitle();
   }
 });
-['title', 'note', 'stampOn', 'stamps', 'stampW', 'titleH', 'headH', 'rowH', 'sumH', 'fitH', 'margin', 'fs', 'mask', 'maskAcc', 'maskTel'].forEach(
-  id => {
-    $(id).addEventListener('input', render);
-    $(id).addEventListener('change', render);
-  }
-);
+['title', 'note', 'stampOn', 'stamps', 'mask', 'maskAcc', 'maskTel'].forEach(id => {
+  $(id).addEventListener('input', render);
+  $(id).addEventListener('change', render);
+});
 
 /* ---------- 미리보기 체크박스 ---------- */
 // 강사정보에서 체크를 바꾸면 월별 수업일수 시트에서 같은 사람(주강사)의 행도 같이 바꿈
@@ -2754,41 +2654,21 @@ const cleanFname = v =>
     .replace(/\.xls[xm]$/i, '')
     .replace(/[\\/:*?"<>|]/g, '_')
     .replace(/\s+$/, '');
-// 반환값: 저장한 파일 이름 / 취소하면 null
 const XLSM_MIME = 'application/vnd.ms-excel.sheet.macroEnabled.12';
-// suffix: 저장 파일명 뒤에 붙는 구분 글자 (강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」)
+// 파일 저장([다운로드] 폴더): 돌려주는 값 = 저장한 파일 이름
+// suffix: 엑셀로 불러온 기안일 때 불러온 파일 이름 뒤에 붙는 구분 글자(강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」) / fixed: 늘 defName
 async function downloadXlsx(buf, defName, ext = '.xlsx', suffix = '_전체', fixed = false) {
   const mime = ext === '.xlsm' ? XLSM_MIME : ext === '.hwpx' ? 'application/hwp+zip' : ext === '.zip' ? 'application/zip' : XLSX_MIME;
-  const desc = ext === '.hwpx' ? '한글 문서' : ext === '.zip' ? '압축 파일(묶음)' : '엑셀 파일';
-  const base = cleanFname($('fname').value);
-  const name = (base && !fixed ? base + suffix : cleanFname(defName) || '강사료 증빙') + ext; // fixed: 파일 이름 칸 대신 defName
+  const base = cleanFname(autoFname);
+  const name = (base && !fixed ? base + suffix : cleanFname(defName) || '강사료 증빙') + ext;
   const blob = new Blob([buf], { type: mime });
-  let pickErr = '';
-  if (canPick && $('pick').checked) {
-    try {
-      const h = await window.showSaveFilePicker({
-        suggestedName: name,
-        types: [{ description: desc, accept: { [mime]: [ext] } }]
-      });
-      const w = await h.createWritable();
-      await w.write(blob);
-      await w.close();
-      rememberSave(h.name, blob, 'pick');
-      histAdd(blob, h.name, defName, ext);
-      return h.name;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return null; // 사용자가 [취소]
-      console.error(err); // 그 밖의 오류는 일반 다운로드로
-      pickErr = saveErrText(err);
-    }
-  }
   startDownload(blob, name);
-  rememberSave(name, blob, 'dl', pickErr);
+  rememberSave(name, blob);
   histAdd(blob, name, defName, ext);
   return name;
 }
 /* --- 저장 확인: 탭마다 마지막으로 저장한 파일이 어디로 갔는지 보여 주고, 다운로드 폴더로 다시 받을 수 있게 --- */
-const lastSaves = {}; // 탭(mode) → { name, blob, how, at, html }
+const lastSaves = {}; // 탭(mode) → { name, blob, at, html }
 function startDownload(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2797,12 +2677,6 @@ function startDownload(blob, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-function saveErrText(err) {
-  const n = err && err.name;
-  if (n === 'SecurityError' || n === 'NotAllowedError') return '파일 준비가 오래 걸려 폴더 고르기 창을 열 수 없었습니다';
-  if (n === 'NoModificationAllowedError' || n === 'InvalidStateError') return '고른 파일이 엑셀에서 열려 있거나 쓸 수 없는 위치였습니다';
-  return '폴더 고르기 창에서 오류가 났습니다' + (n ? ` (${n})` : '');
 }
 function showSaveInfo() {
   if (libMissing) return; // 엑셀 라이브러리를 못 불러온 경고는 모든 탭에 그대로
@@ -2817,16 +2691,11 @@ function showSaveInfo() {
   $('reDl').style.display = '';
   $('saveInfo').innerHTML = e.html;
 }
-function rememberSave(name, blob, how, pickErr) {
+function rememberSave(name, blob) {
   const at = new Date();
   const t = at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-  const html =
-    how === 'pick'
-      ? `<b>${esc(name)}</b> (${t}) — 저장 창에서 <b>고르신 폴더</b>에 저장했습니다. 이 방식은 브라우저 다운로드 기록(Ctrl+J)에는 <b>나오지 않습니다</b>. 어느 폴더였는지 모르겠으면 오른쪽 버튼을 누르세요.`
-      : `<b>${esc(name)}</b> (${t}) — <b>[다운로드] 폴더</b>로 보냈습니다. Ctrl+J(다운로드 기록)에서 확인하세요.` +
-        (pickErr ? ` <span style="color:#B42318">(${esc(pickErr)} → 일반 다운로드로 저장)</span>` : '') +
-        ` 기록에 없으면 브라우저나 보안 프로그램이 막은 것이니 오른쪽 버튼을 직접 눌러 보세요.`;
-  lastSaves[mode] = { name, blob, how, at, html };
+  const html = `<b>${esc(name)}</b> (${t}) — <b>[다운로드] 폴더</b>로 보냈습니다. Ctrl+J(다운로드 기록)에서 확인하세요. 기록에 없으면 브라우저나 보안 프로그램이 막은 것이니 [다시 받기]를 눌러 보세요.`;
+  lastSaves[mode] = { name, blob, at, html };
   showSaveInfo();
 }
 $('reDl').addEventListener('click', () => {
@@ -2967,92 +2836,7 @@ function getInsGroups() {
   insXApply(g.people, g.name); // 다른 기안 강사료 합산(고른 기안에 같은 이름이 있으면 금액을 더함)
   return { groups: [{ name: g.name, people: g.people }], src: g.src };
 }
-/* ---------- 여러 항목을 PDF 한 파일로 (인쇄 창의 「PDF로 저장」 사용) ---------- */
-let pdfMode = false,
-  pdfTitleKeep = '';
-function exportPdf() {
-  const wantInfo = $('allInfo').checked,
-    wantDays = $('allDays').checked,
-    wantIns = $('allIns').checked;
-  if (!wantInfo && !wantDays && !wantIns && !$('allAcq').checked) {
-    alert('저장할 항목을 하나 이상 선택하세요.');
-    return;
-  }
-  titles[mode] = $('title').value;
-  curTitle();
-  const keep = { mode, sheet: $('sheet').value, title: $('title').value, note: $('note').value, q: appliedQ };
-  const miss = [],
-    secs = [];
-  const grab = (m, label) => {
-    if (!wb) {
-      miss.push(`${label}: 엑셀 파일을 먼저 불러오세요`);
-      return;
-    }
-    const p = pickSheet(m);
-    if (!p) {
-      miss.push(`${label}: 해당 시트를 찾지 못했습니다`);
-      return;
-    }
-    mode = m;
-    $('sheet').value = p;
-    $('title').value = titles[m] ?? '';
-    appliedQ = '';
-    loadNote();
-    printing = true;
-    render();
-    printing = false;
-    if (!(m === 'info' ? lastInfo : lastDays)) {
-      miss.push(`${label}: 표를 만들지 못했습니다`);
-      return;
-    }
-    secs.push({ cls: 'land', label, html: $('paper').innerHTML });
-  };
-  try {
-    if (wantInfo) grab('info', '강사정보');
-    if (wantDays) grab('days', '월별 수업일수');
-    if (wantIns) {
-      const { groups } = getInsGroups();
-      if (groups) {
-        renderIns(groups);
-        secs.push({ cls: 'land', label: '보험료 산출 양식', html: $('paper').innerHTML });
-      } else miss.push('보험료 산출: 취합할 파일이나 「보험료 산출 양식」 시트가 없습니다');
-    }
-    if ($('allAcq').checked) {
-      const a = buildAcq();
-      if (a && a.rows.length) secs.push({ cls: 'land', label: '취득신고 자료', html: acqHtml(a) });
-      else miss.push('취득신고: 「월별 수업 일수」 시트가 없습니다');
-    }
-  } finally {
-    printing = false;
-    mode = keep.mode;
-    appliedQ = keep.q;
-    if (wb) $('sheet').value = keep.sheet;
-    $('title').value = keep.title;
-    $('note').value = keep.note;
-  }
-  if (!secs.length) {
-    render();
-    alert('저장할 내용이 없습니다.\n' + miss.join('\n'));
-    return;
-  }
-
-  // 모든 페이지 가로 (강사정보·수업일수·보험료)
-  const mg = Math.max(0, parseFloat($('margin').value) || 0);
-  pgStyle.textContent = `@page { size: A4 landscape; margin: ${mg}mm; } @page land { size: A4 landscape; margin: ${mg}mm; } @page port { size: A4 portrait; margin: ${mg}mm; }`;
-  const paper = $('paper');
-  paper.style.width = '';
-  paper.innerHTML = secs.map(s => `<section class="pdfsec ${s.cls}">${s.html}</section>`).join('');
-  pdfMode = true;
-  pdfTitleKeep = document.title;
-  document.title = cleanFname($('fname').value) || '강사료 증빙 통합'; // PDF 기본 파일명
-  const msg = $('msg');
-  msg.style.color = miss.length ? '#dc2626' : '';
-  msg.textContent =
-    `인쇄 창에서 [대상]을 「PDF로 저장」으로 고르고 [저장]을 누르세요 (파일명: ${document.title}.pdf) · 포함: ${secs.map(s => s.label).join(', ')}` +
-    (miss.length ? ' · ※ 제외됨: ' + miss.join(' / ') : '');
-  setTimeout(() => window.print(), 100);
-}
-
+/* ---------- 통합 엑셀 저장 · 화면 그리기(render) · 강사 인적사항 / 월별 출강 내역 표 ---------- */
 async function exportAll() {
   if (typeof ExcelJS === 'undefined') {
     alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
@@ -3162,7 +2946,10 @@ async function exportAll() {
     (miss.length ? ' · ※ 제외됨: ' + miss.join(' / ') : '');
 }
 
+// 표 모양(화면 · 엑셀 · 브라우저 인쇄 공통): 여백 · 글자 크기 · 줄 높이는 고정, 데이터 줄 높이만 A4 가로 한 쪽에 맞춰 자동
+const PG = { mg: 5, fs: 11, tH: 12, hH: 8, sH: 8, NH: 7, rh: 10, sw: 22 };
 const pgStyle = document.createElement('style');
+pgStyle.textContent = `@page { size: A4 landscape; margin: ${PG.mg}mm; }`;
 document.head.appendChild(pgStyle);
 
 const DEF = {
@@ -3203,9 +2990,8 @@ function render() {
   msg.style.color = '';
   lastDays = null;
   lastInfo = null;
-  const mg = Math.max(0, parseFloat($('margin').value) || 0);
-  const fsz = parseFloat($('fs').value) || 11;
-  pgStyle.textContent = `@page { size: A4 landscape; margin: ${mg}mm; }`;
+  const mg = PG.mg,
+    fsz = PG.fs;
   paper.style.setProperty('--m', mg + 'mm');
   paper.style.setProperty('--fs', fsz + 'px');
   paper.style.width = '';
@@ -3565,22 +3351,19 @@ function renderSheet(paper, msg, mg, fsz) {
   const cell = (v, idx) => (mode === 'days' ? esc(rawCell(v, idx)).replace(/,/g, ',<wbr>').replace(/~/g, '~<wbr>') : esc(rawCell(v, idx)));
 
   const stampName = $('stampOn').checked ? $('stamps').value.trim() : '';
-  const sw = parseFloat($('stampW').value) || 22;
-  const tH = parseFloat($('titleH').value) || 12;
-  const hH = parseFloat($('headH').value) || 8;
-  const sH = parseFloat($('sumH').value) || 8;
-  const NH = 7;
+  const { sw, tH, hH, sH, NH } = PG;
   const title = $('title').value.trim();
   const note = mode === 'days' ? $('note').value.trim() : '';
   const nSum = mode === 'days' ? (hasSub ? 2 : 1) : 1;
   // 고른 다른 기안에 같은 강사(22b, 지출증빙용): 인적사항은 그 줄 아래 합산 문구, 출강 내역은 합계 아래 덧붙임
   const xgNotes = mode === 'info' ? xgInfoNotes(data) : null,
     xgN = (xgNotes ? xgNotes.size : 0) + (xgDays ? 1 : 0);
-  let rh = parseFloat($('rowH').value) || 10,
+  let rh = PG.rh,
     rhView = rh;
-  if ($('fitH').checked && (data.length || viewRows.length)) {
+  if (data.length || viewRows.length) {
+    // 데이터 줄 높이: A4 가로 한 쪽에 맞춤(4~15mm). 날인란이 있으면 도장을 찍을 수 있게 8mm 이상(넘치면 다음 쪽)
     const avail = 210 - 2 * mg - (title ? tH : 0) - (note ? NH : 0) - hH - nSum * sH - 1;
-    const fitRh = cnt => Math.min(15, Math.max(4, Math.floor((avail / cnt) * 10) / 10));
+    const fitRh = cnt => Math.min(15, Math.max(stampName ? 8 : 4, Math.floor((avail / cnt) * 10) / 10));
     if (data.length) rh = fitRh(data.length + xgN); // 인쇄·저장: 선택한 행(+ 다른 기안 덧붙임)으로 한 페이지에 맞춤
     // 화면: 해제한 행도 함께 보이므로 보이는 행 수로 맞춤 (일부·전체 해제해도 칸 높이가 그대로) — 강사정보·월별 수업일수 공통
     rhView = printing ? rh : fitRh(Math.max(viewRows.length, data.length, 1) + xgN);
@@ -3588,35 +3371,13 @@ function renderSheet(paper, msg, mg, fsz) {
   const isNum = i => mode === 'info' && isAmtCol(cols[i]);
   const n = cols.length + (stampName ? 1 : 0);
 
-  // 열 너비 입력칸 (열 구성이 바뀔 때만 다시 만듦)
-  const wbox = $('widths');
-  const sig = mode + '|' + cols.join('|');
-  if (wbox.dataset.sig !== sig) {
-    wbox.dataset.sig = sig;
-    wbox.innerHTML =
-      '<b>열 너비(mm)</b>' +
-      cols
-        .map(
-          (c, i) =>
-            `<label>${subStart >= 0 && i > subStart ? '보조·' : ''}${esc(c)} <input type="text" data-col="${i}" class="small" value="${DEF[c] ?? 20}"></label>`
-        )
-        .join('') +
-      '<label><input type="checkbox" id="fit" checked> 용지 너비에 맞춰 늘리기</label>';
-    wbox.querySelectorAll('input').forEach(el => {
-      el.addEventListener('input', render);
-      el.addEventListener('change', render);
-    });
-  }
-  const cw = cols.map((c, i) => {
-    const el = wbox.querySelector(`input[data-col="${i}"]`);
-    return Math.max(3, parseFloat(el.value) || DEF[c] || 20);
-  });
+  // 열 너비: 열마다 정해 둔 기본 너비, 용지 너비를 넘으면 비율대로 줄임
+  const cw = cols.map(c => Math.max(3, DEF[c] ?? 20));
   const total = cw.reduce((a, b) => a + b, 0) + (stampName ? sw : 0);
-  const fit = $('fit').checked;
   // 열이 많아 용지 너비를 넘으면 비율대로 줄여서 한 장 너비에 맞춤
   // 화면에서는 왼쪽 체크박스 칸(7mm)과 굵은 테두리만큼 빼고 맞춤 (미리보기 칸 밖으로 나가지 않게)
   const availW = 297 - 2 * mg - (!printing ? 7 : 0) - 1;
-  const shrink = fit && total > availW ? availW / total : 1;
+  const shrink = total > availW ? availW / total : 1;
   const cwS = cw.map(w => w * shrink),
     swS = sw * shrink;
 
@@ -3688,7 +3449,7 @@ function renderSheet(paper, msg, mg, fsz) {
     .join('');
 
   paper.innerHTML = `
-    <table class="data m-${mode}" style="width:${fit ? '100%' : total + 'mm'}">
+    <table class="data m-${mode}" style="width:100%">
       <colgroup>${showChk ? '<col style="width:7mm">' : ''}${cwS.map(w => `<col style="width:${w}mm">`).join('')}${stampName ? `<col style="width:${swS}mm">` : ''}</colgroup>
       <thead>
         ${title ? `<tr style="height:${tH}mm">${chkBlank}<td class="title" colspan="${n}">${esc(title)}</td></tr>` : ''}
@@ -3704,7 +3465,7 @@ function renderSheet(paper, msg, mg, fsz) {
     ? ` · "${keywords.join(', ')}" 검색: 전체 ${totalBefore}행 중 ${data.length}행` + (data.length === 0 ? ' (검색 결과 없음)' : '')
     : '';
   const dedMsg = dedList.length ? ` · 월별 출강 내역 해제분 차감: ${dedList.join(', ')}` : '';
-  const selMsg = offCnt ? ` · ☑ 선택 ${data.length} / ${viewRows.length}행 (해제 ${offCnt}행은 인쇄·저장 제외)` : '';
+  const selMsg = offCnt ? ` · ☑ 선택 ${data.length} / ${viewRows.length}행 (해제 ${offCnt}행은 저장 제외)` : '';
 
   if (mode === 'days') {
     lastDays = {
@@ -3732,7 +3493,7 @@ function renderSheet(paper, msg, mg, fsz) {
       ? `주강사 차수 ${p0.cha} / 총액 ${fmtW(p0.tot)}원 · 보조강사 차수 ${parts[1].cha} / 총액 ${fmtW(parts[1].tot)}원 · 총 합계 ${fmtW(p0.tot + parts[1].tot)}원`
       : `합계 차수 ${p0.cha} / 총액 ${fmtW(p0.tot)}원`;
     msg.textContent =
-      `"${$('sheet').value}" 시트 · ${data.length}행 · ${sumMsg} · 데이터 행 높이 ${rh}mm${rh !== rhView ? `(인쇄 기준, 화면은 해제한 행 포함 ${rhView}mm)` : ''}` +
+      `"${$('sheet').value}" 시트 · ${data.length}행 · ${sumMsg}` +
       filterMsg +
       selMsg +
       (xgDays ? ` · 다른 기안 같은 강사 수업 ${xgDays.n}건 포함` : '') +
@@ -3762,15 +3523,13 @@ function renderSheet(paper, msg, mg, fsz) {
     msg.textContent =
       `"${$('sheet').value}" 시트 · ${data.length}명 + 합계 행 (수업일·서류제출 열 제외)` +
       (totMsg ? ` · 합계 ${totMsg}` : '') +
-      ` · 데이터 행 높이 ${rh}mm${rh !== rhView ? `(인쇄 기준, 화면은 해제한 행 포함 ${rhView}mm)` : ''}` +
       filterMsg +
       selMsg +
       dedMsg +
       linkMsg +
       (xgNotes ? ` · 다른 기안 같은 강사 ${xgNotes.size}명 한 달 합산` : '') +
       (xgInfo && xgInfo.blocked.length ? ` · ※ 합치지 않음: ${xgInfo.blocked.join(', ')}` : '') +
-      warn +
-      (stampName && rh < 8 ? ' · ※ 날인하기에 행이 좁습니다(8mm 이상 권장)' : '');
+      warn;
     if (warn) msg.style.color = '#dc2626';
   }
 }
@@ -4728,7 +4487,7 @@ async function insPsSave(people, base, progress) {
   const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }), // PDF 안의 그림이 이미 압축돼 있음
     name = cleanFname(base) + '.zip';
   startDownload(blob, name);
-  rememberSave(name, blob, 'dl');
+  rememberSave(name, blob);
   return name;
 }
 /* =====================================================================
@@ -5593,23 +5352,40 @@ function otherTax(amt) {
   const it = rdown10(inc * 0.2);
   return { inc, it, lt: rdown10(it * 0.1) };
 }
-/* 직접 입력: 강사료(기타소득세+산재+고용) / 자문료(기타소득세만) — 이름·주민번호·청구액 */
-const REG_KINDS = {
-  lec: { label: '강사료', store: 'regLec', tbl: 'regLecTbl', box: 'regLecBox', use: 'regUseLec', ins: true },
-  fee: { label: '자문료', store: 'regFee', tbl: 'regFeeTbl', box: 'regFeeBox', use: 'regUseFee', ins: false }
-};
-const regData = {};
+/* 자문료 직접 입력(인력 등록 파일에만 덧붙임): 이름 · 개인식별번호 · 청구액
+   - 이 PC에만, PC 자료 잠금 안(IndexedDB 'regFee')에 저장. 예전 자리(localStorage 'regFee')에 있던 내용은 처음 한 번 옮기고 지움
+   - 강사료 직접 입력 표는 2026-12-22에 없앰(강사료는 자료 등록에 넣으면 모든 서류에 들어감) — 예전 표에 남은 내용은 한 번 알리고 지움(regLecGone) */
 const blankReg = () => ({ n: '', j: '', a: '' });
-Object.entries(REG_KINDS).forEach(([k, K]) => {
+let regFee = [blankReg()];
+const saveRegFee = () => idb.set('regFee', regFee).catch(e => console.error(e));
+(async () => {
+  let v = await idb.get('regFee').catch(() => null);
+  if (!Array.isArray(v)) {
+    try {
+      v = JSON.parse(lsGet('regFee', '[]')) || [];
+    } catch (e) {
+      v = [];
+    }
+    if (Array.isArray(v) && v.length) await idb.set('regFee', v);
+  }
+  lsDel('regFee');
+  regFee = Array.isArray(v) && v.length ? v : [blankReg()];
+  drawRegFee();
+  if (mode === 'reg' && isFee()) render();
+})();
+// 예전 「강사료 수기 입력」 표에 남은 내용: 이름 · 금액을 한 번 알리고 이 PC에서 지움(개인식별번호가 잠금 없이 남아 있던 자리)
+function regLecGone() {
   let v = [];
   try {
-    v = JSON.parse(lsGet(K.store, '[]')) || [];
-  } catch (e) {
-    v = [];
-  }
-  regData[k] = Array.isArray(v) && v.length ? v : [blankReg()];
-});
-const saveReg = k => lsSet(REG_KINDS[k].store, JSON.stringify(regData[k]));
+    v = JSON.parse(lsGet('regLec', '[]')) || [];
+  } catch (e) {}
+  const rows = (Array.isArray(v) ? v : []).filter(r => r && exactName(r.n) && toNum(r.a) > 0);
+  lsDel('regLec');
+  if (rows.length)
+    alert(
+      `인력 등록 화면의 「강사료 수기 입력」 표가 없어졌습니다.\n이 PC의 그 표에 ${rows.length}명이 남아 있었습니다: ${rows.map(r => `${exactName(r.n)} ${fmtN(toNum(r.a))}원`).join(', ')}\n\n이 사람들은 이제 인력 등록 파일에 들어가지 않습니다. 필요하면 자료 등록(수기 입력)에 넣어 주세요.\n이 PC에 남아 있던 그 표의 내용(개인식별번호 포함)은 지웠습니다.`
+    );
+}
 const qattr = v => esc(v).replace(/"/g, '&quot;');
 // 공제 계산: 기타소득세(소득세·지방소득세) + (강사료면) 산재·고용 근로자 부담분
 function regCalc(amt, withIns) {
@@ -5623,51 +5399,48 @@ const regDetail = (f, withIns) => {
   const won = fmtN;
   return `소득세 ${won(f.it)} + 지방소득세 ${won(f.lt)}` + (withIns ? ` + 산재 ${won(f.ins)} + 고용 ${won(f.emp)}` : '');
 };
-function drawReg(k) {
-  const K = REG_KINDS[k],
-    t = $(K.tbl);
+function drawRegFee() {
+  const t = $('regFeeTbl');
   t.classList.toggle('sec', $('regMask').checked);
-  t.innerHTML = `<thead><tr><th style="width:40px">순번</th><th style="width:110px">이름</th><th style="width:150px">주민등록번호</th><th style="width:110px">청구액</th><th style="width:150px">공제 → 실지급</th><th style="width:40px">삭제</th></tr></thead>
-    <tbody>${regData[k]
+  t.innerHTML = `<thead><tr><th scope="col" style="width:40px">순번</th><th scope="col" style="width:110px">이름</th><th scope="col" style="width:150px">개인식별번호</th><th scope="col" style="width:110px">청구액</th><th scope="col" style="width:150px">공제 → 실지급</th><th scope="col" style="width:50px">삭제</th></tr></thead>
+    <tbody>${regFee
       .map(
         (r, i) => `<tr><td class="c">${i + 1}</td>
-      <td><input data-i="${i}" data-k="n" value="${qattr(r.n)}" placeholder="이름"></td>
-      <td><input class="secret" data-i="${i}" data-k="j" value="${qattr(r.j)}" placeholder="000000-0000000"></td>
-      <td><input data-i="${i}" data-k="a" value="${qattr(r.a)}" style="text-align:right" placeholder="0"></td>
+      <td><input data-i="${i}" data-k="n" value="${qattr(r.n)}" placeholder="이름" aria-label="${i + 1}번 이름" autocomplete="off"></td>
+      <td><input class="secret" data-i="${i}" data-k="j" value="${qattr(r.j)}" placeholder="000000-0000000" aria-label="${i + 1}번 개인식별번호" autocomplete="off"></td>
+      <td><input data-i="${i}" data-k="a" value="${qattr(r.a)}" style="text-align:right" placeholder="0" inputmode="numeric" aria-label="${i + 1}번 청구액" autocomplete="off"></td>
       <td class="calc" data-calc="${i}"></td>
       <td class="c"><button type="button" data-del="${i}">삭제</button></td></tr>`
       )
       .join('')}</tbody>`;
-  updRegCalc(k);
+  updRegFeeCalc();
 }
-function updRegCalc(k) {
-  const K = REG_KINDS[k],
-    won = n => Number(n).toLocaleString('ko-KR');
-  $(K.tbl)
+function updRegFeeCalc() {
+  $('regFeeTbl')
     .querySelectorAll('td[data-calc]')
     .forEach(td => {
-      const r = regData[k][+td.dataset.calc],
+      const r = regFee[+td.dataset.calc],
         amt = toNum(r && r.a);
       if (!amt) {
         td.textContent = '';
         td.title = '';
         return;
       }
-      const f = regCalc(amt, K.ins);
-      td.textContent = `${won(f.ded)} → ${won(amt - f.ded)}`;
-      td.title = regDetail(f, K.ins);
+      const f = regCalc(amt, false);
+      td.textContent = `${fmtN(f.ded)} → ${fmtN(amt - f.ded)}`;
+      td.title = regDetail(f, false);
       const j = String(r.j || '').replace(/[^\d]/g, '');
       td.style.color = j && j.length !== 13 ? '#dc2626' : '';
     });
 }
-Object.entries(REG_KINDS).forEach(([k, K]) => {
-  const t = $(K.tbl);
+(() => {
+  const t = $('regFeeTbl');
   t.addEventListener('input', e => {
     const el = e.target;
     if (!el.dataset.k) return;
-    regData[k][+el.dataset.i][el.dataset.k] = el.value;
-    saveReg(k);
-    updRegCalc(k);
+    regFee[+el.dataset.i][el.dataset.k] = el.value;
+    saveRegFee();
+    updRegFeeCalc();
     render();
   });
   // 엑셀에서 여러 칸·여러 줄 붙여넣기
@@ -5685,49 +5458,47 @@ Object.entries(REG_KINDS).forEach(([k, K]) => {
       .filter(l => l.trim())
       .forEach((ln, d) => {
         const i = +el.dataset.i + d;
-        if (!regData[k][i]) regData[k][i] = blankReg();
+        if (!regFee[i]) regFee[i] = blankReg();
         ln.split('\t').forEach((v, c) => {
           const kk = keys[k0 + c];
-          if (kk) regData[k][i][kk] = v.trim();
+          if (kk) regFee[i][kk] = v.trim();
         });
       });
-    saveReg(k);
-    drawReg(k);
+    saveRegFee();
+    drawRegFee();
     render();
   });
   t.addEventListener('click', e => {
     const b = e.target.closest('button[data-del]');
     if (!b) return;
-    regData[k].splice(+b.dataset.del, 1);
-    if (!regData[k].length) regData[k].push(blankReg());
-    saveReg(k);
-    drawReg(k);
+    const r = regFee[+b.dataset.del];
+    if (r && (exactName(r.n) || toNum(r.a)) && !confirm(`${exactName(r.n) || '이 줄'}을(를) 자문료 직접 입력에서 지울까요?`)) return;
+    regFee.splice(+b.dataset.del, 1);
+    if (!regFee.length) regFee.push(blankReg());
+    saveRegFee();
+    drawRegFee();
     render();
   });
-  $(K.use).addEventListener('change', render);
-  drawReg(k);
-});
+  drawRegFee();
+})();
 document.querySelectorAll('button[data-reg]').forEach(b =>
   b.addEventListener('click', () => {
-    const k = b.dataset.reg,
-      K = REG_KINDS[k];
-    if (b.dataset.act === 'add') {
-      regData[k].push(blankReg());
-      saveReg(k);
-      drawReg(k);
-      const ins = $(K.tbl).querySelectorAll('input[data-k="n"]');
+    if (b.dataset.reg === 'add') {
+      regFee.push(blankReg());
+      saveRegFee();
+      drawRegFee();
+      const ins = $('regFeeTbl').querySelectorAll('input[data-k="n"]');
       ins[ins.length - 1].focus();
     } else {
-      if (!confirm(`${K.label} 입력 내용을 모두 지울까요?`)) return;
-      regData[k] = [blankReg()];
-      saveReg(k);
-      drawReg(k);
+      if (!confirm('자문료 직접 입력 내용을 모두 지울까요?')) return;
+      regFee = [blankReg()];
+      saveRegFee();
+      drawRegFee();
       render();
     }
   })
 );
-$('regMask').addEventListener('change', () => Object.values(REG_KINDS).forEach(K => $(K.tbl).classList.toggle('sec', $('regMask').checked)));
-$('regUseInfo').addEventListener('change', render);
+$('regMask').addEventListener('change', () => $('regFeeTbl').classList.toggle('sec', $('regMask').checked));
 
 function buildRegRows() {
   const rows = [],
@@ -5742,7 +5513,7 @@ function buildRegRows() {
     feePeopleNow().forEach(fp => {
       if (fp.tot > 0) push(fp.kind, dn(fp.key), fp.jumin, fp.tot, false);
     });
-  if (!fee && $('regUseInfo').checked && wb) {
+  if (!fee && wb) {
     const info = captureInfoRows();
     if (!info) noInfo = true;
     else {
@@ -5763,14 +5534,12 @@ function buildRegRows() {
       });
     }
   }
-  Object.entries(REG_KINDS).forEach(([k, K]) => {
-    if (!$(K.use).checked || (k === 'fee') !== fee) return;
-    regData[k].forEach(r => {
+  if (fee)
+    regFee.forEach(r => {
       const name = exactName(r.n),
         amt = toNum(r.a);
-      if (name && amt > 0) push(K.label, name, String(r.j || '').replace(/[^\d]/g, ''), amt, K.ins);
+      if (name && amt > 0) push('자문료', name, String(r.j || '').replace(/[^\d]/g, ''), amt, false);
     });
-  });
   const lines = [];
   rows.forEach(p => {
     lines.push({ p, kind: '실지급액', v: p.net });
@@ -5785,13 +5554,10 @@ function renderReg() {
   paper.style.width = '';
   regDefaults();
   $('regRate').textContent = rateLabel();
-  Object.entries(REG_KINDS).forEach(([k, K]) => {
-    $(K.box).style.display = $(K.use).checked && (k === 'fee') === isFee() ? '' : 'none';
-  });
+  $('regFeeBox').hidden = !isFee();
+  if (!isFee()) regLecGone();
   const { rows, lines, missing, noInfo } = buildRegRows();
   const notes = [];
-  if (!isFee() && $('regUseInfo').checked && !wb)
-    notes.push('「강사 정보」 강사료는 맨 위 칸에 강사료 엑셀을 불러오면(또는 「수기 입력」에서 자료 적용) 함께 들어갑니다');
   if (noInfo) notes.push('※ 불러온 파일에서 「강사 정보」 시트(연번·강사명)를 찾지 못했습니다');
   if (missing.length) notes.push(`※ 강사 정보 시트에 없는 열: ${missing.join(', ')}`);
   const badJ = rows.filter(p => p.jumin.length !== 13).map(p => p.name);
@@ -5800,7 +5566,7 @@ function renderReg() {
     paper.innerHTML = '';
     msg.style.color = noInfo || missing.length ? '#dc2626' : '';
     msg.textContent = [
-      `인력 등록 · 넣을 자료가 없습니다 (${isFee() ? '자문료 지급신청서를 등록하거나 자문료를 수기 입력하세요' : '강사료를 수기 입력하거나 강사료 파일을 불러오세요'})`,
+      `인력 등록 · 넣을 자료가 없습니다 (${isFee() ? '자문료 지급신청서를 등록하거나 위 「자문료 직접 입력」에 적으세요' : '자료 등록에서 수업을 넣거나 지급신청서를 등록하세요'})`,
       ...notes
     ].join(' · ');
     return;
@@ -5831,7 +5597,10 @@ async function exportReg() {
   const built = buildRegRows();
   render();
   if (!built.lines.length) {
-    alert('인력 등록 파일에 넣을 사람이 없습니다.\n강사료·자문료를 입력하거나 강사료 파일을 불러오세요.');
+    alert(
+      '인력 등록 파일에 넣을 사람이 없습니다.\n' +
+        (isFee() ? '자문료 지급신청서를 등록하거나 「자문료 직접 입력」에 적으세요.' : '자료 등록에서 수업을 넣거나 지급신청서를 등록하세요.')
+    );
     return;
   }
   const { rows, lines, missing } = built;
@@ -5970,10 +5739,6 @@ function setAppPart(v) {
     g.hidden = !any;
   });
   $('appTitle').value = appTitleGet();
-  ['regUseInfo', 'regUseLec'].forEach(id => {
-    $(id).closest('label').hidden = fee;
-  });
-  $('regUseFee').closest('label').hidden = !fee;
   if (fee && !FEE_MODES.includes(mode)) setMode('hwp');
   else setMode(mode);
 }
@@ -6910,15 +6675,10 @@ function renderEdit() {
   const paper = $('paper'),
     { y, m } = ymParts();
   paper.style.width = 'calc(100% - 32px)'; // 입력 화면은 창 너비 전체 사용
-  if (document.activeElement !== $('eYear')) $('eYear').value = y;
-  if (document.activeElement !== $('eMonth')) $('eMonth').value = m;
   $('eMain').value = work.mainLabel || '주강사';
   if (document.activeElement !== $('eProj')) $('eProj').value = work.proj || '';
   $('eApply').style.display = wb && !srcInternal ? '' : 'none';
-  ['eClear', 'eWipeLes'].forEach(id => {
-    $(id).hidden = true;
-  });
-  $('eWipeRos').hidden = editView !== 'ros'; // 일자 초기화·수업 삭제는 타임라인 아래 「그 달 작업 상자」로   // 보기에 맞는 버튼만
+  $('eWipeRos').hidden = editView !== 'ros'; // 일자 초기화 · 수업 삭제는 타임라인 아래 「그 달 작업 상자」에(12)
   const L = curLessons(),
     ML = work.mainLabel || '주강사';
   const inp = (t, i, f, v, o = {}) =>
@@ -7277,17 +7037,6 @@ onPaper('click', 'button[data-act]', b => {
     if (el) el.focus();
   }
 });
-['eYear', 'eMonth'].forEach(id =>
-  $(id).addEventListener('change', () => {
-    const y = parseInt($('eYear').value, 10),
-      m = parseInt($('eMonth').value, 10);
-    if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) {
-      work.ym = `${y}-${pad2(m)}`;
-      saveWork();
-    }
-    render();
-  })
-);
 $('eMain').addEventListener('change', () => {
   work.mainLabel = $('eMain').value;
   saveWork();
@@ -7319,8 +7068,8 @@ function dropInternalWb() {
   linkedOff = new Set();
   forcedOn = new Set();
 }
-// ① 이번 달 일자만 비우기 (강사·학교·프로그램·시간·단가는 그대로)
-$('eClear').addEventListener('click', () => {
+// ① 이번 달 일자만 비우기 (강사·학교·프로그램·시간·단가는 그대로) — 그 달 작업 상자의 [일자 초기화](12)
+function eClearDates() {
   const { y, m } = ymParts(),
     L = curLessons();
   const n = L.filter(r => exactName(r.dates) || exactName(r.sDates)).length;
@@ -7337,9 +7086,9 @@ $('eClear').addEventListener('click', () => {
   saveWork();
   render();
   $('msg').textContent = `${y}년 ${m}월 수업 ${n}건의 일자를 비웠습니다. 일자를 새로 입력하세요.`;
-});
-// ② 수업 목록 전체 삭제 (강사 명부는 그대로)
-$('eWipeLes').addEventListener('click', () => {
+}
+// ② 수업 목록 전체 삭제 (강사 명부는 그대로) — 그 달 작업 상자의 [이 달 수업 삭제](12)
+function eWipeLessons() {
   const { y, m } = ymParts(),
     cur = curLessons().length;
   const others = Object.keys(work.lessons).filter(k => k !== work.ym && work.lessons[k].length);
@@ -7364,7 +7113,7 @@ $('eWipeLes').addEventListener('click', () => {
   $('msg').textContent = all
     ? '모든 달의 수업 목록을 삭제했습니다. (강사 명부는 그대로)'
     : `${y}년 ${m}월 수업 목록을 삭제했습니다. (강사 명부는 그대로)`;
-});
+}
 // ③ 강사 명단 전체 삭제 (수업 목록은 그대로)
 $('eWipeRos').addEventListener('click', () => {
   if (!work.roster.length) {
@@ -7442,6 +7191,20 @@ function lesImpPick() {
     });
   }
   f.click();
+}
+// 수기 입력 화면에 엑셀을 끌어다 놓았을 때: 대량청구 양식이면 양식 등록, 예전 수기 백업이면 불러오기, 그 밖에는 [엑셀에서 수업 가져오기]와 같은 창
+async function lesImpDrop(file) {
+  if (!/\.(xlsx|xls|xlsm)$/i.test(file.name)) return showMsg('엑셀 파일(.xlsx, .xlsm, .xls)만 가져올 수 있습니다.');
+  const buf = await file.arrayBuffer();
+  let w2;
+  try {
+    w2 = XLSX.read(new Uint8Array(buf), { type: 'array' });
+  } catch (e) {
+    return showMsg('파일을 읽지 못했습니다.');
+  }
+  if (isPayTemplate(w2)) return setPayTemplate(buf, file.name, w2, true);
+  if (isBackupWb(w2)) return applyRestored(backupWbToWork(w2));
+  lesImpOpen(file.name, buf);
 }
 function lesImpParse(wbk) {
   const rows = [],
@@ -7821,7 +7584,7 @@ async function syncMonthToHist(btn) {
     singleText,
     sheetHtml: $('sheet').innerHTML,
     sheetVal: $('sheet').value,
-    fname: $('fname').value,
+    fname: autoFname,
     titleUser,
     mode
   };
@@ -7851,7 +7614,7 @@ async function syncMonthToHist(btn) {
     ({ wb, srcInternal, srcHwp, lastSig, excluded, linkedOff, forcedOn, noteMemo, loadedFname, singleText, titleUser } = keep);
     $('sheet').innerHTML = keep.sheetHtml;
     $('sheet').value = keep.sheetVal;
-    $('fname').value = keep.fname;
+    autoFname = keep.fname;
     mode = keep.mode;
     histSyncing = false;
   }
@@ -8228,11 +7991,11 @@ onPaper('click', TL_ACTS, 'edit', b => {
     return;
   }
   if (b.dataset.tlclear) {
-    $('eClear').click();
+    eClearDates();
     return;
   }
   if (b.dataset.tlwipe) {
-    $('eWipeLes').click();
+    eWipeLessons();
     return;
   }
   if (b.dataset.tl) {
@@ -10349,7 +10112,7 @@ document.addEventListener('change', e => {
     poolImpFile(f);
   }
 });
-/* --- 백업 파일 --- */
+/* --- 예전 「수기 입력 › 백업」 파일 읽기 (백업 · 복원 단추는 2026-12-22에 없앰 — 백업은 「데이터 백업·복원」과 DB 동기화로) --- */
 const BK_INFO = '백업정보',
   BK_ROS = '강사 명부',
   BK_LES = '수업 ';
@@ -10378,133 +10141,12 @@ const BK_LES_COLS = [
   ['강사 주민번호(동명이인)', 'nid', 16],
   ['보조 주민번호(동명이인)', 'sid', 16]
 ];
-// 백업 엑셀: 기존 「월별 수업 일수」 양식과 같은 머리글 색(주강사 쪽 하늘색 / 보조강사 쪽 연노랑)
-const BK_FILL_MAIN = 'FFDDEBF7',
-  BK_FILL_SUB = 'FFFFF2CC',
-  BK_FILL_ETC = 'FFE2EFDA';
-$('eBackup').addEventListener('click', async () => {
-  if (typeof ExcelJS === 'undefined') {
-    alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
-    return;
-  }
-  const d = new Date(),
-    w = new ExcelJS.Workbook();
-  const font = { name: '맑은 고딕', size: 11 },
-    thin = { style: 'thin', color: { argb: 'FF000000' } },
-    med = { style: 'medium', color: { argb: 'FF000000' } };
-  const center = { horizontal: 'center', vertical: 'middle' };
-  const sheet = (name, cols, rows, fillOf) => {
-    const ws = w.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-    cols.forEach((c, i) => {
-      ws.getColumn(i + 1).width = c[2] + 2;
-      const h = ws.getCell(1, i + 1);
-      h.value = c[0];
-      h.font = { ...font, bold: true };
-      h.alignment = center;
-      h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillOf(c[1]) } };
-      h.border = { top: med, bottom: med, left: i === 0 ? med : thin, right: i === cols.length - 1 ? med : thin };
-    });
-    ws.getRow(1).height = 30;
-    rows.forEach((r, k) => {
-      cols.forEach((c, i) => {
-        const x = ws.getCell(k + 2, i + 1);
-        x.value = c[1] === 'stale' ? (r.stale ? '확인필요' : '') : String(r[c[1]] ?? '');
-        x.numFmt = '@'; // 텍스트 서식: 7,14,21 이나 주민번호가 숫자로 바뀌지 않게
-        x.font = font;
-        x.border = { top: thin, bottom: thin, left: thin, right: thin };
-        x.alignment = ['addr', 'program', 'school'].includes(c[1]) ? { vertical: 'middle' } : center;
-      });
-      ws.getRow(k + 2).height = 22;
-    });
-  };
-  const info = w.addWorksheet(BK_INFO);
-  [
-    ['항목', '값'],
-    ['프로그램', '호서대학교 강사료·자문료 통합 처리 시스템 백업'],
-    ['저장일시', d.toLocaleString('ko-KR')],
-    ['작업 월', work.ym],
-    ['강사 열 이름', work.mainLabel || '주강사'],
-    ['사업명', work.proj || ''],
-    [],
-    ['※ 이 파일을 프로그램에 끌어다 놓으면 그대로 복원됩니다. 엑셀에서 내용을 고쳐도 되지만 시트 이름과 첫 줄(머리글)은 바꾸지 마세요.'],
-    ['※ 주민번호·계좌번호가 들어 있으니 안전한 곳에 보관하세요.']
-  ].forEach(r => {
-    const row = info.addRow(r);
-    row.font = font;
-    row.eachCell(c => {
-      c.numFmt = '@';
-    });
-  });
-  info.getColumn(1).width = 16;
-  info.getColumn(2).width = 42;
-  info.getRow(1).font = { ...font, bold: true };
-  sheet(BK_ROS, BK_ROS_COLS, work.roster, () => BK_FILL_MAIN);
-  const months = Object.keys(work.lessons)
-    .filter(k => work.lessons[k].length)
-    .sort();
-  months.forEach(k =>
-    sheet(BK_LES + k, BK_LES_COLS, work.lessons[k], f => (f === 'stale' ? BK_FILL_ETC : /^s[A-Z]/.test(f) ? BK_FILL_SUB : BK_FILL_MAIN))
-  );
-  const btn = $('eBackup'),
-    label = btn.textContent;
-  busyBtn(btn);
-  try {
-    const buf = await w.xlsx.writeBuffer(),
-      base = `강사료자료_백업_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
-    let bb = new Blob([buf], { type: XLSX_MIME }),
-      name = base + '.xlsx';
-    // 백업 키가 있으면 엑셀 파일을 통째로 암호화(.zip) — [복원]으로만 불러올 수 있음
-    const enc = await bkEncWrap(bb, {
-      app: 'hoseo-pay',
-      kind: 'manual',
-      format: 1,
-      version: APP_VERSION,
-      created: d.toISOString(),
-      roster: work.roster.length,
-      months: months.length
-    });
-    if (enc) {
-      bb = enc;
-      name = base + '_암호화.zip';
-    }
-    startDownload(bb, name);
-    rememberSave(name, bb, 'dl');
-    $('msg').textContent =
-      `「${name}」(으)로 백업했습니다${enc ? '(백업 키로 암호화)' : ''} · 명부 ${work.roster.length}명 · ${months.length}개월 수업`;
-  } catch (e) {
-    console.error(e);
-    $('msg').textContent = '백업하지 못했습니다: ' + (e.message || e);
-  } finally {
-    btn.textContent = label;
-    btn.disabled = false;
-  }
-});
-// 암호화된 수기 입력 백업(.zip) 불러오기: keyText = 키 입력 칸에 넣은 키(없으면 이 PC의 키)
-async function manRestoreZip(f, keyText) {
-  try {
-    if (noZip()) return;
-    const zip = await JSZip.loadAsync(await f.arrayBuffer());
-    if (!zip.file('backup.enc')) {
-      $('msg').textContent = zip.file('backup.json')
-        ? '데이터 백업 파일입니다 — 왼쪽 아래 [데이터 백업·복원]에서 복원하세요.'
-        : '이 프로그램의 백업 파일이 아닙니다.';
-      return;
-    }
-    const r = await bkDecryptZip(zip, f, keyText, 'manual');
-    if (!r) return;
-    if (r.info.kind !== 'manual') {
-      bkMsg('데이터 백업 파일입니다 — 아래 「복원」의 [백업 파일 선택]으로 복원하세요.', true);
-      return;
-    }
-    if ($('bkDlg').open) $('bkDlg').close();
-    const w2 = XLSX.read(new Uint8Array(r.ab), { type: 'array' });
-    if (!isBackupWb(w2)) throw new Error('수기 입력 백업 내용이 아닙니다');
-    applyRestored(backupWbToWork(w2));
-  } catch (e) {
-    console.error(e);
-    if ($('bkDlg').open) bkMsg('복원하지 못했습니다: ' + (e.message || e), true);
-    else $('msg').textContent = '백업 파일을 불러오지 못했습니다: ' + (e.message || e);
-  }
+// 예전 수기 백업 내용(엑셀 파일의 바이트) → 지금 수기 입력 기안에 불러옴. 「데이터 백업·복원」 창(24 bkRestore)과 끌어다 놓기에서 부름
+function manRestoreBuf(ab) {
+  const w2 = XLSX.read(new Uint8Array(ab), { type: 'array' });
+  if (!isBackupWb(w2)) throw new Error('수기 입력 백업 내용이 아닙니다');
+  if ($('bkDlg').open) $('bkDlg').close();
+  applyRestored(backupWbToWork(w2));
 }
 const isBackupWb = wbk => wbk.SheetNames.includes(BK_INFO) && wbk.SheetNames.includes(BK_ROS);
 function backupWbToWork(wbk) {
@@ -10561,11 +10203,6 @@ function applyRestored(w) {
   render();
   $('msg').textContent = `백업 파일을 불러왔습니다 · 명부 ${work.roster.length}명 · ${months}개월 수업`;
 }
-$('eRestore').addEventListener('click', () => $('eFile').click());
-$('eFile').addEventListener('change', e => {
-  if (e.target.files[0]) loadFiles(e.target.files);
-  e.target.value = '';
-});
 function restoreWork(f) {
   const r = new FileReader();
   r.onload = () => {
@@ -10581,198 +10218,10 @@ function restoreWork(f) {
       alert('이 프로그램의 백업 파일이 아닙니다.');
       return;
     }
+    if ($('bkDlg').open) $('bkDlg').close();
     applyRestored(w);
   };
   r.readAsText(f);
-}
-
-/* --- 기존 엑셀에서 가져오기 --- */
-function importExcelFile(f) {
-  if (!/\.(xlsx|xls|xlsm)$/i.test(f.name)) {
-    $('msg').textContent = '엑셀 파일(.xlsx, .xlsm, .xls)만 가져올 수 있습니다.';
-    return;
-  }
-  const r = new FileReader();
-  r.onload = ev => {
-    let w2;
-    try {
-      w2 = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-    } catch (err) {
-      $('msg').textContent = '파일을 읽지 못했습니다.';
-      return;
-    }
-    if (isPayTemplate(w2)) {
-      setPayTemplate(ev.target.result, f.name, w2, true);
-      return;
-    }
-    if (isBackupWb(w2)) {
-      applyRestored(backupWbToWork(w2));
-      return;
-    }
-    importFromWb(w2, f.name);
-  };
-  r.readAsArrayBuffer(f);
-}
-function importFromWb(wbk, fname) {
-  const rowsOf = n => XLSX.utils.sheet_to_json(wbk.Sheets[n], { header: 1, raw: false, defval: '' });
-  const all = wbk.SheetNames.map(n => ({ n, rows: rowsOf(n) }));
-  const daysS = all.find(s => findDaysHeader(s.rows) >= 0);
-  const infoS = all.find(s => s !== daysS && findInfoHeader(s.rows) >= 0);
-  if (!daysS && !infoS) {
-    alert('이 파일에서 「강사 정보」나 「월별 수업 일수」 시트를 찾지 못했습니다.');
-    return;
-  }
-
-  const people = [];
-  if (infoS) {
-    const hi = findInfoHeader(infoS.rows),
-      t = T(infoS.rows[hi]);
-    const fi = re => t.findIndex(c => re.test(c));
-    const iN = t.indexOf('강사명'),
-      iTel = fi(/연락처|전화|핸드폰|휴대/),
-      iJ = fi(/주민/),
-      iB = fi(/은행/),
-      iA = fi(/계좌/),
-      iAd = fi(/주소/);
-    const lastHead = t.reduce((a, c, k) => (c ? k : a), 0);
-    for (let i = hi + 1; i < infoS.rows.length; i++) {
-      const r = infoS.rows[i];
-      if (!/^\d+$/.test(String(r[0]).trim())) {
-        if (people.length) break;
-        continue;
-      }
-      const name = exactName(r[iN]);
-      if (!hasName(name)) continue;
-      let addr = iAd >= 0 ? exactName(r[iAd]) : '';
-      if (!addr) {
-        // 표 오른쪽 원본 칸(이름·주민번호·연락처·은행·계좌·주소)의 마지막 칸
-        const j = r.findIndex((c, k) => k > lastHead && exactName(c) === name);
-        if (j >= 0) {
-          const tail = r
-            .slice(j + 1)
-            .map(exactName)
-            .filter(Boolean);
-          const last = tail[tail.length - 1] || '';
-          if (/[가-힣]/.test(last) && /\d/.test(last) && last.length > 8) addr = last.replace(/\s*\r?\n\s*/g, ' ');
-        }
-      }
-      people.push({
-        name,
-        tel: iTel >= 0 ? exactName(r[iTel]) : '',
-        jumin: iJ >= 0 ? String(r[iJ]).replace(/[^\d]/g, '') : '',
-        bank: iB >= 0 ? exactName(r[iB]) : '',
-        acct: iA >= 0 ? exactName(r[iA]) : '',
-        addr
-      });
-    }
-  }
-  const les = [];
-  let mainLabel = null;
-  if (daysS) {
-    const hi = findDaysHeader(daysS.rows),
-      head = T(daysS.rows[hi]);
-    const iTot1 = head.findIndex(c => c.startsWith('총액')),
-      mainEnd = iTot1 >= 0 ? iTot1 : 8;
-    const iSub = head.findIndex((c, k) => k > mainEnd && c === '보조강사');
-    const subEnd = iSub > 0 ? head.findIndex((c, k) => k > iSub && c.startsWith('총액')) : -1;
-    const fin = (nm, a, b) => {
-      for (let k = a; k <= b; k++) if (head[k] === nm) return k;
-      return -1;
-    };
-    const iN = mainNameIdx(head),
-      g = (r, k) => (k >= 0 ? exactName(r[k]) : '');
-    mainLabel = head[iN] === '보조강사' ? '보조강사' : '주강사';
-    const M = {
-      school: fin('학교명', 0, mainEnd),
-      program: fin('프로그램', 0, mainEnd),
-      dates: fin('일자', 0, mainEnd),
-      time: fin('시간', 0, mainEnd),
-      amt: fin('금액', 0, mainEnd),
-      cha: fin('차수', 0, mainEnd)
-    };
-    const S = subEnd > iSub ? { dates: fin('일자', iSub, subEnd), time: fin('시간', iSub, subEnd), amt: fin('금액', iSub, subEnd) } : null;
-    for (let i = hi + 1; i < daysS.rows.length; i++) {
-      const r = daysS.rows[i],
-        first = String(r[0]).trim();
-      if (!/^\d+$/.test(first)) {
-        if (first === '합계' || les.length) break;
-        continue;
-      }
-      if (!hasName(r[iN])) continue;
-      const dates = g(r, M.dates),
-        time = g(r, M.time),
-        nD = dateList(dates).length,
-        cha = toNum(g(r, M.cha));
-      const per0 = nD && cha && Number.isInteger(cha / nD) ? cha / nD : 0;
-      const o = {
-        name: exactName(r[iN]),
-        school: g(r, M.school),
-        program: g(r, M.program),
-        dates,
-        time,
-        amt: String(toNum(g(r, M.amt)) || ''),
-        per: per0 && per0 !== derivePer(time) ? String(per0) : '',
-        sName: '',
-        sDates: '',
-        sTime: '',
-        sAmt: ''
-      };
-      if (S && hasName(r[iSub])) {
-        o.sName = exactName(r[iSub]);
-        const sd = g(r, S.dates),
-          st = g(r, S.time);
-        o.sDates = sd && sd !== dates ? sd : '';
-        o.sTime = st && st !== time ? st : '';
-        o.sAmt = String(toNum(g(r, S.amt)) || '');
-      }
-      les.push(o);
-    }
-  }
-  const hay = fname + ' ' + wbk.SheetNames.join(' ');
-  const mm = hay.match(/(\d{1,2})\s*월/),
-    yy = hay.match(/(20\d\d)/);
-  let { y, m } = ymParts();
-  if (mm && +mm[1] >= 1 && +mm[1] <= 12) m = +mm[1];
-  if (yy) y = +yy[1];
-  const ym = `${y}-${pad2(m)}`,
-    old = (work.lessons[ym] || []).length;
-  if (
-    !confirm(
-      `「${fname}」에서 강사 ${people.length}명, 수업 ${les.length}건을 찾았습니다.\n${y}년 ${m}월 자료로 가져올까요?` +
-        (old && les.length ? `\n(이미 입력된 ${m}월 수업 ${old}건은 이 내용으로 바뀝니다)` : '') +
-        '\n\n연도·월이 다르면 가져온 뒤 위 칸에서 고칠 수 있습니다.'
-    )
-  )
-    return;
-  // 명부: 주민번호가 같으면 그 사람 갱신, 이름이 같고 주민번호가 다르면 동명이인으로 추가
-  let added = 0,
-    updated = 0;
-  people.forEach(pn => {
-    const byJ = pn.jumin ? work.roster.find(r => jkey(r.jumin) === pn.jumin) : null;
-    const same = work.roster.filter(r => exactName(r.name) === pn.name);
-    const ex = byJ || (same.length === 1 && (!pn.jumin || !jkey(same[0].jumin)) ? same[0] : null);
-    if (ex) {
-      ['tel', 'jumin', 'bank', 'acct', 'addr'].forEach(k => {
-        if (pn[k]) ex[k] = pn[k];
-      });
-      updated++;
-    } else {
-      work.roster.push(pn);
-      added++;
-    }
-  });
-  work.roster = work.roster.filter(r => hasName(r.name) || r.jumin || r.acct);
-  if (les.length) {
-    work.ym = ym;
-    work.lessons[ym] = les;
-    if (mainLabel) work.mainLabel = mainLabel;
-  }
-  if (!exactName(work.proj)) work.proj = guessGroup(fname).group || '';
-  saveWork();
-  if (hasLessons()) applyInternal();
-  render();
-  $('msg').textContent =
-    `가져왔습니다 · 명부 추가 ${added}명 / 갱신 ${updated}명 · ${y}년 ${m}월 수업 ${les.length}건 — 이제 이 엑셀 파일 없이 작업할 수 있습니다.`;
 }
 /* =====================================================================
    취득신고 자료: 수업별 한 줄 + 날짜별 ○
@@ -17084,27 +16533,11 @@ function drawStat(H) {
   const top = `<div class="tl st-tl"><div class="tl-h"><b>${base}학년도</b><span class="st-src">${esc(bizName())} · ${KN}</span>
       <span class="st-ysum">합계 <b>${fmtN(sumOf(yRows, y => y.amt))}원</b>${unM ? ` · 미지출 <span class="st-unpaid">${unM}개월</span>` : ''}</span>
       <span class="tl-nav"><button type="button" class="st-lnk" data-smy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-smy="1" aria-label="다음 학년도">${base + 1} ›</button>
-      ${isFee() ? '' : `<details class="st-menu"><summary>사용 현황표</summary><div><button type="button" class="ghost" data-ledger="1">불러오기</button><button type="button" class="ghost" data-ledx="1">내보내기</button><button type="button" class="ghost" data-tomanual="1">기안을 수기 입력에 추가</button></div></details><input type="file" id="ledgerFile" accept=".xlsx,.xlsm,.xls" hidden>`}</span></div>
+      ${isFee() ? '' : `<button type="button" class="ghost st-tomanual" data-tomanual="1" title="처리 현황에만 있는 기안(예전 사용 현황표 기록 등)을 수기 입력 기안으로 만듭니다 — 강사 이름만 명부에 들어갑니다">기안을 수기 입력에 추가</button>`}</span></div>
     <div class="tl-g">${tms.map(scell).join('')}</div></div>`;
 
   let body = '';
-  if (false) {
-    const hist = groups.slice().sort((a, b) => (a.ym < b.ym ? 1 : -1));
-    const rowsY = hist
-      .map(x => {
-        const r = specRowsView(x),
-          sl = specList(x),
-          un = sl.filter(([, sp]) => specUnpaid(sp)).length;
-        return `<tr class="st-link" data-open="${x.ym}"><td><b>${ymText(x.ym)}</b></td><td class="num">${sl.length || '-'}</td><td class="num">${r.length ? new Set(r.map(y => y.name)).size : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.amt)) : '-'}</td><td class="num">${r.length ? fmtN(sumOf(r, y => y.net)) : '-'}</td><td>${un ? `<span class="st-unpaid">미지출 ${un}</span>` : sl.length ? '<span class="ok">완료</span>' : ''}</td></tr>`;
-      })
-      .join('');
-    const all = hist.flatMap(specRowsView);
-    body = hist.length
-      ? `<table class="st"><thead><tr><th>귀속 연월</th><th class="num">기안</th><th class="num">인원</th><th class="num">청구액</th><th class="num">실지급액</th><th>지출</th></tr></thead><tbody>${rowsY}
-      <tr class="sum"><td>합계</td><td></td><td class="num">${new Set(all.map(y => y.name)).size}</td><td class="num">${fmtN(sumOf(all, y => y.amt))}</td><td class="num">${fmtN(sumOf(all, y => y.net))}</td><td></td></tr></tbody></table>
-`
-      : '<div class="st-empty">아직 기록이 없습니다. 각 단계에서 파일을 저장하거나 사용 현황표를 불러오면 쌓입니다.</div>';
-  } else {
+  {
     // 요약 한 줄
     const sum = `<div class="st-kpi">
       <div><small>등록</small><b>${apps.length}<i>건</i></b>${chk ? `<span class="st-unpaid">확인 필요 ${chk}</span>` : ''}</div>
@@ -17801,230 +17234,8 @@ document.addEventListener(
   },
   true
 );
-/* --- 사용 현황표(센터 관리 엑셀) → 월별 지급 이력 --- */
-const ledNum = v => (typeof v === 'number' ? v : toNum(v));
-function ledDate(v) {
-  // 「2026. 8. 24,」「2026-08-24」 날짜 → 'YYYY-MM-DD'
-  if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${pad2(v.getMonth() + 1)}-${pad2(v.getDate())}`;
-  if (typeof v === 'number' && v > 30000 && v < 80000) {
-    const d = new Date(Math.round((v - 25569) * 864e5));
-    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
-  }
-  const m = /(20\d\d)\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/.exec(String(v ?? ''));
-  return m ? `${m[1]}-${pad2(m[2])}-${pad2(m[3])}` : '';
-}
-function ledMonth(v) {
-  // 사용일자: 「3월」, 3, 날짜
-  if (v instanceof Date && !isNaN(v)) return { y: v.getFullYear(), m: v.getMonth() + 1 };
-  const t = String(v ?? ''),
-    d = ledDate(t);
-  if (d) return { y: +d.slice(0, 4), m: +d.slice(5, 7) };
-  const m = /(?:(20\d\d)\s*년\s*)?(\d{1,2})\s*월?$/.exec(t.trim());
-  return m && +m[2] >= 1 && +m[2] <= 12 ? { y: m[1] ? +m[1] : 0, m: +m[2] } : null;
-}
-function ledFind(rows, need) {
-  // 머리글 줄과 열 위치
-  for (let i = 0; i < Math.min(rows.length, 30); i++) {
-    const h = (rows[i] || []).map(c => String(c ?? '').replace(/\s+/g, ''));
-    const idx = {};
-    let ok = true;
-    for (const [k, re] of Object.entries(need)) {
-      const j = h.findIndex(c => re.test(c));
-      if (j < 0 && !/^opt_/.test(k)) {
-        ok = false;
-        break;
-      }
-      idx[k.replace(/^opt_/, '')] = j;
-    }
-    if (ok) return { hi: i, idx };
-  }
-  return null;
-}
-function ledParse(wbk) {
-  let main = null,
-    ins = null;
-  for (const sn of wbk.SheetNames) {
-    const rows = XLSX.utils.sheet_to_json(wbk.Sheets[sn], { header: 1, raw: true, defval: null });
-    if (!main) {
-      const f = ledFind(rows, {
-        use: /^사용일자$/,
-        pay: /^지출일자$/,
-        name: /^세부내용$|^성명$|^강사명$/,
-        amt: /^총합$|^금액$|^청구액$/,
-        opt_role: /^역할$/,
-        opt_kind: /^구분$/,
-        opt_prog: /^프로그램$/,
-        opt_unit: /^단가$/,
-        opt_hrs: /^시간$/,
-        opt_done: /^지출여부$/,
-        opt_note: /^비고$/
-      });
-      if (f) {
-        main = { sn, rows, ...f };
-        continue;
-      }
-    }
-    if (!ins) {
-      const f = ledFind(rows, {
-        use: /^사용일자$/,
-        name: /^이름$|^성명$/,
-        amt: /^총합$|^금액$/,
-        opt_id: /^식별번호$/,
-        opt_pay: /^지출일자$/,
-        opt_done: /^지출여부$/,
-        opt_note: /^비고$/
-      });
-      if (f) ins = { sn, rows, ...f };
-    }
-  }
-  if (!main) throw new Error('사용 현황표 머리글(사용일자·지출일자·세부내용·총합)을 찾지 못했습니다');
-  // 보험료: 같은 달·같은 이름 → 산재·고용 합계, 식별번호 앞 6자리
-  const insMap = new Map(),
-    birth = new Map();
-  let insSkip = 0,
-    insSkipAmt = 0;
-  if (ins) {
-    const hrow = ins.rows[ins.hi].map(c => String(c ?? '').trim()),
-      iRole = hrow.findIndex(x => /^역할$/.test(x));
-    const typeCol = hrow.findIndex((c, j) => j !== ins.idx.name && /^구분$/.test(c) && j > iRole);
-    ins.rows.slice(ins.hi + 1).forEach(r => {
-      const name = hwName(r[ins.idx.name]),
-        mm = ledMonth(r[ins.idx.use]),
-        amt = ledNum(r[ins.idx.amt]);
-      if (!mm || !amt) return;
-      if (!name) {
-        insSkip++;
-        insSkipAmt += amt;
-        return;
-      }
-      const ty = String(typeCol >= 0 ? (r[typeCol] ?? '') : '');
-      const k = mm.m + '|' + name,
-        o = insMap.get(k) || { i: 0, g: 0, pd: '', paid: true, note: '' };
-      if (/고용/.test(ty)) o.g += amt;
-      else o.i += amt;
-      o.pd = o.pd || (ins.idx.pay >= 0 ? ledDate(r[ins.idx.pay]) : '');
-      if (ins.idx.done >= 0) o.paid = o.paid && (r[ins.idx.done] === true || /^(true|o|○|y|예|완료)$/i.test(String(r[ins.idx.done] ?? '').trim()));
-      if (!o.note && ins.idx.note >= 0) o.note = String(r[ins.idx.note] ?? '').trim();
-      insMap.set(k, o);
-      const id = String(ins.idx.id >= 0 ? (r[ins.idx.id] ?? '') : '').replace(/\D/g, '');
-      if (id.length >= 6 && !birth.has(name)) birth.set(name, id.length === 12 ? '0' + id.slice(0, 5) : id.slice(0, 6));
-    });
-  }
-  const X = main.idx,
-    list = [];
-  let skip = 0;
-  main.rows.slice(main.hi + 1).forEach(r => {
-    const name = hwName(r[X.name]),
-      amt = ledNum(r[X.amt]),
-      mm = ledMonth(r[X.use]);
-    if (!name || !amt || !mm) {
-      if (name && (amt || mm)) skip++;
-      return;
-    } // 소계 줄 등은 조용히 건너뜀
-    const pd = ledDate(r[X.pay]);
-    const done = X.done >= 0 ? r[X.done] === true || /^(true|o|○|y|예|완료)$/i.test(String(r[X.done] ?? '').trim()) : !!pd;
-    list.push({
-      name,
-      amt,
-      m: mm.m,
-      y: mm.y,
-      pd,
-      done,
-      role: X.role >= 0 ? String(r[X.role] ?? '').trim() : '',
-      kind: X.kind >= 0 ? String(r[X.kind] ?? '').trim() : '',
-      prog: X.prog >= 0 ? String(r[X.prog] ?? '').trim() : '',
-      note: X.note >= 0 ? String(r[X.note] ?? '').trim() : '',
-      unit: X.unit >= 0 ? ledNum(r[X.unit]) : 0,
-      hrs: X.hrs >= 0 ? ledNum(r[X.hrs]) : 0
-    });
-  });
-  if (!list.length) throw new Error('사용 현황표에서 지급 줄을 찾지 못했습니다');
-  // 연도: 사용일자에 없으면 지출일자 연도(지출 월이 사용 월보다 앞이면 다음 해에 지급한 것), 그것도 없으면 가장 많은 연도
-  const yc = {};
-  list.forEach(x => {
-    if (x.pd) {
-      const y = +x.pd.slice(0, 4) - (+x.pd.slice(5, 7) < x.m ? 1 : 0);
-      x.y = x.y || y;
-      yc[y] = (yc[y] || 0) + 1;
-    }
-  });
-  const yDef = +Object.keys(yc).sort((a, b) => yc[b] - yc[a])[0] || new Date().getFullYear();
-  list.forEach(x => {
-    if (!x.y) x.y = yDef;
-    x.ym = `${x.y}-${pad2(x.m)}`;
-  });
-  // 달 → (비고·지출일자·지출여부·이름) 한 줄
-  const months = {};
-  list.forEach(x => {
-    const M = months[x.ym] || (months[x.ym] = new Map()),
-      k = [x.note, x.pd, x.done ? 1 : 0, x.name].join('|');
-    const o = M.get(k) || {
-      name: x.name,
-      pd: x.pd,
-      done: x.done,
-      note: x.note,
-      amt: 0,
-      roles: new Set(),
-      progs: new Set(),
-      kinds: new Set(),
-      lines: []
-    };
-    o.amt += x.amt;
-    if (x.role) o.roles.add(x.role);
-    if (x.prog) o.progs.add(x.prog);
-    if (x.kind) o.kinds.add(x.kind);
-    o.lines.push({ role: x.role, kind: x.kind, prog: x.prog, unit: x.unit, hrs: x.hrs, amt: x.amt });
-    M.set(k, o);
-  });
-  const out = {};
-  Object.entries(months).forEach(([ym, M]) => {
-    const m = +ym.slice(5),
-      used = new Set();
-    out[ym] = [...M.values()]
-      .sort((a, b) => ((a.pd || '9') < (b.pd || '9') ? -1 : (a.pd || '9') > (b.pd || '9') ? 1 : a.name.localeCompare(b.name, 'ko')))
-      .map(o => {
-        const t = otherTax(o.amt),
-          ik = m + '|' + o.name,
-          I = (!used.has(ik) && insMap.get(ik)) || { i: 0, g: 0 };
-        used.add(ik);
-        const insX = I.i || I.g ? { insPd: I.pd || '', insPaid: !!I.paid, insNote: I.note || '' } : {};
-        return {
-          ...insX,
-          name: o.name,
-          jumin: birth.get(o.name) || '',
-          kind: [...o.roles].join('·'),
-          amt: o.amt,
-          it: t.it,
-          lt: t.lt,
-          ins1: I.i,
-          ins2: I.g,
-          net: o.amt - t.it - t.lt - I.i - I.g,
-          bank: '',
-          acct: '',
-          detail: o.lines
-            .map(l => `${l.role ? l.role + ' ' : ''}${l.prog}${l.unit && l.hrs ? ` ${fmtN(l.unit)}원×${l.hrs}시간` : ''} = ${fmtN(l.amt)}원`)
-            .join('\n'),
-          payDate: o.pd,
-          paid: o.done,
-          prog: [...o.progs].join(', '),
-          place: o.note,
-          kindPlace: [...o.kinds].join(', '),
-          lines: o.lines
-        };
-      });
-  });
-  return {
-    months: out,
-    n: list.length,
-    people: new Set(list.map(x => x.name)).size,
-    total: list.reduce((a, x) => a + x.amt, 0),
-    skip,
-    insSkip,
-    insSkipAmt,
-    insSheet: ins ? ins.sn : ''
-  };
-}
-// 사용 현황표 명세 하나를 비고(기안)별로 나눔
+/* --- 처리 현황 동작(누르기 · 바꾸기). 사용 현황표 불러오기 · 내보내기는 2026-12-22에 없앰 — 예전에 들어온 기록(src 'ledger')을 보여 주는 표만 남김 --- */
+// 사용 현황표 기록: 장소(기안)별로 나눔 / 표
 function ledSplit(sp) {
   const by = new Map();
   (sp.rows || []).forEach(r => {
@@ -18066,85 +17277,7 @@ function ledgerTable(sp, KN, ga, gk) {
     `</tbody></table></div>`
   );
 }
-async function ledgerImport(file) {
-  const msg = $('msg');
-  try {
-    if (typeof XLSX === 'undefined') throw new Error('엑셀 라이브러리를 불러오지 못했습니다');
-    const L = ledParse(XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true }));
-    const H = await histLoad(),
-      yms = Object.keys(L.months).sort();
-    const AL = gianAlias();
-    const split = {};
-    yms.forEach(ym => {
-      // 비고별로 나누고, 합친 이름이 있으면 그 기안으로 묶음(줄의 비고는 원래대로 둠)
-      const MV = (H.rowMove || {})[biz] || {};
-      const m = new Map();
-      ledSplit({ rows: L.months[ym] }).forEach(([k, sp]) =>
-        sp.rows.forEach(r => {
-          // 처리 현황에서 옮긴 줄은 옮긴 기안으로, 아니면 합친 이름(별칭) 기안으로
-          const k2 = MV[`${ym}|${exactName(r.name)}|${r.place || k}`] || AL[k] || k;
-          if (m.has(k2)) m.get(k2).rows.push(r);
-          else m.set(k2, { ...sp, rows: [r] });
-        })
-      );
-      split[ym] = [...m.entries()];
-    });
-    const own = [];
-    yms.forEach(ym => {
-      const g = H.groups[histKey(biz, 'lec', ym)];
-      if (g)
-        split[ym].forEach(([k]) => {
-          const sp = g.specs[k];
-          if (sp && !sp.src) own.push(`${ymText(ym)} ${k}`);
-        });
-    });
-    const nG = new Set(yms.flatMap(ym => split[ym].map(([k]) => k))).size;
-    if (
-      !confirm(
-        `사용 현황표 「${file.name}」\n${yms.map(ymText).join(', ')} · ${L.n}줄 · ${L.people}명 · ${fmtN(L.total)}원 · 비고(기안) ${nG}개${L.insSheet ? `\n보험료: 「${L.insSheet}」 시트` : '\n보험료 시트 없음(산재·고용 0원)'}\n\n${bizName()} 강사료 월별 지급 이력에 지급 명세로 넣을까요? (전에 불러온 사용 현황표 명세는 새로 바뀝니다)` +
-          (own.length
-            ? `\n\n※ 프로그램에서 저장한 같은 이름의 기안 명세가 있습니다: ${own.join(', ')}\n[확인]을 누르면 사용 현황표 명세로 바뀝니다(저장한 파일 기록은 그대로).`
-            : '')
-      )
-    )
-      return;
-    const at = new Date().toISOString();
-    Object.values(H.groups).forEach(g => {
-      if (g.biz === biz && g.part === 'lec')
-        Object.keys(g.specs).forEach(k => {
-          if (g.specs[k].src === 'ledger') delete g.specs[k];
-        });
-    });
-    yms.forEach(ym => {
-      const key = histKey(biz, 'lec', ym),
-        g = H.groups[key] || (H.groups[key] = { biz, part: 'lec', ym, specs: {}, files: [] });
-      split[ym].forEach(([k, sp]) => {
-        g.specs[k] = { at, src: 'ledger', file: file.name, rows: sp.rows };
-      });
-      g.updated = at;
-    });
-    Object.keys(H.groups).forEach(k => {
-      const g = H.groups[k];
-      if (!Object.keys(g.specs).length && !g.files.length) delete H.groups[k];
-    });
-    await histSave();
-    statYm = yms[yms.length - 1];
-    statOpen = '';
-    statTab = 'month';
-    render();
-    msg.style.color = '';
-    msg.textContent =
-      `사용 현황표를 반영했습니다 · ${yms.length}개월 · 기안 ${nG}개 · ${L.n}줄 · ${L.people}명 · ${fmtN(L.total)}원` +
-      (L.skip ? ` · 금액·사용일자가 없어 뺀 줄 ${L.skip}개` : '') +
-      (L.insSkip ? ` · 보험료 시트에서 이름이 없는 ${L.insSkip}줄(${fmtN(L.insSkipAmt)}원)은 사람에 붙이지 못해 뺌` : '');
-  } catch (e) {
-    console.error(e);
-    msg.style.color = '#dc2626';
-    msg.textContent = '사용 현황표를 읽지 못했습니다: ' + (e.message || e);
-  }
-}
-// 쌓인 기록 → 센터 「사용 현황표」 양식 엑셀(시트 「강사료_지차체」 · 「강사보험료」, 머리글·서식·합계 수식 그대로)
-// gs = 내보낼 달 기록(강사료). 연번 = 학년도 달 순서(3월 1 … 2월 12)
+/* --- [이 달 명세 엑셀 저장](강사료): 센터 사용 현황표 양식으로 그 달 명세 + 공제 내역 시트 --- */
 const ledNo = ym => ((+ym.slice(5) - 3 + 12) % 12) + 1;
 function ledgerRowsOf(gs) {
   const L = [],
@@ -18423,34 +17556,13 @@ async function ledgerBook(gs, dedG) {
   }
   return { buf: await wbx.xlsx.writeBuffer(), nL: L.length, nI: I.length };
 }
-async function ledgerExport() {
-  const H = await histLoad();
-  const gs = Object.values(H.groups)
-    .filter(g => g.biz === biz && g.part === 'lec' && Object.keys(g.specs).length)
-    .sort((a, b) => (a.ym < b.ym ? -1 : 1));
-  if (!gs.length) {
-    alert('내보낼 지급 명세가 없습니다.');
-    return;
-  }
-  if (typeof ExcelJS === 'undefined') {
-    alert('엑셀 라이브러리를 불러오지 못했습니다.');
-    return;
-  }
-  const { buf, nL, nI } = await ledgerBook(gs),
-    y = gs[gs.length - 1].ym.slice(0, 4);
-  startDownload(new Blob([buf], { type: XLSX_MIME }), `강사료_사용현황표_${bizName()}_${y}_${bkDay()}.xlsx`);
-  showMsg(`사용 현황표로 내보냈습니다 · ${gs.length}개월 · 강사료 ${nL}줄 · 보험료 ${nI}줄 — [다운로드] 폴더(Ctrl+J)`);
-}
+/* --- 처리 현황: 바꾸기(달 · 지출 표시 · 재지급 구분 · 줄 옮기기) --- */
 $('paper').addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'stYm') {
     statYm = t.value;
     statOpen = '';
     render();
-    return;
-  }
-  if (t.id === 'ledgerFile' && t.files[0]) {
-    ledgerImport(t.files[0]);
     return;
   }
   if (mode !== 'stat') return;
@@ -18560,22 +17672,8 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     render();
     return;
   }
-  const mn = t.closest('details.st-menu');
-  if (mn) mn.open = false;
-  if (t.dataset.ledger) {
-    $('ledgerFile').value = '';
-    $('ledgerFile').click();
-    return;
-  }
   if (t.dataset.tomanual) {
     histToManual();
-    return;
-  }
-  if (t.dataset.ledx) {
-    ledgerExport().catch(err => {
-      console.error(err);
-      alert('내보내지 못했습니다: ' + (err.message || err));
-    });
     return;
   }
   const H = await histLoad(),
@@ -18842,7 +17940,7 @@ function draftsPersist() {
   draftTimer = setTimeout(() => idb.set('drafts', { cur: draftCur, list: drafts.map(({ sig, ...d }) => d) }).catch(e => console.error(e)), 500);
 }
 function draftSnap() {
-  return { ex: [...excluded], lo: [...linkedOff], fo: [...forcedOn], note: noteMemo, titleUser, fname: $('fname').value };
+  return { ex: [...excluded], lo: [...linkedOff], fo: [...forcedOn], note: noteMemo, titleUser };
 }
 function draftTrack() {
   // render 때 지금 기안의 검토 상태를 기억
@@ -18886,7 +17984,6 @@ function applyLoadedWb(w2, fname, st) {
   srcHwp = false;
   lastSig = '';
   setAutoFname(cleanFname(fname.replace(/\.(xlsx|xlsm|xls)$/i, '')));
-  if (typeof st.fname === 'string') $('fname').value = st.fname;
   $('sheet').innerHTML = wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join('');
   let p = pickSheet(mode);
   if (!p && (mode === 'info' || mode === 'days')) {
@@ -19099,7 +18196,7 @@ function draftBar() {
         : ''
     }</div>
     <span class="gs-cnt">사용 중 ${act.length}${arch.length ? ` · 보관 ${arch.length}` : ''}</span>
-    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).<br>기안 이름을 사용 현황표의 비고와 같게 하면 처리 현황에서 같은 기안으로 이어집니다.</span></span>
+    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).</span></span>
     <button type="button" class="ghost gadd" id="${mode === 'edit' ? 'wAdd' : 'gianAdd'}" title="${mode === 'edit' ? '새 수기 입력 기안' : '강사료 엑셀 파일로 기안 추가'}">기안 추가</button>
     <span class="sr-sp"></span><div class="sr"><input type="search" id="srQ" placeholder="강사·학교·기관 검색" value="${eAttr(srQ)}" autocomplete="off" aria-label="강사·학교·기관 검색">${srOpen && srQ.trim() ? srDrop() : ''}</div>`;
   if (barPatch(bar, html)) return; // 검색칸에 입력 중이면 칸은 두고 목록만 바꿈 (칸을 다시 만들면 한글 조합이 끊겨 자모가 따로 들어감)
@@ -19203,7 +18300,7 @@ async function histRenameGian(from, to) {
 async function gianRename(name) {
   const e = gianEntries().find(x => x.name === name);
   if (!e) return;
-  const v = prompt('기안 이름 (사용 현황표의 비고와 같게 하면 같은 기안으로 이어집니다)', name);
+  const v = prompt('기안 이름', name);
   if (!v || !v.trim() || v.trim() === name) return;
   const nv = v.trim();
   if (
@@ -20991,7 +20088,7 @@ function bkSkip(k) {
 } // 백업·자동 저장 대상에서 뺄 IndexedDB 키
 function bkLsKey(k) {
   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
-  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|hwOutParts|hwOutSig|hwOutFmt|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|regLec|regFee|insRatePct|pickSave)(_aisw)?$/.test(
+  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|hwOutParts|hwOutSig|hwOutFmt|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|stampOn|stamps)(_aisw)?$/.test(
     k
   );
 }
@@ -21232,16 +20329,10 @@ async function bkKeyRender() {
   $('bkKeyView').hidden = !raw;
   $('bkKeyFile').hidden = !raw;
   $('bkKeyDel').hidden = !kt;
-  bkHintSet();
   $('bkNote').textContent = raw
     ? '백업 파일은 백업 키로 암호화됩니다. 백업 키는 백업 파일과 다른 곳에 따로 보관하세요.'
     : '개인식별번호·계좌번호가 들어 있는 파일입니다. 보관에 유의하세요.';
   return kid;
-}
-// 수기 입력 화면의 백업 안내 글
-function bkHintSet() {
-  const e = $('eBkHint');
-  if (e) e.textContent = bkKeyBytes(bkKeyText()) ? '백업 파일은 백업 키로 암호화됩니다' : '백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관';
 }
 function bkKeyBox(kt, kid, fresh) {
   const box = $('bkKeyShow');
@@ -21371,7 +20462,6 @@ $('bkAskOk').addEventListener('click', async () => {
       bkMsg('백업 키를 저장하지 못했습니다: ' + (e.message || e), true);
     }
   } else if (bkAskMode === 'restore' && bkPend) bkRestore(bkPend, t);
-  else if (bkAskMode === 'manual' && bkPend) manRestoreZip(bkPend, t);
 });
 function bkShow(warn) {
   const c = bkCfg(),
@@ -21461,27 +20551,9 @@ $('bkNow').addEventListener('click', async () => {
     const blob = await bkMake(),
       d = new Date(),
       name = `강사료시스템_백업_${bkDay(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}.zip`;
-    let how = 'dl';
-    if (canPick && $('pick').checked) {
-      try {
-        const fh = await window.showSaveFilePicker({
-          suggestedName: name,
-          types: [{ description: '백업 파일', accept: { 'application/zip': ['.zip'] } }]
-        });
-        const w = await fh.createWritable();
-        await w.write(blob);
-        await w.close();
-        how = 'pick';
-      } catch (e) {
-        if (e && e.name === 'AbortError') {
-          bkMsg('백업을 취소했습니다.');
-          return;
-        }
-      }
-    }
-    if (how === 'dl') startDownload(blob, name);
+    startDownload(blob, name);
     bkDone();
-    bkMsg(`「${name}」(으)로 저장했습니다${how === 'dl' ? ' — [다운로드] 폴더(Ctrl+J)' : ''}.`);
+    bkMsg(`「${name}」(으)로 저장했습니다 — [다운로드] 폴더(Ctrl+J).`);
   } catch (e) {
     console.error(e);
     bkMsg('백업하지 못했습니다: ' + (e.message || e), true);
@@ -21541,12 +20613,15 @@ $('bkFile').addEventListener('change', () => {
 async function bkRestore(f, keyText) {
   const over = document.querySelector('input[name=bkHow]:checked').value === 'over';
   try {
+    // 예전 「수기 입력 › 백업」 파일: 엑셀 · JSON은 그대로, 암호화 묶음은 풀어서 지금 수기 입력 기안에 불러옴(14)
+    if (/\.json$/i.test(f.name)) return restoreWork(f);
+    if (/\.(xlsx|xlsm|xls)$/i.test(f.name)) return manRestoreBuf(await f.arrayBuffer());
     if (noZip()) return;
     let zip = await JSZip.loadAsync(await f.arrayBuffer());
     if (zip.file('backup.enc')) {
       const r = await bkDecryptZip(zip, f, keyText, 'restore');
       if (!r) return;
-      if (r.info.kind === 'manual') throw new Error('수기 입력 백업 파일입니다 — 「수기 입력」의 [복원]으로 불러오세요');
+      if (r.info.kind === 'manual') return manRestoreBuf(r.ab);
       zip = await JSZip.loadAsync(r.ab);
     }
     const jf = zip.file('backup.json');
@@ -21696,7 +20771,6 @@ async function bkRestore(f, keyText) {
   }
 }
 bkShow();
-bkHintSet();
 setTimeout(() => {
   const c = bkCfg();
   if (c.mode === 'daily') bkAuto();

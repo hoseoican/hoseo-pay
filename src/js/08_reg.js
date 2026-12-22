@@ -21,23 +21,40 @@ function otherTax(amt) {
   const it = rdown10(inc * 0.2);
   return { inc, it, lt: rdown10(it * 0.1) };
 }
-/* 직접 입력: 강사료(기타소득세+산재+고용) / 자문료(기타소득세만) — 이름·주민번호·청구액 */
-const REG_KINDS = {
-  lec: { label: '강사료', store: 'regLec', tbl: 'regLecTbl', box: 'regLecBox', use: 'regUseLec', ins: true },
-  fee: { label: '자문료', store: 'regFee', tbl: 'regFeeTbl', box: 'regFeeBox', use: 'regUseFee', ins: false }
-};
-const regData = {};
+/* 자문료 직접 입력(인력 등록 파일에만 덧붙임): 이름 · 개인식별번호 · 청구액
+   - 이 PC에만, PC 자료 잠금 안(IndexedDB 'regFee')에 저장. 예전 자리(localStorage 'regFee')에 있던 내용은 처음 한 번 옮기고 지움
+   - 강사료 직접 입력 표는 2026-12-22에 없앰(강사료는 자료 등록에 넣으면 모든 서류에 들어감) — 예전 표에 남은 내용은 한 번 알리고 지움(regLecGone) */
 const blankReg = () => ({ n: '', j: '', a: '' });
-Object.entries(REG_KINDS).forEach(([k, K]) => {
+let regFee = [blankReg()];
+const saveRegFee = () => idb.set('regFee', regFee).catch(e => console.error(e));
+(async () => {
+  let v = await idb.get('regFee').catch(() => null);
+  if (!Array.isArray(v)) {
+    try {
+      v = JSON.parse(lsGet('regFee', '[]')) || [];
+    } catch (e) {
+      v = [];
+    }
+    if (Array.isArray(v) && v.length) await idb.set('regFee', v);
+  }
+  lsDel('regFee');
+  regFee = Array.isArray(v) && v.length ? v : [blankReg()];
+  drawRegFee();
+  if (mode === 'reg' && isFee()) render();
+})();
+// 예전 「강사료 수기 입력」 표에 남은 내용: 이름 · 금액을 한 번 알리고 이 PC에서 지움(개인식별번호가 잠금 없이 남아 있던 자리)
+function regLecGone() {
   let v = [];
   try {
-    v = JSON.parse(lsGet(K.store, '[]')) || [];
-  } catch (e) {
-    v = [];
-  }
-  regData[k] = Array.isArray(v) && v.length ? v : [blankReg()];
-});
-const saveReg = k => lsSet(REG_KINDS[k].store, JSON.stringify(regData[k]));
+    v = JSON.parse(lsGet('regLec', '[]')) || [];
+  } catch (e) {}
+  const rows = (Array.isArray(v) ? v : []).filter(r => r && exactName(r.n) && toNum(r.a) > 0);
+  lsDel('regLec');
+  if (rows.length)
+    alert(
+      `인력 등록 화면의 「강사료 수기 입력」 표가 없어졌습니다.\n이 PC의 그 표에 ${rows.length}명이 남아 있었습니다: ${rows.map(r => `${exactName(r.n)} ${fmtN(toNum(r.a))}원`).join(', ')}\n\n이 사람들은 이제 인력 등록 파일에 들어가지 않습니다. 필요하면 자료 등록(수기 입력)에 넣어 주세요.\n이 PC에 남아 있던 그 표의 내용(개인식별번호 포함)은 지웠습니다.`
+    );
+}
 const qattr = v => esc(v).replace(/"/g, '&quot;');
 // 공제 계산: 기타소득세(소득세·지방소득세) + (강사료면) 산재·고용 근로자 부담분
 function regCalc(amt, withIns) {
@@ -51,51 +68,48 @@ const regDetail = (f, withIns) => {
   const won = fmtN;
   return `소득세 ${won(f.it)} + 지방소득세 ${won(f.lt)}` + (withIns ? ` + 산재 ${won(f.ins)} + 고용 ${won(f.emp)}` : '');
 };
-function drawReg(k) {
-  const K = REG_KINDS[k],
-    t = $(K.tbl);
+function drawRegFee() {
+  const t = $('regFeeTbl');
   t.classList.toggle('sec', $('regMask').checked);
-  t.innerHTML = `<thead><tr><th style="width:40px">순번</th><th style="width:110px">이름</th><th style="width:150px">주민등록번호</th><th style="width:110px">청구액</th><th style="width:150px">공제 → 실지급</th><th style="width:40px">삭제</th></tr></thead>
-    <tbody>${regData[k]
+  t.innerHTML = `<thead><tr><th scope="col" style="width:40px">순번</th><th scope="col" style="width:110px">이름</th><th scope="col" style="width:150px">개인식별번호</th><th scope="col" style="width:110px">청구액</th><th scope="col" style="width:150px">공제 → 실지급</th><th scope="col" style="width:50px">삭제</th></tr></thead>
+    <tbody>${regFee
       .map(
         (r, i) => `<tr><td class="c">${i + 1}</td>
-      <td><input data-i="${i}" data-k="n" value="${qattr(r.n)}" placeholder="이름"></td>
-      <td><input class="secret" data-i="${i}" data-k="j" value="${qattr(r.j)}" placeholder="000000-0000000"></td>
-      <td><input data-i="${i}" data-k="a" value="${qattr(r.a)}" style="text-align:right" placeholder="0"></td>
+      <td><input data-i="${i}" data-k="n" value="${qattr(r.n)}" placeholder="이름" aria-label="${i + 1}번 이름" autocomplete="off"></td>
+      <td><input class="secret" data-i="${i}" data-k="j" value="${qattr(r.j)}" placeholder="000000-0000000" aria-label="${i + 1}번 개인식별번호" autocomplete="off"></td>
+      <td><input data-i="${i}" data-k="a" value="${qattr(r.a)}" style="text-align:right" placeholder="0" inputmode="numeric" aria-label="${i + 1}번 청구액" autocomplete="off"></td>
       <td class="calc" data-calc="${i}"></td>
       <td class="c"><button type="button" data-del="${i}">삭제</button></td></tr>`
       )
       .join('')}</tbody>`;
-  updRegCalc(k);
+  updRegFeeCalc();
 }
-function updRegCalc(k) {
-  const K = REG_KINDS[k],
-    won = n => Number(n).toLocaleString('ko-KR');
-  $(K.tbl)
+function updRegFeeCalc() {
+  $('regFeeTbl')
     .querySelectorAll('td[data-calc]')
     .forEach(td => {
-      const r = regData[k][+td.dataset.calc],
+      const r = regFee[+td.dataset.calc],
         amt = toNum(r && r.a);
       if (!amt) {
         td.textContent = '';
         td.title = '';
         return;
       }
-      const f = regCalc(amt, K.ins);
-      td.textContent = `${won(f.ded)} → ${won(amt - f.ded)}`;
-      td.title = regDetail(f, K.ins);
+      const f = regCalc(amt, false);
+      td.textContent = `${fmtN(f.ded)} → ${fmtN(amt - f.ded)}`;
+      td.title = regDetail(f, false);
       const j = String(r.j || '').replace(/[^\d]/g, '');
       td.style.color = j && j.length !== 13 ? '#dc2626' : '';
     });
 }
-Object.entries(REG_KINDS).forEach(([k, K]) => {
-  const t = $(K.tbl);
+(() => {
+  const t = $('regFeeTbl');
   t.addEventListener('input', e => {
     const el = e.target;
     if (!el.dataset.k) return;
-    regData[k][+el.dataset.i][el.dataset.k] = el.value;
-    saveReg(k);
-    updRegCalc(k);
+    regFee[+el.dataset.i][el.dataset.k] = el.value;
+    saveRegFee();
+    updRegFeeCalc();
     render();
   });
   // 엑셀에서 여러 칸·여러 줄 붙여넣기
@@ -113,49 +127,47 @@ Object.entries(REG_KINDS).forEach(([k, K]) => {
       .filter(l => l.trim())
       .forEach((ln, d) => {
         const i = +el.dataset.i + d;
-        if (!regData[k][i]) regData[k][i] = blankReg();
+        if (!regFee[i]) regFee[i] = blankReg();
         ln.split('\t').forEach((v, c) => {
           const kk = keys[k0 + c];
-          if (kk) regData[k][i][kk] = v.trim();
+          if (kk) regFee[i][kk] = v.trim();
         });
       });
-    saveReg(k);
-    drawReg(k);
+    saveRegFee();
+    drawRegFee();
     render();
   });
   t.addEventListener('click', e => {
     const b = e.target.closest('button[data-del]');
     if (!b) return;
-    regData[k].splice(+b.dataset.del, 1);
-    if (!regData[k].length) regData[k].push(blankReg());
-    saveReg(k);
-    drawReg(k);
+    const r = regFee[+b.dataset.del];
+    if (r && (exactName(r.n) || toNum(r.a)) && !confirm(`${exactName(r.n) || '이 줄'}을(를) 자문료 직접 입력에서 지울까요?`)) return;
+    regFee.splice(+b.dataset.del, 1);
+    if (!regFee.length) regFee.push(blankReg());
+    saveRegFee();
+    drawRegFee();
     render();
   });
-  $(K.use).addEventListener('change', render);
-  drawReg(k);
-});
+  drawRegFee();
+})();
 document.querySelectorAll('button[data-reg]').forEach(b =>
   b.addEventListener('click', () => {
-    const k = b.dataset.reg,
-      K = REG_KINDS[k];
-    if (b.dataset.act === 'add') {
-      regData[k].push(blankReg());
-      saveReg(k);
-      drawReg(k);
-      const ins = $(K.tbl).querySelectorAll('input[data-k="n"]');
+    if (b.dataset.reg === 'add') {
+      regFee.push(blankReg());
+      saveRegFee();
+      drawRegFee();
+      const ins = $('regFeeTbl').querySelectorAll('input[data-k="n"]');
       ins[ins.length - 1].focus();
     } else {
-      if (!confirm(`${K.label} 입력 내용을 모두 지울까요?`)) return;
-      regData[k] = [blankReg()];
-      saveReg(k);
-      drawReg(k);
+      if (!confirm('자문료 직접 입력 내용을 모두 지울까요?')) return;
+      regFee = [blankReg()];
+      saveRegFee();
+      drawRegFee();
       render();
     }
   })
 );
-$('regMask').addEventListener('change', () => Object.values(REG_KINDS).forEach(K => $(K.tbl).classList.toggle('sec', $('regMask').checked)));
-$('regUseInfo').addEventListener('change', render);
+$('regMask').addEventListener('change', () => $('regFeeTbl').classList.toggle('sec', $('regMask').checked));
 
 function buildRegRows() {
   const rows = [],
@@ -170,7 +182,7 @@ function buildRegRows() {
     feePeopleNow().forEach(fp => {
       if (fp.tot > 0) push(fp.kind, dn(fp.key), fp.jumin, fp.tot, false);
     });
-  if (!fee && $('regUseInfo').checked && wb) {
+  if (!fee && wb) {
     const info = captureInfoRows();
     if (!info) noInfo = true;
     else {
@@ -191,14 +203,12 @@ function buildRegRows() {
       });
     }
   }
-  Object.entries(REG_KINDS).forEach(([k, K]) => {
-    if (!$(K.use).checked || (k === 'fee') !== fee) return;
-    regData[k].forEach(r => {
+  if (fee)
+    regFee.forEach(r => {
       const name = exactName(r.n),
         amt = toNum(r.a);
-      if (name && amt > 0) push(K.label, name, String(r.j || '').replace(/[^\d]/g, ''), amt, K.ins);
+      if (name && amt > 0) push('자문료', name, String(r.j || '').replace(/[^\d]/g, ''), amt, false);
     });
-  });
   const lines = [];
   rows.forEach(p => {
     lines.push({ p, kind: '실지급액', v: p.net });
@@ -213,13 +223,10 @@ function renderReg() {
   paper.style.width = '';
   regDefaults();
   $('regRate').textContent = rateLabel();
-  Object.entries(REG_KINDS).forEach(([k, K]) => {
-    $(K.box).style.display = $(K.use).checked && (k === 'fee') === isFee() ? '' : 'none';
-  });
+  $('regFeeBox').hidden = !isFee();
+  if (!isFee()) regLecGone();
   const { rows, lines, missing, noInfo } = buildRegRows();
   const notes = [];
-  if (!isFee() && $('regUseInfo').checked && !wb)
-    notes.push('「강사 정보」 강사료는 맨 위 칸에 강사료 엑셀을 불러오면(또는 「수기 입력」에서 자료 적용) 함께 들어갑니다');
   if (noInfo) notes.push('※ 불러온 파일에서 「강사 정보」 시트(연번·강사명)를 찾지 못했습니다');
   if (missing.length) notes.push(`※ 강사 정보 시트에 없는 열: ${missing.join(', ')}`);
   const badJ = rows.filter(p => p.jumin.length !== 13).map(p => p.name);
@@ -228,7 +235,7 @@ function renderReg() {
     paper.innerHTML = '';
     msg.style.color = noInfo || missing.length ? '#dc2626' : '';
     msg.textContent = [
-      `인력 등록 · 넣을 자료가 없습니다 (${isFee() ? '자문료 지급신청서를 등록하거나 자문료를 수기 입력하세요' : '강사료를 수기 입력하거나 강사료 파일을 불러오세요'})`,
+      `인력 등록 · 넣을 자료가 없습니다 (${isFee() ? '자문료 지급신청서를 등록하거나 위 「자문료 직접 입력」에 적으세요' : '자료 등록에서 수업을 넣거나 지급신청서를 등록하세요'})`,
       ...notes
     ].join(' · ');
     return;
@@ -259,7 +266,10 @@ async function exportReg() {
   const built = buildRegRows();
   render();
   if (!built.lines.length) {
-    alert('인력 등록 파일에 넣을 사람이 없습니다.\n강사료·자문료를 입력하거나 강사료 파일을 불러오세요.');
+    alert(
+      '인력 등록 파일에 넣을 사람이 없습니다.\n' +
+        (isFee() ? '자문료 지급신청서를 등록하거나 「자문료 직접 입력」에 적으세요.' : '자료 등록에서 수업을 넣거나 지급신청서를 등록하세요.')
+    );
     return;
   }
   const { rows, lines, missing } = built;

@@ -94,7 +94,6 @@
     <div class="ph-r" id="actBar">
         <button data-modes="hwp" type="button" id="hwApply" style="display:none;background:#ea580c">신청서 자료 적용</button>
         <button data-modes="edit" type="button" id="eApply" style="display:none;background:#ea580c">입력 자료 적용</button>
-        <button id="btnPrint" onclick="window.print()">인쇄</button>
         <button id="btnXlsx" onclick="exportExcel()" style="display:none;background:#16a34a">출강 내역 저장</button>
         <button id="btnIns" onclick="exportIns()" style="display:none;background:#16a34a">보험료 산출서 저장</button>
         <button data-modes="ins" type="button" id="btnInsPs" onclick="exportInsPerson()" title="강사마다 「강사보험료 사용 현황표」 한 장(PDF, 개인식별번호 포함)을 만들어 압축 파일 하나로 저장합니다">개인별 현황표 저장</button>
@@ -105,14 +104,6 @@
     </div>
   </div>
   <div class="flow" id="revFlow" hidden></div>
-  <div class="row" id="saveRow">
-    <label>파일명 <input type="text" id="fname" class="title" autocomplete="off"> <span id="fnameExt">.xlsx</span></label>
-    <button type="button" class="ghost" id="fnameLoaded">원본 파일명 적용</button>
-    <button type="button" class="ghost" id="fnameClear">초기화</button>
-    <label><input type="checkbox" id="pick"> 저장 위치 지정</label>
-    <span class="hint tip" tabindex="0" id="pickHint">모든 엑셀 저장에 적용<i class="ti">i</i><span class="tipbody">엑셀 파일을 불러오면 저장 파일명에 <b>불러온 파일 이름이 그대로</b> 들어가고, 뒤에 구분 글자가 붙습니다: 강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」, 그 밖의 탭 = 「_대량청구 일괄등록」「_대량청구 신청서」「_자문료 신청서」「_인력등록파일」. 모든 엑셀 저장 버튼에 적용됩니다. 파일명에 쓸 수 없는 문자(\ / : * ? " &lt; &gt; |)는 _ 로 바뀝니다.<br>체크하면 저장 창에서 고른 폴더에 바로 저장되며, 이때는 <b>브라우저 다운로드 기록(Ctrl+J)에 나오지 않습니다</b>. 체크를 끄면 [다운로드] 폴더로 저장되고 다운로드 기록에 나옵니다. 처음에는 꺼져 있고, 바꾼 값은 이 PC에서 기억합니다.</span></span>
-  </div>
-
   <div id="drop"><span id="dropText">강사료 엑셀 파일 업로드 (.xlsx · .xlsm · .xls)</span>
     <button type="button" id="closeFile" style="display:none;margin-left:12px;padding:3px 12px;font-size:12px;background:#dc2626">업로드 파일 삭제</button></div>
   <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json,.zip,.hwpx,.hwp,.pdf" multiple style="display:none">
@@ -130,20 +121,11 @@
   <div id="editRow" style="display:none;margin-bottom:10px">
     <span class="hint tip" tabindex="0">명부와 이번 달 수업만 입력하면 <b>모든 탭이 자동으로</b> 만들어집니다 · 자동 저장<i class="ti">i</i><span class="tipbody">엑셀 파일 없이 여기서 <b>강사 명부</b>와 <b>이번 달 수업</b>만 입력하면 청구액·차수·보험료·취득신고가 자동으로 계산되고, 다른 탭(강사정보·월별 수업일수·취득신고·보험료·대량청구 일괄등록·신청서)이 이 자료로 만들어집니다. 입력한 내용은 이 브라우저에 자동 저장됩니다.</span></span>
     <div class="row" style="margin:8px 0 6px">
-      <label hidden><b>연도</b> <input type="text" id="eYear" class="small" style="width:60px"></label>
-      <label hidden><b>월</b> <input type="text" id="eMonth" class="small"></label>
       <label>강사 구분 <select id="eMain"><option>주강사</option><option>보조강사</option></select></label>
       <label>사업명 <input type="text" id="eProj" style="width:150px"></label>
-      <button type="button" class="ghost" id="eClear">당월 일자 초기화</button>
-      <button type="button" id="eWipeLes" style="background:#dc2626">수업 내역 삭제</button>
       <button type="button" id="eWipeRos" style="background:#dc2626">강사 명부 삭제</button>
       <span style="flex:1"></span>
       <label title="개인식별번호·계좌번호 마스킹"><input type="checkbox" id="eSec" checked> 마스킹</label>
-      <span class="hint tip" tabindex="0"><span id="eBkHint">백업 파일에는 개인식별번호·계좌가 있어요 — 안전하게 보관</span><i class="ti">i</i><span class="tipbody"><b>백업 키가 없을 때</b>: 엑셀(.xlsx)로 저장되어 열어서 확인·수정할 수 있습니다. 개인식별번호·계좌번호가 그대로 들어 있으니 안전한 곳에 보관하세요.<br><b>백업 키가 있을 때</b>: 엑셀 파일을 통째로 암호화해 「…_암호화.zip」으로 저장합니다. 엑셀에서 바로 열리지 않고 [복원]으로만 불러옵니다. 백업 키는 왼쪽 아래 [데이터 백업·복원]에서 만듭니다.<br>다른 PC에서는 백업 파일을 [복원]으로 불러오면 됩니다(암호화 파일은 백업 키 필요).</span></span>
-      <span class="vsep" aria-hidden="true" style="width:1px;height:22px;background:#d6d3d1"></span>
-      <button type="button" id="eBackup" style="background:#16a34a">백업</button>
-      <button type="button" class="ghost" id="eRestore">복원</button>
-      <input type="file" id="eFile" accept=".xlsx,.json,.zip" style="display:none">
     </div>
   </div>
 
@@ -262,36 +244,19 @@
 
   <div id="regRow" style="display:none;margin-bottom:10px">
     <span class="hint tip" tabindex="0">강사마다 2줄: <b>실지급액</b> / <b>공제액</b><i class="ti">i</i><span class="tipbody">「강사 정보」(체크 해제·차감 반영)의 청구액으로 강사마다 2줄을 만듭니다. <b>1번째 줄 = 실지급액</b>(청구액 − 공제액), <b>2번째 줄 = 공제액</b>(기타소득세 + 산재보험 + 고용보험, 자문료는 기타소득세만). 공제액이 0원이면 2번째 줄은 넣지 않습니다.<br>
-      기타소득세 = (청구액 − 필요경비 60%) × 20%, 지방소득세는 그 10% (각 10원 미만 절사, 기타소득금액 5만 원 이하면 0원) · 산재 = (청구액 − 필요경비율 <span id="regRate"></span>%) × 0.33%, 10원 미만 절사 (필요경비율은 「보험료 집계」 탭 값)</span></span>
+      기타소득세 = (청구액 − 필요경비 60%) × 20%, 지방소득세는 그 10% (각 10원 미만 절사, 기타소득금액 5만 원 이하면 0원) · 산재 = (청구액 − 필요경비율 <span id="regRate"></span>%) × 0.33%, 10원 미만 절사 · 고용보험 = 보수액(청구액 − 필요경비율) 80만 원 미만 0원, 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8% (10원 미만 절사) — 「보험료 집계」와 같은 기준</span></span>
     <div class="row" style="margin:8px 0 0">
       <label><b>연도</b> <input type="text" id="regYear" class="small" style="width:60px"></label>
       <label><b>월</b> <input type="text" id="regMonth" class="small"></label>
       <label><input type="checkbox" id="regMask"> 개인식별번호 마스킹</label>
       <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">연도·월은 기본 저장 파일명(인력등록파일_○○○○년○월)에만 쓰입니다.</span></span>
     </div>
-    <div class="row" style="margin:6px 0 0">
-      <b>반영 대상</b>
-      <label><input type="checkbox" id="regUseInfo" checked> 강사료(업로드 파일)</label>
-      <label><input type="checkbox" id="regUseLec" checked> 강사료(수기 입력)</label>
-      <label><input type="checkbox" id="regUseFee" checked> 자문료(수기 입력)</label>
-      <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">강사료 = 기타소득세 + 산재보험 + 고용보험 공제 · 자문료 = 기타소득세만 공제</span></span>
+    <div id="regFeeBox" hidden>
+      <h3 class="eh">자문료 직접 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">지급신청서를 등록하지 않은 자문료를 <b>인력 등록 파일에만</b> 덧붙입니다(대량청구 · 지급신청서 · 처리 현황에는 들어가지 않습니다). 이름 · 개인식별번호 · 청구액(1명의 그달 금액)을 적으세요. 엑셀에서 3열(이름, 개인식별번호, 청구액)을 복사해 이름 칸에 붙여 넣으면 여러 줄이 한꺼번에 들어갑니다.<br>적은 내용은 이 PC에만 저장되고(PC 자료 잠금 적용) 다른 PC로 동기화되지 않습니다. 자문료는 기타소득세만 공제합니다.</span></span></h3>
+      <table class="data m-edit" id="regFeeTbl" style="width:auto;min-width:0"></table>
+      <div class="eadd"><button type="button" data-reg="add">행 추가</button>
+        <button type="button" data-reg="wipe" style="background:#dc2626">자문료 입력 삭제</button></div>
     </div>
-    <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-top:8px">
-      <div id="regLecBox">
-        <h3 class="eh">강사료 수기 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기타소득세 + 산재 + 고용)</span></span></h3>
-        <table class="data m-edit" id="regLecTbl" style="width:auto;min-width:0"></table>
-        <div class="eadd"><button type="button" data-reg="lec" data-act="add">행 추가</button>
-          <button type="button" data-reg="lec" data-act="wipe" style="background:#dc2626">강사료 입력 삭제</button></div>
-      </div>
-      <div id="regFeeBox">
-        <h3 class="eh">자문료 수기 입력 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기타소득세만)</span></span></h3>
-        <table class="data m-edit" id="regFeeTbl" style="width:auto;min-width:0"></table>
-        <div class="eadd"><button type="button" data-reg="fee" data-act="add">행 추가</button>
-          <button type="button" data-reg="fee" data-act="wipe" style="background:#dc2626">자문료 입력 삭제</button></div>
-      </div>
-    </div>
-    <span class="hint tip" tabindex="0" style="display:block;margin-top:6px">이름·개인식별번호·청구액 입력 · 엑셀 3열 붙여넣기 가능 · 자동 저장<i class="ti">i</i><span class="tipbody">이름 · 개인식별번호 · 청구액(1명의 그달 금액)을 입력하세요. 엑셀에서 3열(이름, 개인식별번호, 청구액)을 복사해 이름 칸에 붙여넣으면 여러 줄이 한꺼번에 들어갑니다. 입력한 내용은 이 브라우저에 자동 저장됩니다.<br>
-      고용보험 = 보수액(청구액 − 필요경비율) 80만 원 미만 0원, 80~133만 원은 133만 원 × 0.8%, 그 이상은 보수액 × 0.8% (10원 미만 절사) — 「보험료 집계」과 같은 기준</span></span>
   </div>
 
   <div id="insRow">
@@ -308,7 +273,7 @@
     <label>성명 조회 <input type="text" id="q" class="search" autocomplete="off"></label>
     <button type="button" id="qGo">조회</button>
     <button type="button" class="ghost" id="qClear">초기화</button>
-    <span class="hint tip" tabindex="0">쉼표로 여러 명 검색 · ☑ 체크 해제한 행은 인쇄·저장에서 빠짐<i class="ti">i</i><span class="tipbody">이름을 입력하고 [검색] 버튼(또는 Enter)을 누르면 적용됩니다. 쉼표(,)로 여러 명도 가능합니다. (예: 홍길동, 김철수) · [초기화]를 누르면 전체가 다시 나옵니다.<br>☑ 미리보기 왼쪽 체크박스로 인쇄·저장할 사람을 고를 수 있습니다. 체크를 해제한 행은 인쇄·합계·엑셀 저장에서 빠집니다. (머리글 칸 체크박스 = 전체 선택/해제) · 강사정보에서 바꾸면 월별 수업일수의 같은 강사(주강사) 행도 함께 바뀝니다. · 월별 수업일수에서 해제한 수업의 총액은 강사정보 청구액·취득신고와 보험료 총 지급액에서 차감됩니다(주강사·보조강사 모두). 0원이 되면 자동 제외되고, 직접 다시 체크하면 0원으로 남습니다.</span></span>
+    <span class="hint tip" tabindex="0">쉼표로 여러 명 검색 · ☑ 체크 해제한 행은 저장에서 빠짐<i class="ti">i</i><span class="tipbody">이름을 입력하고 [검색] 버튼(또는 Enter)을 누르면 적용됩니다. 쉼표(,)로 여러 명도 가능합니다. (예: 홍길동, 김철수) · [초기화]를 누르면 전체가 다시 나옵니다.<br>☑ 표 왼쪽 체크박스로 저장할 사람을 고를 수 있습니다. 체크를 해제한 행은 합계 · 엑셀 저장에서 빠집니다. (머리글 칸 체크박스 = 전체 선택/해제) · 강사정보에서 바꾸면 월별 수업일수의 같은 강사(주강사) 행도 함께 바뀝니다. · 월별 수업일수에서 해제한 수업의 총액은 강사정보 청구액·취득신고와 보험료 총 지급액에서 차감됩니다(주강사·보조강사 모두). 0원이 되면 자동 제외되고, 직접 다시 체크하면 0원으로 남습니다.</span></span>
   </div>
 
   <div class="row" id="priv">
@@ -316,39 +281,18 @@
     <label><input type="checkbox" id="mask" checked> 개인식별번호 마스킹</label>
     <label><input type="checkbox" id="maskAcc" checked> 계좌번호 마스킹</label>
     <label><input type="checkbox" id="maskTel" checked> 연락처 마스킹</label>
-    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">화면·인쇄·PDF·엑셀 저장에 모두 적용</span></span>
+    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">화면 · 엑셀 저장에 모두 적용</span></span>
   </div>
 
   <div class="row" id="noteRow" style="display:none">
     <label>안내 문구 <input type="text" id="note" class="note"></label>
   </div>
 
-  <details class="opt" id="optBox">
-    <summary>인쇄 설정</summary>
-    <div class="inner">
-      <div class="row">
-        <span class="sub">날인란</span>
-        <label><input type="checkbox" id="stampOn"> 날인란 표시</label>
-        <label>이름 <input type="text" id="stamps" value="확인(도장)" style="width:120px"></label>
-        <label>너비 <input type="text" id="stampW" value="22" class="small"> mm</label>
-        <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">(기본은 도장칸 없음 · 체크하면 표 오른쪽에 도장칸이 생깁니다)</span></span>
-      </div>
-      <div class="row">
-        <span class="sub">높이(mm)</span>
-        <label>제목줄 <input type="text" id="titleH" value="12" class="small"></label>
-        <label>머리글줄 <input type="text" id="headH" value="8" class="small"></label>
-        <label>데이터 행 <input type="text" id="rowH" value="10" class="small"></label>
-        <label>합계 행 <input type="text" id="sumH" value="8" class="small"></label>
-        <label><input type="checkbox" id="fitH" checked> 한 페이지 높이에 맞추기 (데이터 행 높이 자동)</label>
-      </div>
-      <div class="row">
-        <span class="sub">용지·글자</span>
-        <label>용지 여백 <input type="text" id="margin" value="5" class="small"> mm</label>
-        <label>글자 크기 <input type="text" id="fs" value="11" class="small"> px</label>
-      </div>
-      <div class="row" id="widths"></div>
-    </div>
-  </details>
+  <div class="row" id="stampRow">
+    <label><input type="checkbox" id="stampOn"> 날인란 표시</label>
+    <label>칸 이름 <input type="text" id="stamps" value="확인(도장)" style="width:120px" autocomplete="off"></label>
+    <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">켜면 표 오른쪽에 도장 칸이 생기고, [출강 내역 저장] · [통합 엑셀 저장] 엑셀에도 함께 들어갑니다. 줄 높이는 도장을 찍을 수 있게 8mm 이상으로 맞춥니다. 켠 상태는 이 PC에서 기억합니다.</span></span>
+  </div>
   </div>
 
   <div class="row" id="allRow" style="background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 12px">
@@ -358,13 +302,12 @@
     <label><input type="checkbox" id="allIns" checked> 보험료 산출</label>
     <label><input type="checkbox" id="allAcq" checked> 취득신고</label>
     <button type="button" onclick="exportAll()" style="background:#16a34a">통합 엑셀 저장</button>
-    <button type="button" onclick="exportPdf()" style="background:#dc2626">통합 PDF 저장</button>
-    <span class="hint tip" tabindex="0">선택한 항목을 시트별로 한 파일에 저장 · 체크 해제한 행은 빠짐<i class="ti">i</i><span class="tipbody">강사정보·월별 수업일수는 위에서 불러온 파일에서, 보험료 산출은 「보험료 집계」에 넣은 파일(없으면 불러온 파일의 보험료 산출 양식 시트)에서 가져옵니다. 이름 검색은 적용되지 않고 전체가 저장됩니다. 단, 미리보기에서 체크를 해제한 행은 빠집니다. PDF는 인쇄 창이 열리면 [대상]을 「PDF로 저장」으로 고르세요(모든 페이지 A4 가로, 파일명은 위 「저장 파일명」).</span></span>
+    <span class="hint tip" tabindex="0">선택한 항목을 시트별로 한 파일에 저장 · 체크 해제한 행은 빠짐<i class="ti">i</i><span class="tipbody">강사정보·월별 수업일수는 위에서 불러온 파일에서, 보험료 산출은 「보험료 집계」에 넣은 파일(없으면 불러온 파일의 보험료 산출 양식 시트)에서 가져옵니다. 이름 검색은 적용되지 않고 전체가 저장됩니다. 단, 미리보기에서 체크를 해제한 행은 빠집니다.</span></span>
   </div>
 
   <div class="row" id="saveInfoRow" style="display:none;background:#F3F9F5;border:1px solid #CFE3D7;border-radius:10px;padding:8px 12px;font-size:13px">
     <span id="saveInfo" style="flex:1;min-width:300px"></span>
-    <button type="button" class="ghost" id="reDl" style="padding:4px 12px;font-size:12px">다운로드 폴더로 재저장</button>
+    <button type="button" class="ghost" id="reDl">다시 받기</button>
   </div>
   <div class="row"><span class="hint" id="msg">강사료 엑셀 파일을 업로드하세요.</span></div>
 </div>
@@ -396,8 +339,8 @@
     <label class="opt"><input type="radio" name="bkMode" value="dir"><span>지정 폴더 자동 저장<small>자료가 바뀌고 2분 뒤 고른 폴더에 그날 파일로 저장 · 14일 지난 백업은 지움</small></span></label>
     <div class="bkrow" style="margin:0 0 6px 28px"><button type="button" class="ghost" id="bkPickDir">폴더 선택</button><span id="bkDirName" class="hint"></span></div>
     <label class="opt"><input type="radio" name="bkMode" value="daily"><span>하루 1회 자동 다운로드<small>그날 처음 자료가 바뀌거나 프로그램을 열 때 [다운로드] 폴더로 저장</small></span></label>
-    <h4>복원 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody"><b>합치기</b>: 지금 자료는 그대로 두고 백업에만 있는 신청서·강사·달·기록·설정을 더합니다.<br><b>덮어쓰기</b>: 지금 이 PC의 자료를 모두 지우고 백업 파일 내용으로 바꿉니다.<br>복원이 끝나면 화면을 다시 엽니다.</span></span></h4>
-    <div class="bkrow"><label><input type="radio" name="bkHow" value="merge" checked> 합치기</label><label><input type="radio" name="bkHow" value="over"> 덮어쓰기</label><button type="button" class="ghost" id="bkRestoreBtn">백업 파일 선택</button><input type="file" id="bkFile" accept=".zip" hidden></div>
+    <h4>복원 <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody"><b>합치기</b>: 지금 자료는 그대로 두고 백업에만 있는 신청서·강사·달·기록·설정을 더합니다.<br><b>덮어쓰기</b>: 지금 이 PC의 자료를 모두 지우고 백업 파일 내용으로 바꿉니다.<br>복원이 끝나면 화면을 다시 엽니다.<br>예전 「수기 입력 › 백업」으로 만든 파일(강사료자료_백업_….xlsx · _암호화.zip)도 여기서 고르면 지금 수기 입력 기안에 불러옵니다.</span></span></h4>
+    <div class="bkrow"><label><input type="radio" name="bkHow" value="merge" checked> 합치기</label><label><input type="radio" name="bkHow" value="over"> 덮어쓰기</label><button type="button" class="ghost" id="bkRestoreBtn">백업 파일 선택</button><input type="file" id="bkFile" accept=".zip,.xlsx,.json" hidden></div>
     <div id="bkMsg"></div>
     <div class="bkrow" style="justify-content:flex-end"><button type="submit" class="ghost">닫기</button></div>
   </form>

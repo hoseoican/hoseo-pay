@@ -43,12 +43,9 @@ function loadFiles(list) {
     addHwpFiles(files);
     return;
   }
-  if (/\.json$/i.test(files[0].name)) {
-    restoreWork(files[0]);
-    return;
-  }
-  if (/\.zip$/i.test(files[0].name)) {
-    manRestoreZip(files[0]);
+  // 백업 파일(.zip · 예전 수기 백업 .json): 「데이터 백업·복원」 창에서 복원(확인 창이 뜸)
+  if (/\.(zip|json)$/i.test(files[0].name)) {
+    bkRestore(files[0]);
     return;
   }
   if (mode === 'edit' && rosView === 'all' && editView === 'ros' && /\.(xlsx|xls|csv)$/i.test(files[0].name)) {
@@ -56,11 +53,11 @@ function loadFiles(list) {
     return;
   }
   if (mode === 'edit') {
-    importExcelFile(files[0]);
+    lesImpDrop(files[0]); // [엑셀에서 수업 가져오기]와 같은 창(11)
     return;
   }
   if (files.length === 1 && mode === 'ins' && /백업/.test(files[0].name)) {
-    importExcelFile(files[0]);
+    loadFile(files[0]); // 예전 수기 백업 엑셀 → 불러오기
     return;
   }
   if (files.length > 1 && mode !== 'ins') setMode('ins');
@@ -118,12 +115,10 @@ $('title').addEventListener('input', () => {
     curTitle();
   }
 });
-['title', 'note', 'stampOn', 'stamps', 'stampW', 'titleH', 'headH', 'rowH', 'sumH', 'fitH', 'margin', 'fs', 'mask', 'maskAcc', 'maskTel'].forEach(
-  id => {
-    $(id).addEventListener('input', render);
-    $(id).addEventListener('change', render);
-  }
-);
+['title', 'note', 'stampOn', 'stamps', 'mask', 'maskAcc', 'maskTel'].forEach(id => {
+  $(id).addEventListener('input', render);
+  $(id).addEventListener('change', render);
+});
 
 /* ---------- 미리보기 체크박스 ---------- */
 // 강사정보에서 체크를 바꾸면 월별 수업일수 시트에서 같은 사람(주강사)의 행도 같이 바꿈

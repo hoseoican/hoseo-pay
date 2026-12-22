@@ -334,11 +334,11 @@ onPaper('click', TL_ACTS, 'edit', b => {
     return;
   }
   if (b.dataset.tlclear) {
-    $('eClear').click();
+    eClearDates();
     return;
   }
   if (b.dataset.tlwipe) {
-    $('eWipeLes').click();
+    eWipeLessons();
     return;
   }
   if (b.dataset.tl) {

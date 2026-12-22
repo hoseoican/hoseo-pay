@@ -86,10 +86,6 @@ function setAppPart(v) {
     g.hidden = !any;
   });
   $('appTitle').value = appTitleGet();
-  ['regUseInfo', 'regUseLec'].forEach(id => {
-    $(id).closest('label').hidden = fee;
-  });
-  $('regUseFee').closest('label').hidden = !fee;
   if (fee && !FEE_MODES.includes(mode)) setMode('hwp');
   else setMode(mode);
 }

@@ -6,41 +6,21 @@ const cleanFname = v =>
     .replace(/\.xls[xm]$/i, '')
     .replace(/[\\/:*?"<>|]/g, '_')
     .replace(/\s+$/, '');
-// 반환값: 저장한 파일 이름 / 취소하면 null
 const XLSM_MIME = 'application/vnd.ms-excel.sheet.macroEnabled.12';
-// suffix: 저장 파일명 뒤에 붙는 구분 글자 (강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」)
+// 파일 저장([다운로드] 폴더): 돌려주는 값 = 저장한 파일 이름
+// suffix: 엑셀로 불러온 기안일 때 불러온 파일 이름 뒤에 붙는 구분 글자(강사정보·월별 수업일수·보험료·취득신고·한 파일로 저장 = 「_전체」) / fixed: 늘 defName
 async function downloadXlsx(buf, defName, ext = '.xlsx', suffix = '_전체', fixed = false) {
   const mime = ext === '.xlsm' ? XLSM_MIME : ext === '.hwpx' ? 'application/hwp+zip' : ext === '.zip' ? 'application/zip' : XLSX_MIME;
-  const desc = ext === '.hwpx' ? '한글 문서' : ext === '.zip' ? '압축 파일(묶음)' : '엑셀 파일';
-  const base = cleanFname($('fname').value);
-  const name = (base && !fixed ? base + suffix : cleanFname(defName) || '강사료 증빙') + ext; // fixed: 파일 이름 칸 대신 defName
+  const base = cleanFname(autoFname);
+  const name = (base && !fixed ? base + suffix : cleanFname(defName) || '강사료 증빙') + ext;
   const blob = new Blob([buf], { type: mime });
-  let pickErr = '';
-  if (canPick && $('pick').checked) {
-    try {
-      const h = await window.showSaveFilePicker({
-        suggestedName: name,
-        types: [{ description: desc, accept: { [mime]: [ext] } }]
-      });
-      const w = await h.createWritable();
-      await w.write(blob);
-      await w.close();
-      rememberSave(h.name, blob, 'pick');
-      histAdd(blob, h.name, defName, ext);
-      return h.name;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return null; // 사용자가 [취소]
-      console.error(err); // 그 밖의 오류는 일반 다운로드로
-      pickErr = saveErrText(err);
-    }
-  }
   startDownload(blob, name);
-  rememberSave(name, blob, 'dl', pickErr);
+  rememberSave(name, blob);
   histAdd(blob, name, defName, ext);
   return name;
 }
 /* --- 저장 확인: 탭마다 마지막으로 저장한 파일이 어디로 갔는지 보여 주고, 다운로드 폴더로 다시 받을 수 있게 --- */
-const lastSaves = {}; // 탭(mode) → { name, blob, how, at, html }
+const lastSaves = {}; // 탭(mode) → { name, blob, at, html }
 function startDownload(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -49,12 +29,6 @@ function startDownload(blob, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-function saveErrText(err) {
-  const n = err && err.name;
-  if (n === 'SecurityError' || n === 'NotAllowedError') return '파일 준비가 오래 걸려 폴더 고르기 창을 열 수 없었습니다';
-  if (n === 'NoModificationAllowedError' || n === 'InvalidStateError') return '고른 파일이 엑셀에서 열려 있거나 쓸 수 없는 위치였습니다';
-  return '폴더 고르기 창에서 오류가 났습니다' + (n ? ` (${n})` : '');
 }
 function showSaveInfo() {
   if (libMissing) return; // 엑셀 라이브러리를 못 불러온 경고는 모든 탭에 그대로
@@ -69,16 +43,11 @@ function showSaveInfo() {
   $('reDl').style.display = '';
   $('saveInfo').innerHTML = e.html;
 }
-function rememberSave(name, blob, how, pickErr) {
+function rememberSave(name, blob) {
   const at = new Date();
   const t = at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-  const html =
-    how === 'pick'
-      ? `<b>${esc(name)}</b> (${t}) — 저장 창에서 <b>고르신 폴더</b>에 저장했습니다. 이 방식은 브라우저 다운로드 기록(Ctrl+J)에는 <b>나오지 않습니다</b>. 어느 폴더였는지 모르겠으면 오른쪽 버튼을 누르세요.`
-      : `<b>${esc(name)}</b> (${t}) — <b>[다운로드] 폴더</b>로 보냈습니다. Ctrl+J(다운로드 기록)에서 확인하세요.` +
-        (pickErr ? ` <span style="color:#B42318">(${esc(pickErr)} → 일반 다운로드로 저장)</span>` : '') +
-        ` 기록에 없으면 브라우저나 보안 프로그램이 막은 것이니 오른쪽 버튼을 직접 눌러 보세요.`;
-  lastSaves[mode] = { name, blob, how, at, html };
+  const html = `<b>${esc(name)}</b> (${t}) — <b>[다운로드] 폴더</b>로 보냈습니다. Ctrl+J(다운로드 기록)에서 확인하세요. 기록에 없으면 브라우저나 보안 프로그램이 막은 것이니 [다시 받기]를 눌러 보세요.`;
+  lastSaves[mode] = { name, blob, at, html };
   showSaveInfo();
 }
 $('reDl').addEventListener('click', () => {

@@ -337,6 +337,6 @@ async function insPsSave(people, base, progress) {
   const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }), // PDF 안의 그림이 이미 압축돼 있음
     name = cleanFname(base) + '.zip';
   startDownload(blob, name);
-  rememberSave(name, blob, 'dl');
+  rememberSave(name, blob);
   return name;
 }

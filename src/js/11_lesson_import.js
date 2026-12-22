@@ -17,6 +17,20 @@ function lesImpPick() {
   }
   f.click();
 }
+// 수기 입력 화면에 엑셀을 끌어다 놓았을 때: 대량청구 양식이면 양식 등록, 예전 수기 백업이면 불러오기, 그 밖에는 [엑셀에서 수업 가져오기]와 같은 창
+async function lesImpDrop(file) {
+  if (!/\.(xlsx|xls|xlsm)$/i.test(file.name)) return showMsg('엑셀 파일(.xlsx, .xlsm, .xls)만 가져올 수 있습니다.');
+  const buf = await file.arrayBuffer();
+  let w2;
+  try {
+    w2 = XLSX.read(new Uint8Array(buf), { type: 'array' });
+  } catch (e) {
+    return showMsg('파일을 읽지 못했습니다.');
+  }
+  if (isPayTemplate(w2)) return setPayTemplate(buf, file.name, w2, true);
+  if (isBackupWb(w2)) return applyRestored(backupWbToWork(w2));
+  lesImpOpen(file.name, buf);
+}
 function lesImpParse(wbk) {
   const rows = [],
     ros = new Map(),
@@ -395,7 +409,7 @@ async function syncMonthToHist(btn) {
     singleText,
     sheetHtml: $('sheet').innerHTML,
     sheetVal: $('sheet').value,
-    fname: $('fname').value,
+    fname: autoFname,
     titleUser,
     mode
   };
@@ -425,7 +439,7 @@ async function syncMonthToHist(btn) {
     ({ wb, srcInternal, srcHwp, lastSig, excluded, linkedOff, forcedOn, noteMemo, loadedFname, singleText, titleUser } = keep);
     $('sheet').innerHTML = keep.sheetHtml;
     $('sheet').value = keep.sheetVal;
-    $('fname').value = keep.fname;
+    autoFname = keep.fname;
     mode = keep.mode;
     histSyncing = false;
   }

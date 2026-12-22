@@ -312,15 +312,10 @@ function renderEdit() {
   const paper = $('paper'),
     { y, m } = ymParts();
   paper.style.width = 'calc(100% - 32px)'; // 입력 화면은 창 너비 전체 사용
-  if (document.activeElement !== $('eYear')) $('eYear').value = y;
-  if (document.activeElement !== $('eMonth')) $('eMonth').value = m;
   $('eMain').value = work.mainLabel || '주강사';
   if (document.activeElement !== $('eProj')) $('eProj').value = work.proj || '';
   $('eApply').style.display = wb && !srcInternal ? '' : 'none';
-  ['eClear', 'eWipeLes'].forEach(id => {
-    $(id).hidden = true;
-  });
-  $('eWipeRos').hidden = editView !== 'ros'; // 일자 초기화·수업 삭제는 타임라인 아래 「그 달 작업 상자」로   // 보기에 맞는 버튼만
+  $('eWipeRos').hidden = editView !== 'ros'; // 일자 초기화 · 수업 삭제는 타임라인 아래 「그 달 작업 상자」에(12)
   const L = curLessons(),
     ML = work.mainLabel || '주강사';
   const inp = (t, i, f, v, o = {}) =>
@@ -679,17 +674,6 @@ onPaper('click', 'button[data-act]', b => {
     if (el) el.focus();
   }
 });
-['eYear', 'eMonth'].forEach(id =>
-  $(id).addEventListener('change', () => {
-    const y = parseInt($('eYear').value, 10),
-      m = parseInt($('eMonth').value, 10);
-    if (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) {
-      work.ym = `${y}-${pad2(m)}`;
-      saveWork();
-    }
-    render();
-  })
-);
 $('eMain').addEventListener('change', () => {
   work.mainLabel = $('eMain').value;
   saveWork();
@@ -721,8 +705,8 @@ function dropInternalWb() {
   linkedOff = new Set();
   forcedOn = new Set();
 }
-// ① 이번 달 일자만 비우기 (강사·학교·프로그램·시간·단가는 그대로)
-$('eClear').addEventListener('click', () => {
+// ① 이번 달 일자만 비우기 (강사·학교·프로그램·시간·단가는 그대로) — 그 달 작업 상자의 [일자 초기화](12)
+function eClearDates() {
   const { y, m } = ymParts(),
     L = curLessons();
   const n = L.filter(r => exactName(r.dates) || exactName(r.sDates)).length;
@@ -739,9 +723,9 @@ $('eClear').addEventListener('click', () => {
   saveWork();
   render();
   $('msg').textContent = `${y}년 ${m}월 수업 ${n}건의 일자를 비웠습니다. 일자를 새로 입력하세요.`;
-});
-// ② 수업 목록 전체 삭제 (강사 명부는 그대로)
-$('eWipeLes').addEventListener('click', () => {
+}
+// ② 수업 목록 전체 삭제 (강사 명부는 그대로) — 그 달 작업 상자의 [이 달 수업 삭제](12)
+function eWipeLessons() {
   const { y, m } = ymParts(),
     cur = curLessons().length;
   const others = Object.keys(work.lessons).filter(k => k !== work.ym && work.lessons[k].length);
@@ -766,7 +750,7 @@ $('eWipeLes').addEventListener('click', () => {
   $('msg').textContent = all
     ? '모든 달의 수업 목록을 삭제했습니다. (강사 명부는 그대로)'
     : `${y}년 ${m}월 수업 목록을 삭제했습니다. (강사 명부는 그대로)`;
-});
+}
 // ③ 강사 명단 전체 삭제 (수업 목록은 그대로)
 $('eWipeRos').addEventListener('click', () => {
   if (!work.roster.length) {
