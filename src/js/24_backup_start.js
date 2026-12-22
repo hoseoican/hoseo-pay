@@ -6,7 +6,7 @@ function bkSkip(k) {
 } // 백업·자동 저장 대상에서 뺄 IndexedDB 키
 function bkLsKey(k) {
   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
-  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|hwOutParts|hwOutSig|hwOutFmt|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|stampOn|stamps)(_aisw)?$/.test(
+  return /^(appBoss|appFmt|appOrg|appOrgByName|appTitle|appFeeTitle|biz|hwOutCv|hwOutParts|hwOutSig|hwOutFmt|insGroupByFile|payBankByName|payClassByName|payClassDefault|payFeeFmt|payFmt|payKind|hp_stampOn|hp_stamps|hp_mask|hp_bfPend)(_aisw)?$/.test(
     k
   );
 }
@@ -711,6 +711,8 @@ if (lsGet('payKind', 'lec') === 'fee') setAppPart('fee');
   if (!MODE_META[m] || (isFee() && !FEE_MODES.includes(m))) m = isFee() ? 'hwp' : 'edit';
   setMode(m);
 })();
+bfPendApply(); // 사업 설정 칸(09b): 예전에 이 PC가 따로 기억하던 값은 물어볼 때까지 그대로 씀
+bfAskSoon();
 // 처리 현황으로 시작할 때: 다른 화면은 저장 자료를 읽은 뒤 각자 다시 그리지만 처리 현황은 그려 주는 곳이 없어 빈 화면으로 남았음
 // → 수기 입력 · 기안 · 신청서 자료를 다 읽으면(최대 5초) 한 번 그림
 (function bootStat(n = 0) {

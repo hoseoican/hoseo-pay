@@ -7,7 +7,6 @@ var wsets = { cur: '', list: [] },
   wsReady = false,
   wsTimer = null;
 const wsetNow = () => wsets.list.find(x => x.id === wsets.cur) || null;
-const wsetHasLessons = it => !!(it && it.work && Object.values(it.work.lessons || {}).some(L => (L || []).some(lesHas)));
 const wsNewWork = (proj, roster) => ({
   ym: (work && work.ym) || prevYM(),
   mainLabel: (work && work.mainLabel) || '주강사',
@@ -193,17 +192,6 @@ function wsetAdd() {
   });
   wsetOpen(id, false);
 }
-function wsetRename(id) {
-  const it = wsets.list.find(x => x.id === id);
-  if (!it) return;
-  const v = prompt('기안 이름 (사용 현황표의 비고와 같게 하면 같은 기안으로 이어집니다)', it.name);
-  if (!v || !v.trim()) return;
-  if (it.work && (it.work.proj || '') === it.name) it.work.proj = v.trim();
-  it.name = v.trim();
-  if (id === wsets.cur) saveWork();
-  wsetsPersist();
-  render();
-}
 function wsetDelete(id, skipAsk) {
   const it = wsets.list.find(x => x.id === id);
   if (!it) return;
@@ -331,6 +319,12 @@ function isPay(m) {
 }
 var lastPay = isPay(lsGet('lastPay')) ? lsGet('lastPay') : 'pay';
 function revFlow() {
+  revFlowDraw();
+  $('revFlow')
+    .querySelectorAll('button')
+    .forEach(b => (b.classList.contains('on') ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+}
+function revFlowDraw() {
   const el = $('revFlow');
   if (!el || typeof REVIEW === 'undefined' || !REVIEW || printing) return; // 강사정보 계산 중(captureInfoRows)에는 건드리지 않음
   if (isPay(mode)) {

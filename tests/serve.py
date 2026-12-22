@@ -11,7 +11,7 @@ def target():   # 시험할 폴더(index.html 이 있는 곳): 인수가 없으�
     return sys.argv[1] if len(sys.argv) > 1 else ROOT
 def start(d, port):
     p = subprocess.Popen([sys.executable, '-m', 'http.server', str(port), '-d', d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1); return p
-def route(ctx, gate=False, upd=False):
+def route(ctx, gate=False, upd=False, tour=False):
     # gate=False: 로그인 화면(19c)을 끄고 시험(대부분의 시험은 데이터베이스 없이 이 PC 자료만으로 기능을 확인)
     if not gate: ctx.add_init_script('window.__TEST_NO_GATE = true')
     # upd=False: 「새로 바뀐 점」 카드(19e)가 단추를 가리지 않게 지금 판을 확인한 것으로(t_updates만 upd=True)
@@ -19,6 +19,8 @@ def route(ctx, gate=False, upd=False):
         import json as _j
         v = _j.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'version.json')))['v']
         ctx.add_init_script(f"try {{ localStorage.setItem('updSeen', {_j.dumps(v)}) }} catch (e) {{}}")
+    # tour=False: 처음 한 번 뜨는 「따라 하기」(23b)가 화면을 막지 않게 이미 본 것으로(t_guide만 직접 띄움)
+    if not tour: ctx.add_init_script("try { localStorage.setItem('hp_tour', '1') } catch (e) {}")
     def h(r):
         u = r.request.url
         for k, f in LIBS.items():

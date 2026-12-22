@@ -153,7 +153,7 @@ function bgHtml(H, base) {
     B = bgGet(H, part, base),
     label = (B && B.label) || BG_LABEL[part];
   if (!B || !B.amt)
-    return `<div class="bg bg-none"><div class="bg-h"><b>예산 현황</b>${BG_TIP}<span class="st-src">${esc(label)} · ${base}학년도</span><span class="bg-sp"></span><button type="button" data-bgset="1">예산 설정</button></div><p>예산을 넣으면 지출 완료 · 지출 예정 · 잔액을 자동으로 계산합니다.</p></div>`;
+    return `<div class="bg bg-none"><div class="bg-h"><b>예산 현황</b>${BG_TIP}<span class="st-src">${esc(label)} · ${base}학년도</span><span class="bg-sp"></span><button type="button" class="b-sub" data-bgset="1">예산 설정</button></div><p>예산을 넣으면 지출 완료 · 지출 예정 · 잔액을 자동으로 계산합니다.</p></div>`;
   const C = bgCalc(H, part, B, base),
     left = B.amt - C.done - C.plan;
   return `<div class="bg"><div class="bg-h"><b>예산 현황</b>${BG_TIP}<span class="st-src">${esc(label)} · ${esc(bizName())}</span><span class="bg-sp"></span><button type="button" class="ghost" data-bgset="1">예산 설정</button></div>

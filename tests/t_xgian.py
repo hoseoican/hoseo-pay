@@ -29,6 +29,7 @@ try:
     pg.click('#revFlow [data-rev="info"]'); pg.wait_for_timeout(900)
     print('인적사항 목록:', pg.is_visible('#insX'), '| 덧붙임 없음:', pg.evaluate("document.querySelectorAll('#paper tr.xg-note').length"))
     sum0 = pg.inner_text('#paper tr.sum')
+    pg.click('#insX [data-ixopen]'); pg.wait_for_timeout(200)   # 목록은 [고르기]로 펼침
     pg.click('#insX [data-ixall="1"]'); pg.wait_for_timeout(900)
     notes = pg.evaluate("[...document.querySelectorAll('#paper tr.xg-note')].map(t=>t.previousElementSibling.innerText.split('\\t').filter(Boolean).slice(0,2).join(' ')+' → '+t.innerText.trim())")
     for n in notes: print('  인적사항', n)

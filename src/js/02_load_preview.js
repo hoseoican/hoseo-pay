@@ -70,6 +70,27 @@ $('file').addEventListener('change', e => {
   e.target.value = '';
 });
 $('drop').addEventListener('click', () => $('file').click());
+$('drop').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target === $('drop')) {
+    e.preventDefault();
+    $('file').click();
+  }
+});
+// 파일을 화면 위로 끌어왔을 때 덮개에 보일 글: 지금 화면에서 놓으면 무엇이 되는지
+function dropHint() {
+  if (mode === 'hwp') return `[${bizName()}] 인건비 지급신청서(.hwpx · .hwp)를 놓으면 등록합니다`;
+  if (mode === 'ins') return '강사료 엑셀을 놓으면 보험료를 취합합니다(여러 개 가능)';
+  if (mode === 'edit')
+    return editView === 'ros'
+      ? rosView === 'all'
+        ? '인력 명단 엑셀을 놓으면 공용 강사 명단에 불러옵니다'
+        : '강사 카드(PDF)를 놓으면 명부에 넣습니다 · 엑셀을 놓으면 수업을 가져옵니다'
+      : `엑셀을 놓으면 「엑셀에서 수업 가져오기」 창이 열립니다 · 강사 카드(PDF)는 명부에 넣습니다`;
+  if (mode === 'stat') return '백업 파일(.zip)을 놓으면 「데이터 백업·복원」으로 복원합니다';
+  return bizCfg().ways.xls
+    ? '강사료 엑셀을 놓으면 새 기안으로 불러옵니다 · 지급신청서(.hwpx)는 등록합니다'
+    : '지급신청서(.hwpx · .hwp)를 놓으면 등록합니다';
+}
 
 let dragDepth = 0;
 const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
@@ -77,6 +98,7 @@ window.addEventListener('dragenter', e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   dragDepth++;
+  $('overlayText').textContent = dropHint();
   $('overlay').classList.add('on');
   $('drop').classList.add('over');
 });

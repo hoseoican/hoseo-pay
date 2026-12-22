@@ -325,6 +325,7 @@ function gateHide() {
   $('app').inert = false;
   document.body.classList.remove('gating');
   updCardShow(); // 새로 바뀐 점(19e)
+  if (gateOn()) setTimeout(tourStart, 700); // 따라 하기(23b): 이 PC에서 처음 한 번(시험 화면은 로그인 화면이 없어 띄우지 않음)
 }
 // 왼쪽 면: 사업 · 버전
 function gateDraw() {
@@ -527,6 +528,7 @@ const ACC_ACT = {
   sync: () => (DB.offline ? dbReconnect() : dbSync(true)),
   cfg: () => dbCfgOpen(),
   upd: () => updListOpen(),
+  tour: () => tourStart(true),
   out: () => {
     if (!confirm('로그아웃할까요?\n이 PC에 저장된 자료는 그대로 남고, 다시 로그인해야 프로그램을 쓸 수 있습니다.')) return;
     dbStatus('로그아웃했습니다');

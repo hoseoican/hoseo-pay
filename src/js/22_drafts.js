@@ -265,7 +265,7 @@ function draftBar() {
     const on = e.name === cur,
       both = e.ex && e.man;
     return (
-      `<div class="gs-row${on ? ' on' : ''}" data-gname="${eAttr(e.name)}"><span class="gs-ck">${on ? '✓' : ''}</span><span class="gs-n">${esc(e.name)}</span><span class="gs-tag">${gianTag(e)}</span>${perEnded(gianPeriod(e.name)) ? '<span class="gs-end" title="운영 기간 ' + eAttr(perTxt(gianPeriod(e.name))) + '">종료</span>' : ''}` +
+      `<div class="gs-row${on ? ' on' : ''}" data-gname="${eAttr(e.name)}"><span class="gs-ck" aria-hidden="true">${on ? '✓' : ''}</span><button type="button" class="gs-n"${on ? ' aria-current="true"' : ''}>${esc(e.name)}</button><span class="gs-tag">${gianTag(e)}</span>${perEnded(gianPeriod(e.name)) ? '<span class="gs-end" title="운영 기간 ' + eAttr(perTxt(gianPeriod(e.name))) + '">종료</span>' : ''}` +
       (both && mode !== 'edit'
         ? `<span class="gs-src"><button type="button" data-gsrc="ex">엑셀</button><button type="button" data-gsrc="man">수기</button></span>`
         : '') +
@@ -279,10 +279,10 @@ function draftBar() {
   const list = act.filter(hit),
     alist = arch.filter(hit);
   const html = `<span class="gb-l">기안</span>
-    <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${gbOpen}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
+    <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${gbOpen}" title="${eAttr((cur || '선택 안 함') + (curState ? ' — ' + curState : ''))}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
     ${
       gbOpen
-        ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기" value="${eAttr(gbQ)}" autocomplete="off">
+        ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기…" aria-label="기안 이름 찾기" value="${eAttr(gbQ)}" autocomplete="off">
       <div class="gs-cap">사용 중 · 최근 순</div>${list.map(row).join('') || '<div class="gs-empty">기안이 없습니다</div>'}
       ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${gbArch || q ? '▴' : '▾'}</button>${gbArch || q ? alist.map(row).join('') : ''}` : ''}
 </div>`
@@ -474,15 +474,6 @@ function gianDelete(name) {
   render();
 }
 
-// 기안 별칭: 예전 「기안 정리」(2026.12.21-6에서 없앰)로 합친 이름. 남아 있는 별칭은 그대로 써서 사용 현황표를 다시 불러와도 같은 기안으로 묶음(내보낼 때 비고는 원래 이름)
-function gianAlias() {
-  try {
-    const H = HIST || {};
-    return (H.alias || {})[biz] || {};
-  } catch (e) {
-    return {};
-  }
-}
 /* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료 집계는 합산 후 원단위 절삭(insOf), 처리 현황 명세는 기안별(specView) ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
 var insXSel = lsJson('insXSel');
@@ -611,7 +602,8 @@ function insXApply(people, gname) {
       });
   });
 }
-var insXLastMode = '';
+var insXLastMode = '',
+  insXOpen = false; // 목록 펼침
 const insXModes = ['info', 'days', 'ins', 'acq']; // 목록이 보이는 화면: 강사 인적사항·월별 출강 내역·보험료 집계·취득신고
 // 목록 안내(ⓘ)
 const insXTip = `<span class="hint tip" tabindex="0">고른 기안과 같은 강사는 한 달 합산 지급<i class="ti">i</i><span class="tipbody">같은 달 다른 기안에 같은 강사가 있으면 한 달 치를 합쳐 한 번에 지급합니다(보험료를 합산 금액으로 계산해야 10원 단위 차이가 나지 않음). 고르면 상대 기안에도 같이 골라지고, 풀면 같이 풀립니다. 각 기안의 수업·금액은 고치지 않습니다.<br><b>강사 인적사항</b>: 같은 강사의 청구액·취득신고 = 한 달 합산(줄 아래 기안별 금액). 대량청구·지급신청서·인력 등록도 합산 금액.<br><b>지급</b>: 먼저 지급 청구를 저장한 기안에서 합산 지급, 나중 기안의 지급 파일에서는 그 강사가 빠집니다(증빙은 합산 그대로). 처리 현황에는 기안별 몫으로 나눠 기록(공제 합 = 실제 공제). 상대 기안에 따로 지급한 기록이 있으면 합치지 않습니다.<br><b>월별 출강 내역·취득신고</b>: 같은 강사의 다른 기안 수업을 목록 안(그 강사 줄 아래)에 넣고 합계에 포함.<br><b>보험료 집계</b>: 합산 후 원단위 절삭 + 이름 아래 기안별 세부내역. <b>개인별 현황표</b>: 고른 기안 강사까지 모두.<br>이름은 띄어쓰기·보이지 않는 글자 차이를 무시하고 비교합니다. 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다.</span></span>`;
@@ -634,11 +626,18 @@ function insXDraw() {
     list = insXCache[key],
     sel = insXSel[key] || [],
     [, ym] = key.split('|');
-  const head = (note, btns) =>
-    `<div class="ix-h"><b>다른 기안 강사료 합산</b>${btns ? insXTip : ''}<span>${note}</span>${btns ? `<span class="ix-btns"><button type="button" class="ghost" data-ixall="1">모두 선택</button><button type="button" class="ghost" data-ixall="0">모두 해제</button></span>` : ''}</div>`;
+  // 한 줄 요약(제목 · 안내 · 고른 기안) + [고르기]를 누르면 목록이 펼쳐짐(insXOpen — 화면을 다시 열면 접힘)
+  const head = (note, pick) =>
+    `<div class="ix-h"><b>다른 기안 강사료 합산</b>${pick ? insXTip : ''}<span class="ix-sum" title="${eAttr(String(note).replace(/<[^>]+>/g, ''))}">${note}</span>${pick ? `<button type="button" class="ghost sm ix-tg" data-ixopen="1" aria-expanded="${insXOpen}" aria-controls="ixList">${insXOpen ? '접기' : '고르기'}</button>` : ''}</div>`;
   if (!list) {
     el.innerHTML = head('같은 달 다른 기안을 찾는 중…');
     insXLoad(key);
+    return;
+  }
+  if (!list.length) {
+    // 같은 달에 다른 기안이 없으면 줄을 보이지 않음(고를 것이 없음)
+    el.hidden = true;
+    el.innerHTML = '';
     return;
   }
   const mine = new Set();
@@ -646,17 +645,22 @@ function insXDraw() {
     const res = rvRecOn() ? { people: (rvRecSpec() || {}).rows || [] } : wb && parseInsBook(wb);
     (res ? res.people : []).forEach(p => mine.add(sameName(p.name)));
   } catch (e) {}
-  const picked = list.filter(o => sel.includes(o.name)).length,
-    state = !picked ? '' : picked === list.length ? ' · <b class="ix-ov">모두 선택: 이 달 전체 기안</b>' : ` · <b class="ix-ov">${picked}개 선택</b>`;
-  el.innerHTML = list.length
-    ? head(`${ymText(ym)}${state}`, true) +
-      `<div class="ix-l">${list
-        .map(o => {
-          const ov = [...o.byKey.keys()].filter(k => mine.has(k)).length;
-          return `<label><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) ? ' checked' : ''}>${esc(o.name)}<span class="ix-src">강사 ${o.amt.size}명</span>${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : ''}<span class="ix-src">${esc(o.src)}</span></label>`;
-        })
-        .join('')}</div>`
-    : head(ymText(ym)) + `<div class="ix-none">같은 달에 다른 기안 자료가 없습니다.</div>`;
+  const on = list.filter(o => sel.includes(o.name)),
+    state = !on.length
+      ? `고른 기안 없음 · 같은 달 다른 기안 ${list.length}개`
+      : on.length === list.length
+        ? `<b class="ix-ov">모두 선택: 이 달 전체 기안</b> (${on.length}개)${on.length <= 3 ? ' ' + esc(on.map(o => o.name).join(', ')) : ''}`
+        : `<b class="ix-ov">${on.length}개 선택</b> ${esc(on.map(o => o.name).join(', '))}`;
+  el.innerHTML =
+    head(`${ymText(ym)} · ${state}`, true) +
+    `<div class="ix-l" id="ixList"${insXOpen ? '' : ' hidden'}>${list
+      .map(o => {
+        const ov = [...o.byKey.keys()].filter(k => mine.has(k)).length;
+        return `<label><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) ? ' checked' : ''}>${esc(o.name)}<span class="ix-src">강사 ${o.amt.size}명</span>${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : ''}<span class="ix-src">${esc(o.src)}</span></label>`;
+      })
+      .join(
+        ''
+      )}<div class="ix-btns"><button type="button" class="ghost sm" data-ixall="1">모두 선택</button><button type="button" class="ghost sm" data-ixall="0">모두 해제</button></div></div>`;
 }
 // 고른 기안 바꾸기: 두 기안이 서로 고름(한쪽에서 고르거나 풀면 다른 기안의 선택도 같이)
 function insXSetSel(names) {
@@ -700,6 +704,13 @@ $('insX').addEventListener('change', e => {
   insXSetSel([...cur]);
 });
 $('insX').addEventListener('click', e => {
+  if (e.target.closest('[data-ixopen]')) {
+    insXOpen = !insXOpen;
+    insXDraw();
+    const tg = $('insX').querySelector('[data-ixopen]');
+    if (tg) tg.focus();
+    return;
+  }
   const btn = e.target.closest('[data-ixall]');
   if (!btn) return;
   const list = insXCache[insXKey()] || [];
@@ -754,15 +765,23 @@ function rvDraw() {
     today = todayYm();
   const base = syOf(cur) + (rvYearOff || 0),
     months = syMonths(base);
-  const cell = k => {
+  const cellOf = k => {
     const { les, ex, sp } = rvData(name, k),
-      M = +k.slice(5);
-    const kind = k === today ? 'now' : k < today ? 'past' : 'next';
-    const lab = k === cur ? '검토 중' : kind === 'now' ? '이번 달' : kind === 'past' ? '지난' : '예정';
-    const big = les.length ? `수업 ${les.length}건` : ex ? '엑셀 파일' : sp ? fmtN(sumOf(sp.rows || [], r => r.amt)) : '–';
-    const sub = sp ? specPayTxt(sp) : les.length ? `<span>${fmtN(lesTot(les))}원</span>` : ex ? `<span>${esc(ex.fname)}</span>` : '';
-    const has = les.length || ex || sp;
-    return `<button type="button" class="tl-c tl-${kind}${k === cur ? ' tl-cur' : ''}${has ? '' : ' empty'}${!les.length && ex ? ' rv-file' : ''}" data-rvm="${k}" title="${has ? ymText(k) + ' 내역 보기' : '자료 없음 — 누르면 수기 입력에서 그 달 수업을 넣습니다'}"><span class="tl-l">${M}월 · ${lab}</span><span class="tl-b">${big}</span><span class="tl-s">${sub}</span></button>`;
+      kind = tlKind(k, today),
+      has = !!(les.length || ex || sp);
+    const big = les.length ? `수업 ${les.length}건` : ex ? '엑셀 파일' : sp ? `${fmtN(sumOf(sp.rows || [], r => r.amt))}원` : '',
+      sub = sp ? specPayTxt(sp) : les.length ? `<span>${fmtN(lesTot(les))}원</span>` : ex ? `<span>${esc(ex.fname)}</span>` : '';
+    return {
+      k,
+      kind,
+      cur: k === cur,
+      has,
+      mini: les.length ? `${les.length}건` : ex ? '엑셀' : '기록',
+      big,
+      sub,
+      cls: !les.length && ex ? ' rv-file' : '',
+      title: `${ymText(k)} · ${k === cur ? '검토 중' : tlKindTxt[kind]}${has ? ` · ${big} — 누르면 이 달 내역` : ' · 자료 없음 — 누르면 수기 입력에서 그 달 수업을 넣습니다'}`
+    };
   };
   const per = gianPeriod(name),
     vis = months.filter(k => {
@@ -770,9 +789,14 @@ function rvDraw() {
       const r = rvData(name, k);
       return r.les.length || r.ex || r.sp;
     });
-  el.innerHTML = `<div class="tl"><div class="tl-h"><b>${esc(name)}</b><span class="st-src">${base}학년도 · 검토할 달을 고르세요</span>${perHead(name, 'data-rvper')}
-      <span class="tl-nav"><button type="button" class="st-lnk" data-rvy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-rvy="1" aria-label="다음 학년도">${base + 1} ›</button></span></div>
-    <div class="tl-g">${vis.length ? vis.map(cell).join('') : `<div class="tl-none">${base}학년도는 운영 기간(${perTxt(per)}) 밖입니다</div>`}</div></div>`;
+  el.innerHTML = tlStrip({
+    name,
+    base,
+    cells: vis.map(cellOf),
+    none: `${base}학년도는 운영 기간(${perTxt(per)}) 밖입니다`,
+    attrs: { m: 'data-rvm', y: 'data-rvy', per: 'data-rvper' }
+  });
+  tlCenter(el);
 }
 /* --- 처리 현황 기록만 있는 달: 내역 검토에 머물며 보여 줌 ---
    rvRec = { key(사업|기안), name, ym }. 보험료 집계는 기록의 청구액으로 계산(getInsGroups가 이 자료를 씀 → 화면·엑셀 저장 같음),

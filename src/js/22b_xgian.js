@@ -99,7 +99,6 @@ function xgOthers(keys) {
   return m;
 }
 const xgPartsText = (self, others) => `${gianCurName() || '이 기안'} ${fmtN(self)} + ${others.map(o => `${o.g} ${fmtN(o.amt)}`).join(' + ')}`;
-const xgTotal = (self, others) => self + others.reduce((a, o) => a + o.amt, 0);
 
 // 강사 인적사항: 같은 강사 줄의 청구액·취득신고를 한 달 합산으로 바꾸고(지급까지) r._xg = {name, own, parts, tot, paidBy}
 // own = 이 기안 청구액(차감 반영). 다른 기안 지출에 이미 함께 지급된 강사는 paidBy(지급 파일에서 뺌, 증빙은 합산 그대로)

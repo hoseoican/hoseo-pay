@@ -256,10 +256,7 @@ function applyInternal() {
     } catch (e) {}
   }
   defaultTitles();
-  if (payInit) {
-    $('payYear').value = y;
-    $('payMonth').value = m;
-  }
+  ymSync(y, m);
   try {
     updateDropText();
   } catch (e) {}
@@ -318,10 +315,30 @@ function renderEdit() {
   $('eWipeRos').hidden = editView !== 'ros'; // 일자 초기화 · 수업 삭제는 타임라인 아래 「그 달 작업 상자」에(12)
   const L = curLessons(),
     ML = work.mainLabel || '주강사';
+  // 칸 이름(화면 낭독 · 음성 입력용): 「3번 줄 일자」
+  const FLD = {
+    name: '이름',
+    school: '학교명',
+    program: '프로그램',
+    dates: '일자',
+    time: '시간',
+    amt: '단가',
+    per: '일일 차수',
+    sName: '보조강사',
+    sDates: '보조 일자',
+    sTime: '보조 시간',
+    sAmt: '보조 단가',
+    jumin: '개인식별번호',
+    org: '소속',
+    tel: '연락처',
+    bank: '은행명',
+    acct: '계좌번호',
+    addr: '주소'
+  };
   const inp = (t, i, f, v, o = {}) =>
-    `<input data-t="${t}" data-i="${i}" data-f="${f}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''} style="width:${o.w || 80}px" autocomplete="off">`;
+    `<input data-t="${t}" data-i="${i}" data-f="${f}" aria-label="${i + 1}번 줄 ${FLD[f] || f}" title="${eAttr(v ?? '')}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''} style="width:${o.w || 80}px" autocomplete="off">`;
   const ck = (t, i, r) =>
-    `<td class="bsel"><input type="checkbox" class="bsel" data-bs="${t}" data-i="${i}"${(t === 'les' ? selLes : selRos).has(r) ? ' checked' : ''}></td>`;
+    `<td class="bsel"><input type="checkbox" class="bsel" data-bs="${t}" data-i="${i}" aria-label="${i + 1}번 줄 선택"${(t === 'les' ? selLes : selRos).has(r) ? ' checked' : ''}></td>`;
   const lesRows = L.map(
     (r, i) => `<tr${selLes.has(r) ? ' class="bon"' : ''}>${ck('les', i, r)}
     <td style="text-align:center">${i + 1}</td>
@@ -363,11 +380,12 @@ function renderEdit() {
     <datalist id="bankNames2">${(payTpl ? [...payTpl.banks.keys()] : []).map(b => `<option value="${eAttr(b)}">`).join('')}</datalist>
     <div id="eLes"${editView === 'ros' ? ' hidden' : ''}>
     <div id="tlBox"></div>
-    <h3 class="eh">① ${y}년 ${m}월 수업 (${L.length}건)</h3>
+    <div class="eh-line"><h3 class="eh">① ${y}년 ${m}월 수업 (${L.length}건)</h3>
     <span class="hint tip" tabindex="0">일자는 쉼표로 구분 (예: 7,14,21) · <b>노란 칸</b>은 공휴일·휴강 확인<i class="ti">i</i><span class="tipbody">일자는 쉼표로 구분합니다(예: 7,14,21). 차수 = 일자 개수 × 일일 차수(비우면 시간에서 계산: 2시간 수업 → 2), 총액 = 단가 × 차수. 단가를 비우면 기본값(${esc(ML)} ${fmtN(defMainAmt())}원, 보조강사 ${fmtN(DEF_SUB)}원)으로 계산합니다. 노란 칸은 지난달에서 복사해 요일에 맞춰 바꾼 일자이니 공휴일·휴강을 확인하세요.</span></span>
-    ${bulkBar('les', ML)}
+    <span class="eh-drop">엑셀 파일을 이 화면에 끌어다 놓으면 수업을 가져옵니다 · 줄 왼쪽을 체크하면 일괄 변경</span>
+    ${bulkBar('les', ML)}</div>
     <div class="escroll"><table class="data m-edit"><thead><tr>
-      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="les" title="전체 선택"></th><th>연번</th><th>${esc(ML)}</th><th>학교명</th><th>프로그램</th><th>일자</th><th>시간</th><th>단가(원)</th><th>일일<br>차수</th><th>차수</th><th>총액(원)</th>
+      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="les" title="전체 선택" aria-label="수업 전체 선택"></th><th>연번</th><th>${esc(ML)}</th><th>학교명</th><th>프로그램</th><th>일자</th><th>시간</th><th>단가(원)</th><th>일일<br>차수</th><th>차수</th><th>총액(원)</th>
       <th class="sub">보조강사</th><th class="sub">보조 일자</th><th class="sub">보조 시간</th><th class="sub">단가(원)</th><th class="sub">보조 총액(원)</th><th></th></tr></thead>
       <tbody>${lesRows}</tbody>
       <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
@@ -376,11 +394,12 @@ function renderEdit() {
     <div class="ra-seg"><button type="button" data-rosv="cur" class="${rosView === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${rosView === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
     ${rosView === 'all' ? `<div id="rosAll">${poolHtml()}</div>` : ''}
     <div id="rosCur"${rosView === 'all' ? ' hidden' : ''}>
-    <h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
+    <div class="eh-line"><h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
     <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.<br><b>강사 카드 넣기(PDF)</b>: 강사 카드 PDF(여러 장 가능, 화면에 끌어다 놓아도 됨)에서 개인식별번호·소속·연락처·은행·계좌·주소·서명을 읽어 명부에 넣습니다. 같은 이름의 기안(기본 「○월 집합교육」)이 없으면 수업 없이 명부만 든 새 기안을 만듭니다. 서명은 개인별 지급신청서(한글)의 「(인)」 자리에 들어갑니다.<br>사진에 손글씨로 적은 카드(아이폰 PDF 등)는 글자를 읽을 수 없어, 확인 창에서 카드 그림을 크게 보며 직접 입력합니다(이름·구분·강좌는 파일 이름에서, 서명은 손글씨에서 자동). 읽은 카드도 「고치기」로 값을 고칠 수 있습니다.<br><b>서명</b> 칸을 누르면 서명을 마우스·터치·펜으로 그리거나, 그림 파일을 넣거나, 지울 수 있습니다.</span></span>
-    ${bulkBar('ros')}
+    <span class="eh-drop">강사 카드(PDF)를 이 화면에 끌어다 놓으면 명부에 넣습니다 · 줄 왼쪽을 체크하면 일괄 변경</span>
+    ${bulkBar('ros')}</div>
     <div class="escroll"><table class="data m-edit${sec}"><thead><tr>
-      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>서명</th><th>통장 사본</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
+      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="ros" title="전체 선택" aria-label="강사 전체 선택"></th><th>번호</th><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행명</th><th>계좌번호</th><th>주소</th><th>서명</th><th>통장 사본</th><th>${m}월 청구액(원)</th><th></th></tr></thead>
       <tbody>${rosRows}</tbody>
     </table><div class="eadd"><button type="button" data-act="addRos">강사 추가</button> <button type="button" class="ghost" data-act="rosPick">공용 강사 명단에서 가져오기</button> <button type="button" class="ghost" data-act="rosFill" title="이 기안 명부의 빈칸(개인식별번호·소속·연락처·은행·계좌·주소)을 수기 기안 명부·엑셀 기안 「강사 정보」·등록한 지급신청서에서 같은 이름으로 찾아 한 번에 채웁니다">빈칸 자동 채우기</button> <button type="button" class="ghost" data-act="cardPick" title="강사 카드 PDF(여러 장 가능)에서 개인식별번호·소속·연락처·계좌·주소·서명을 읽어 명부에 넣습니다. 화면에 PDF를 끌어다 놓아도 됩니다">강사 카드 넣기(PDF)</button></div></div></div></div>`;
   updateEditCalc();
@@ -420,13 +439,13 @@ const BULK_COLS = {
   ]
 };
 function bulkBar(t, ml) {
-  return `<div class="bulkbar" data-bulk="${t}"><b>선택 <span class="bcnt">0</span>건</b>
-    <select class="bcol">${BULK_COLS[t](ml)
+  return `<div class="bulkbar" data-bulk="${t}" role="group" aria-label="고른 줄 일괄 변경" hidden><b>선택 <span class="bcnt">0</span>건</b>
+    <select class="bcol" aria-label="바꿀 열">${BULK_COLS[t](ml)
       .map(([f, l]) => `<option value="${f}">${esc(l)}</option>`)
       .join('')}</select>
-    <input type="text" class="bval" placeholder="" autocomplete="off">
+    <input type="text" class="bval" aria-label="넣을 값" autocomplete="off">
     <button type="button" class="bapply" data-bulk-act="set" data-bs="${t}">일괄 변경</button>
-    <button type="button" class="bdel" data-bulk-act="del" data-bs="${t}">선택 삭제</button>
+    <button type="button" class="danger" data-bulk-act="del" data-bs="${t}">선택 삭제</button>
     <button type="button" class="bnone ghost" data-bulk-act="none" data-bs="${t}">선택 해제</button></div>`;
 }
 const bulkRows = t => (t === 'les' ? curLessons() : work.roster);
@@ -439,10 +458,9 @@ function updBulk() {
     const bar = document.querySelector(`.bulkbar[data-bulk="${t}"]`);
     if (!bar) return;
     bar.querySelector('.bcnt').textContent = n;
-    bar.classList.toggle('on', n > 0);
-    bar.querySelectorAll('button').forEach(b => {
-      b.disabled = !n;
-    });
+    bar.hidden = !n; // 줄을 고른 때만 보임(제목 줄 오른쪽 — 표가 밀리지 않음)
+    const hint = bar.parentNode.querySelector('.eh-drop');
+    if (hint) hint.hidden = n > 0;
     const all = document.querySelector(`.bsel-all[data-bs="${t}"]`);
     if (all) {
       all.checked = n > 0 && n === rows.length;
@@ -587,18 +605,23 @@ function updateEditCalc() {
           ? `<div class="warn" style="color:#89171A;font-weight:normal">동명이인${jkey(r.jumin).length === 13 ? '' : ' · 개인식별번호 필요'}</div>`
           : '');
   });
-  const dupNoJ = [...RK.dups.values()].flat().filter(r => jkey(r.jumin).length !== 13).length;
   const { y, m } = ymParts(),
     msg = $('msg');
   const stale = L.filter(r => r.stale).length;
-  msg.style.color = missing.size || unpicked.size || dupNoJ ? '#dc2626' : '';
+  msg.style.color = '';
   msg.textContent =
     `${y}년 ${m}월 · 수업 ${L.filter(lesHas).length}건 · 강사 ${claim.size}명 · 총액 ${fmtN(tot + sTot)}원 · 명부 ${work.roster.length}명` +
-    (wb && !srcInternal ? ' · ※ 업로드한 엑셀 자료 적용 중 — 이 자료를 쓰려면 [입력 자료 적용]' : ' · 적용 중') +
-    (stale ? ` · 확인할 일자 ${stale}건` : '') +
-    (missing.size ? ` · ※ 명부에 없는 강사: ${[...missing].join(', ')}` : '') +
-    (unpicked.size ? ` · ※ 동명이인 선택 필요: ${[...unpicked].join(', ')} (강사 이름 아래 칸에서 고르세요)` : '') +
-    (dupNoJ ? ` · ※ 동명이인 ${dupNoJ}명의 개인식별번호를 명부에 입력하세요` : '');
+    (wb && !srcInternal ? ' · 업로드한 엑셀 자료 적용 중 — 이 자료를 쓰려면 [입력 자료 적용]' : ' · 적용 중');
+  // 확인할 것(23b): 이 함수는 칸을 고칠 때마다 다시 불리므로 여기서 목록을 새로 만듦
+  CHK.items = [];
+  if (stale) chkAdd('일자', `공휴일 · 휴강과 겹치는지 확인할 수업 ${stale}건 (노란 칸)`);
+  missing.forEach(n => chkAdd(n, '강사 명부에 없습니다 — 수업 줄의 [추가]를 누르거나 명부에 넣으세요', { row: n }));
+  unpicked.forEach(n => chkAdd(n, '동명이인 — 수업 줄의 강사 이름 아래 칸에서 누구인지 고르세요', { row: n }));
+  [...RK.dups.values()]
+    .flat()
+    .filter(r => jkey(r.jumin).length !== 13)
+    .forEach(r => chkAdd(exactName(r.name), '동명이인 — 명부에 개인식별번호를 넣어야 구분됩니다', { ros: exactName(r.name) }));
+  chkDraw();
 }
 $('paper').addEventListener('input', e => {
   const t = e.target,

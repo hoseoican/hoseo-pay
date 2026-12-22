@@ -501,7 +501,8 @@ async function dbSync(auto) {
     if (R.reload) {
       dbStatus(`다른 PC의 자료 ${R.got}건을 받았습니다 — 화면을 다시 엽니다…`);
       dbsReload();
-    } else
+    } else {
+      bfAskSoon(); // 사업 설정 칸(09b): 이 PC가 따로 기억하던 값을 어느 쪽으로 쓸지
       dbStatus(
         `DB 연결됨 · ${DB.syncAt} 동기화` +
           (sent || gotAll ? ` (올림 ${sent} · 받음 ${gotAll})` : '') +
@@ -509,6 +510,7 @@ async function dbSync(auto) {
           (R.big.length ? ` · 너무 커서 올리지 못함: ${R.big.map(l => dbsLabel(l.key, l.obj)).join(', ')}` : ''),
         R.big.length > 0
       );
+    }
   } catch (e) {
     console.error(e);
     idb.frozen = false;

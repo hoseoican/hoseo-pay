@@ -15,7 +15,10 @@ const BIZ_FIELDS = {
   payFmt: '대량청구 청구내역 서식(강사료)',
   payFeeFmt: '대량청구 청구내역 서식(자문료)',
   acqHead: '집행현황(취득신고) 제목 앞말',
-  org: '지급신청서 소속 기본값'
+  org: '지급신청서 소속 기본값',
+  appFmt: '지급신청서 내용 서식',
+  boss: '지급신청서 서명란',
+  payClass: '대량청구 기본 학급'
 };
 const BIZ_BASE = {
   nb: {
@@ -34,6 +37,9 @@ const BIZ_BASE = {
     payFeeFmt: '<25.P4C.25.N2>_{지출일}_앵커늘봄_자문료(지자체)_{월}월_{이름}',
     acqHead: '초등돌봄·교육 방과후학교',
     org: '프리랜서',
+    appFmt: '{월}월 집합형 돌봄({구분})', // 지급신청서 「내용」: {월} · {구분}(주강사/보조강사)
+    boss: '', // 지급신청서 서명란(사업책임자 이름) — 빈칸이면 이름 자리를 비운 문구(09 APP_DEF.boss)
+    payClass: '초등학교', // 대량청구 청구내역의 {학급} 기본값
     hwpTag: '', // 개인별 한글 신청서 「내용」의 사업 이름을 바꿀 말(빈칸 = 양식 그대로)
     logo: 'nb',
     on: true,
@@ -55,6 +61,9 @@ const BIZ_BASE = {
     payFeeFmt: '{연도}년 디지털새싹 {월}월 자문료',
     acqHead: '디지털새싹',
     org: '',
+    appFmt: '{월}월 집합형 돌봄({구분})',
+    boss: '',
+    payClass: '초등학교',
     hwpTag: '디지털새싹',
     logo: 'aisw',
     on: true,
@@ -80,7 +89,7 @@ function bizNorm(list) {
 }
 // 담당자도 고치는 칸(자기 사업만) — 사업마다 따로 저장(IndexedDB 'bizOv', 동기화 19b 'bz|사업' = 그 사업 담당자가 씀)
 // 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
-const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'ways', 'ins', 'mark'];
+const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'appFmt', 'boss', 'payClass', 'ways', 'ins', 'mark'];
 let BIZ_LIST = bizNorm(lsJson('bizListC')),
   BIZ_OV = lsJson('bizOvC') || {};
 function bizApplyOv(list) {

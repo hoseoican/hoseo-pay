@@ -444,6 +444,10 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     part = isFee() ? 'fee' : 'lec',
     openYm = statOpen || statYm,
     og = H.groups[histKey(biz, part, openYm)];
+  if (t.dataset.do) {
+    statDo(t.dataset.dg || '', t.dataset.do);
+    return;
+  }
   if (t.dataset.ds) {
     // 진행 표 단계 칸: 직접 완료 표시 / 지우기
     const gk = t.dataset.dg || '',
@@ -511,12 +515,40 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     } else {
       const has = un.filter(r => r.payDate);
       if (!confirm(`${gianLabel(gk)}: 미지출 ${has.length}명의 지출 예정일을 지울까요?`)) return;
+      busyBtn(t);
       has.forEach(r => {
         r.payDate = '';
       });
       await histSave();
       render();
     }
+    return;
+  }
+  if (t.dataset.payplan !== undefined) {
+    // 예정일대로 지출 처리: 예정일이 된 미지출 줄을 각자 적어 둔 예정일에 지출한 것으로
+    const gk = t.dataset.payplan,
+      sp = og.specs[gk];
+    if (!sp) return;
+    specPaySync(sp);
+    const due = planDue(sp),
+      days = [...new Set(due.map(r => r.payDate))].sort(),
+      rest = sp.rows.filter(r => !rowPaid(sp, r)).length - due.length;
+    if (!due.length) return;
+    if (
+      !confirm(
+        `${ymText(openYm)} 「${gianLabel(gk)}」\n예정일이 된 미지출 ${due.length}명을 예정일(${days.map(dText).join(', ')})에 지출한 것으로 표시할까요?\n\n실제 지출일이 다르면 [취소]를 누르고 명세에서 날짜를 고쳐 주세요.` +
+          (rest ? `\n예정일이 없거나 아직 안 된 ${rest}명은 미지출로 남습니다.` : '')
+      )
+    )
+      return;
+    busyBtn(t);
+    due.forEach(r => {
+      r.paid = true;
+    });
+    specPaySync(sp);
+    await histSave();
+    render();
+    showMsg(`${ymText(openYm)} 「${gianLabel(gk)}」 ${due.length}명을 예정일대로 지출 처리했습니다.`);
     return;
   }
   if (t.dataset.payall !== undefined || t.dataset.unpayall !== undefined) {
@@ -529,6 +561,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
         d = statPayDate[gk] || (pl && pl.d) || bkDay(),
         n = sp.rows.filter(r => !r.paid).length;
       if (!confirm(`${gianLabel(gk)}: 미지출 ${n}명을 ${dText(d)} 지출로 표시할까요?`)) return;
+      busyBtn(t);
       sp.rows.forEach(r => {
         if (!r.paid) {
           r.paid = true;
@@ -538,6 +571,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     } else {
       const n = sp.rows.filter(r => r.paid).length;
       if (!confirm(`${gianLabel(gk)}: 지출로 표시한 ${n}명을 모두 미지출로 되돌릴까요?`)) return;
+      busyBtn(t);
       sp.rows.forEach(r => {
         r.paid = false;
         r.payDate = '';
@@ -551,6 +585,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   if (t.dataset.delspec !== undefined) {
     const gk = t.dataset.delspec;
     if (!og.specs[gk] || !confirm(`${ymText(openYm)} 「${gianLabel(gk)}」 지급 명세를 삭제할까요? (저장한 파일 기록은 그대로)`)) return;
+    busyBtn(t, '삭제 중…');
     delete og.specs[gk];
     await histSave();
     render();
@@ -669,3 +704,44 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     );
   }
 });
+
+// 「진행」 표의 [하기] · [이어서 하기]: 그 기안 · 그 달 자료를 열고 그 단계 화면으로. 자료가 이 PC에 없으면(기록만 있는 달) 왜 못 여는지 알림
+async function statDo(gk, step) {
+  const ym = statYm,
+    name = (statSteps().find(x => x[0] === step) || [])[1] || '',
+    go = () => {
+      rvRec = null;
+      rvMode(step);
+      showMsg(`「${gianLabel(gk)}」 ${ymText(ym)} · ${name} 화면입니다.`);
+    };
+  if (isFee() || gk === '지급신청서') {
+    // 지급신청서 자료(자문료 · 신청서로 받는 강사료): 귀속 연월을 그 달로
+    if (!bizApps().some(a => a.ym === ym && !!a.fee === isFee()))
+      return showMsg(`${ymText(ym)}에 등록한 지급신청서가 이 PC에 없습니다 — 「자료 등록」에서 신청서를 올리면 이어서 할 수 있습니다.`, '#B42318');
+    if (aisw.ym !== ym) {
+      aisw.ym = ym;
+      saveAisw();
+      refreshAisw();
+      updateDropText();
+    }
+    if (!isFee()) applyAisw();
+    return go();
+  }
+  const { les, ex } = rvData(gk, ym);
+  if (les.length) {
+    gianOpenEntry(gk, 'man');
+    work.ym = ym;
+    selLes.clear();
+    saveWork();
+    maybeApplyInternal();
+    return go();
+  }
+  if (ex) {
+    await draftOpen(ex.id);
+    return go();
+  }
+  showMsg(
+    `「${gianLabel(gk)}」 ${ymText(ym)} 자료가 이 PC에 없습니다(처리 현황 기록만 있는 달). 수기 입력에서 그 달 수업을 넣거나 엑셀을 불러오면 이어서 할 수 있습니다.`,
+    '#B42318'
+  );
+}

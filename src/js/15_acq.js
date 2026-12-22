@@ -29,7 +29,6 @@ $('acqTitle').addEventListener('input', () => {
   render();
 });
 ['acqY', 'acqM'].forEach(id => $(id).addEventListener('input', render));
-$('acqMask').checked = false; // 취득신고도 주민번호 가리기 기본 해제
 $('acqMask').addEventListener('change', render);
 
 function buildAcq() {
@@ -173,11 +172,10 @@ function renderAcq() {
   }
   paper.innerHTML = acqHtml(lastAcq);
   const noJ = [...new Set(lastAcq.rows.filter(o => o.jumin.length !== 13).map(o => o.name))];
-  if (noJ.length) msg.style.color = '#dc2626';
+  noJ.forEach(n => chkAdd(n, '개인식별번호 13자리 아님', { ros: n, row: n })); // 확인할 것(23b)
   msg.textContent =
     `취득신고 자료 · ${lastAcq.y}년 ${lastAcq.m}월 · ${lastAcq.rows.length}건 · 총 지급액 ${fmtN(lastAcq.total)}원` +
-    (lastAcq.xgFoot ? ` · ${lastAcq.xgFoot}` : '') +
-    (noJ.length ? ` · ※ 개인식별번호 확인 필요: ${noJ.join(', ')}` : '');
+    (lastAcq.xgFoot ? ` · ${lastAcq.xgFoot}` : '');
 }
 function fillAcqSheet(wbx, a) {
   const ws = wbx.addWorksheet('취득신고 자료', {

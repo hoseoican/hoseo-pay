@@ -1,7 +1,6 @@
 /* =====================================================================
    대량청구 양식(산학): 「1.양식」 시트에 강사 정보를 채워 .xlsx로 저장 (매크로 제거)
    ===================================================================== */
-const PAY_FMT_DEFAULT = '<25.P4C.25.N2>_{지출일}_앵커늘봄_외부인건비(지자체)_{월}월_{이름}({학급}_2학기)';
 let payTpl = null; // { name, buf, wb, banks: Map(은행명→코드), rate76 }
 let payClassMemo = lsJson('payClassByName'); // 이름 → 학급
 let payBankMemo = lsJson('payBankByName'); // 이름 → 고친 은행명
@@ -159,39 +158,13 @@ function payDefaults() {
   const d = new Date(),
     pad = n => String(n).padStart(2, '0');
   $('payDate').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const t = titles.info || '';
-  const my = t.match(/(20\d\d)\s*년/),
-    mm = t.match(/(\d{1,2})\s*월/);
-  $('payYear').value = my ? my[1] : String(d.getFullYear());
-  $('payMonth').value = mm ? mm[1] : String(d.getMonth() === 0 ? 12 : d.getMonth());
-  $('payClass').value = lsGet('payClassDefault', '초등학교');
-  $('payFmt').value = lsGet(bk('payFmt'), payFmtDef()) || payFmtDef();
-  $('payFeeFmt').value = lsGet(bk('payFeeFmt'), payFeeFmtDef()) || payFeeFmtDef();
+  const ym = curYM(); // 지금 자료의 달(15)
+  $('payYear').value = ym.y;
+  $('payMonth').value = ym.m;
+  bfLoad(); // 기본 학급 · 청구내역 서식 = 사업 설정 칸(09b)
 }
-$('payMask').checked = false; // 대량청구도 주민번호 가리기 기본 해제
 ['payPrev', 'payMask'].forEach(id => $(id).addEventListener('change', render));
-['payDate', 'payYear', 'payMonth', 'payClass', 'payFmt'].forEach(id => {
-  $(id).addEventListener('input', () => {
-    if (id === 'payFmt') lsSet(bk('payFmt'), $('payFmt').value);
-    if (id === 'payClass') lsSet('payClassDefault', $('payClass').value);
-    render();
-  });
-});
-$('payFmtReset').addEventListener('click', () => {
-  $('payFmt').value = payFmtDef();
-  lsSet(bk('payFmt'), payFmtDef());
-  render();
-});
-// 자문료(한글 신청서의 지급구분 ☑ 자문료) 청구내역 양식 — 사업별로 기억
-$('payFeeFmt').addEventListener('input', () => {
-  lsSet(bk('payFeeFmt'), $('payFeeFmt').value);
-  render();
-});
-$('payFeeFmtReset').addEventListener('click', () => {
-  $('payFeeFmt').value = payFeeFmtDef();
-  lsSet(bk('payFeeFmt'), payFeeFmtDef());
-  render();
-});
+['payDate', 'payYear', 'payMonth'].forEach(id => $(id).addEventListener('input', render));
 
 const maskName = nm => {
   nm = dn(nm).trim();
@@ -211,7 +184,7 @@ function payDetail(p) {
     '실명': dn(p.name),
     '학급': p.cls
   };
-  const fmt = p.fee ? $('payFeeFmt').value || payFeeFmtDef() : $('payFmt').value || payFmtDef();
+  const fmt = p.fee ? bfGet('payFeeFmt') || BIZ_BASE.nb.payFeeFmt : bfGet('payFmt') || BIZ_BASE.nb.payFmt;
   return fmt.replace(/\{(지출일|월|연도|이름|실명|학급)\}/g, (m, k) => rep[k] ?? '');
 }
 // 은행명을 양식의 은행코드 시트와 맞춤
@@ -351,11 +324,10 @@ function renderPay() {
   $('payFmtPreview').textContent = payDetail({ name: '홍길동', cls: $('payClass').value.trim() || '초등학교' });
   $('payFeeFmtPreview').textContent = payDetail({ name: '홍길동', cls: '', fee: true });
   const fee = isFee();
-  $('payFeeRow').style.display = fee ? 'flex' : 'none';
-  $('payClass').closest('label').hidden = fee;
-  ['payFmt', 'payFmtPreview'].forEach(id => {
-    $(id).closest('.row').style.display = fee ? 'none' : '';
-  });
+  $('payFeeRow').hidden = !fee;
+  $('payFmtRow').hidden = fee;
+  $('payClass').closest('.bf').hidden = fee;
+  $('payMoreSum').textContent = $('payMoreSum').title = payDetail({ name: '홍길동', cls: $('payClass').value.trim() || '초등학교', fee }); // 접어 둔 칸의 요약 = 서식 미리보기
   const need = [];
   if (!payTpl) need.push('대량청구 일괄등록 양식을 불러오지 못했습니다 ([다른 양식으로 교체]로 양식 파일을 넣어 주세요)');
   if (!wb && !fee) need.push('강사료 엑셀 파일을 맨 위 칸에 불러오세요');
@@ -393,12 +365,12 @@ function renderPay() {
         p => `<tr>
       <td class="c">${p.no}</td><td>${esc(p.name)}${p.fee ? ` <span class="fix">(${esc(p.feeKind)})</span>` : ''}</td>
       <td class="c${p.jumin.length !== 13 ? ' bad' : ''}">${esc(mj(p.jumin))}${p.notes.includes('개인식별번호 앞 0 보정') ? ' <span class="fix">(0 보정)</span>' : ''}</td>
-      <td><input class="bank" list="bankNames" data-bank="${esc(p.name)}" value="${esc(p.bankSrc).replace(/"/g, '&quot;')}">
+      <td><input class="bank" list="bankNames" data-bank="${esc(p.name)}" aria-label="${eAttr(p.name)} 지급은행명" value="${esc(p.bankSrc).replace(/"/g, '&quot;')}">
           ${p.bank.code ? (p.bank.fixed ? `<div class="fix">→ ${esc(p.bank.name)} (${p.bank.code})</div>` : `<div class="fix">${p.bank.code}</div>`) : '<div class="bad">※ 은행코드 시트에 없음</div>'}</td>
       <td>${esc(p.acct)}</td><td>${esc(p.holder)}</td>
       <td class="num">${p.amt.toLocaleString('ko-KR')}</td><td class="num">${insOn() && !p.fee ? p.ded1.toLocaleString('ko-KR') : ''}</td><td class="num">${p.ded2 ? p.ded2.toLocaleString('ko-KR') : ''}</td>
       <td class="num vw" title="소득세 ${p.vw.it.toLocaleString('ko-KR')} + 지방소득세 ${p.vw.lt.toLocaleString('ko-KR')}">${(p.vw.it + p.vw.lt).toLocaleString('ko-KR')}</td><td class="num vw"><b>${p.vw.ded.toLocaleString('ko-KR')}</b></td><td class="num vw">${(p.amt - p.vw.ded).toLocaleString('ko-KR')}</td>
-      <td>${p.fee ? '<span class="fix">—</span>' : `<input data-cls="${esc(p.name)}" value="${esc(p.cls).replace(/"/g, '&quot;')}">`}</td>
+      <td>${p.fee ? '<span class="fix">—</span>' : `<input data-cls="${esc(p.name)}" aria-label="${eAttr(p.name)} 학급" value="${esc(p.cls).replace(/"/g, '&quot;')}">`}</td>
       <td class="detail">${esc(p.detail)}</td></tr>`
       )
       .join('')}
@@ -422,12 +394,16 @@ function renderPay() {
     })
   );
   const tot = rows.reduce((a, p) => a + p.amt, 0);
-  msg.style.color = issues.length || missing.length || !payTpl ? '#dc2626' : '';
-  msg.textContent =
-    `대량청구 일괄등록(연구행정 업로드용) · ${fee ? '자문료' : '강사료'} ${rows.length}명 · 청구액 합계 ${tot.toLocaleString('ko-KR')}원` +
-    (payTpl ? '' : ' · ※ 대량청구 일괄등록 양식 파일을 넣어야 저장할 수 있습니다') +
-    (missing.length ? ` · ※ 강사 정보 시트에 없는 열: ${missing.join(', ')}` : '') +
-    (issues.length ? ` · ※ 확인 필요: ${issues.join(' / ')}` : '');
+  msg.style.color = '';
+  msg.textContent = `대량청구 일괄등록(연구행정 업로드용) · ${fee ? '자문료' : '강사료'} ${rows.length}명 · 청구액 합계 ${tot.toLocaleString('ko-KR')}원`;
+  // 확인할 것(23b): 양식 · 빠진 열 · 사람별(은행코드는 이 표에서, 개인식별번호는 명부에서 고침)
+  if (!payTpl) chkAdd('양식', '대량청구 일괄등록 양식 파일을 넣어야 저장할 수 있습니다', { el: 'payTplPick', open: 'payMore' });
+  if (missing.length) chkAdd('강사 정보', `시트에 없는 열: ${missing.join(', ')}`);
+  rows.forEach(p => {
+    if (!p.notes.length) return;
+    const bank = p.notes.some(n => /은행/.test(n));
+    chkAdd(p.name, p.notes.join(', '), bank ? { q: `input[data-bank="${chkCss(p.name)}"]` } : { ros: p.name, row: p.name });
+  });
 }
 
 /* --- 저장: 양식 파일의 「1.양식」 시트 XML만 고치고 매크로를 뺀 .xlsx로 --- */

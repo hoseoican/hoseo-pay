@@ -16,7 +16,7 @@ try:
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:8804/index.html'); pg.wait_for_timeout(1800)
     s = pg.evaluate("[!$('updCard').hidden, $('updCardList').children.length, $('accUpd').textContent, !$('updBand').hidden]")
-    print('처음:', s); assert s[0] and s[1] == len(log[0]['items']) and '새 ' in s[2] and not s[3]
+    n0 = len(log[0]['items']); print('처음:', s); assert s[0] and s[1] == (n0 if n0 <= 4 else 5) and '새 ' in s[2] and not s[3]   # 카드에는 4개까지 + 「외 n개」 한 줄
     pg.evaluate("()=>$('updSeenBtn').click()"); s = pg.evaluate("[!$('updCard').hidden, lsGet('updSeen',''), $('accUpd').textContent]")
     print('확인했습니다:', s); assert not s[0] and s[1] == ver and '새' not in s[2]
     pg.reload(); pg.wait_for_timeout(1800); assert pg.evaluate("$('updCard').hidden"), '확인한 뒤에는 카드가 안 뜸'

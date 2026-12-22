@@ -6,13 +6,6 @@
 function bk(k) {
   return biz === 'nb' ? k : k + '_' + biz;
 } // 사업별로 따로 기억하는 설정 이름(1권역은 예전 이름 그대로)
-// 사업마다 다른 기본값은 사업 설정표(00b bizCfg)에서
-const payFmtDef = () => bizText(bizCfg().payFmt);
-const payFeeFmtDef = () => bizText(bizCfg().payFeeFmt);
-function appDef() {
-  const c = bizCfg();
-  return { title: bizText(c.appLec), fmt: APP_DEF.fmt, org: c.org, boss: APP_DEF.boss };
-}
 function aiswYM() {
   const m = /^(\d{4})-(\d{2})$/.exec(aisw.ym || '');
   if (m) return { y: +m[1], m: +m[2] };
@@ -839,19 +832,7 @@ function applyAisw() {
   singleText = `지급신청서 자료 (${y}년 ${m}월 · 신청서 ${b.n}건 · 강사 ${b.people.length}명${b.nFee ? ` · 자문료 ${b.feePeople.length}명(자문료 탭)` : ''}) — 적용 중`;
   $('sheet').innerHTML = wb.SheetNames.map(s => `<option>${s}</option>`).join('');
   defaultTitles();
-  if (payInit) {
-    $('payYear').value = y;
-    $('payMonth').value = m;
-  }
-  if (regInit) {
-    $('regYear').value = y;
-    $('regMonth').value = m;
-  }
-  if (appInit) {
-    $('appYear').value = y;
-    $('appMonth').value = m;
-    loadAppFields();
-  }
+  ymSync(y, m);
 }
 function dropAiswWb() {
   if (!srcHwp) return;

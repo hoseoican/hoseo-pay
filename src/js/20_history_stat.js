@@ -296,6 +296,14 @@ const planTag = (p, long) =>
     : p.late
       ? `<span class="st-late" title="예정일 ${eAttr(dText(p.d))}이 지났습니다">예정일 지남 ${esc(mdText(p.d + 'T00:00'))}</span>`
       : `<span class="st-plan">${long ? '지출 예정 ' + esc(dText(p.d)) : '예정 ' + esc(mdText(p.d + 'T00:00'))}</span>`;
+// 예정일이 된(지난) 미지출 줄: [예정일대로 지출 처리]로 각자 적어 둔 예정일에 지출한 것으로 표시(자동으로는 바뀌지 않음)
+const planDue = sp => (sp.rows || []).filter(r => !rowPaid(sp, r) && rowPlan(sp, r) && rowPlan(sp, r) <= bkDay());
+const planGo = (gk, sp) => {
+  const n = planDue(sp).length;
+  return n
+    ? ` <button type="button" class="ghost st-plango" data-payplan="${eAttr(gk)}" title="예정일이 된 미지출 ${n}명을 각자 적어 둔 예정일에 지출한 것으로 표시합니다(확인 창이 뜹니다)">예정일대로 지출 처리</button>`
+    : '';
+};
 function specPayTxt(sp) {
   const rs = sp.rows || [],
     n = rs.filter(r => rowPaid(sp, r)).length;
@@ -395,7 +403,6 @@ function renderStat() {
     });
 }
 const sumOf = (A, f) => A.reduce((a, y) => a + (f(y) || 0), 0);
-const dedOf = y => y.it + y.lt + y.ins1 + y.ins2;
 let statTab = 'month';
 var statMove = null; // 처리 현황 「다른 기안으로 옮기기」: { gk, sel:Set(줄 번호) }
 const statPayDate = {}; // 기안별로 고른 지출일자(일괄·사람별 체크에 씀)            // month = 월 현황, year = 연간 이력
@@ -548,11 +555,15 @@ function drawStat(H) {
       const sp = g && g.specs[gk];
       if (sp && (sp.rows || []).length && !specUnpaid(sp))
         return `<td class="c"><span class="st-auto" title="${sp.src === 'ledger' ? '사용 현황표 기록 · ' : ''}지출이 끝나 처리 완료로 봅니다">완료</span></td>`;
-      return `<td class="c"><button type="button" class="st-dc no" ${dat} title="이 단계를 완료로 표시">–</button></td>`;
+      // 아직 안 한 단계: [하기] = 그 기안 · 그 달 자료를 열고 그 화면으로(21 statDo), 기안마다 처음 나온 안 한 단계는 [이어서 하기]
+      const now = !nextOf.has(gk);
+      nextOf.add(gk);
+      return `<td class="c st-todo"><button type="button" class="st-do${now ? ' now' : ''}" data-do="${s[0]}" data-dg="${eAttr(gk)}" title="${eAttr(`「${gianLabel(gk)}」 ${ymText(ym)} 자료를 열고 ${s[1]} 화면으로 갑니다`)}">${now ? '이어서 하기' : '하기'}</button><button type="button" class="st-dc no" ${dat} title="이 프로그램에서 저장하지 않고 처리했다면 완료로 표시합니다">완료 표시</button></td>`;
     };
+    const nextOf = new Set(); // [이어서 하기]를 이미 그린 기안
     const payCell = gk => {
       const sp = g && g.specs[gk];
-      return sp ? `<td class="c">${specPayTxt(sp)}</td>` : '<td class="c"><span class="no">–</span></td>';
+      return sp ? `<td class="c">${specPayTxt(sp)}${planGo(gk, sp)}</td>` : '<td class="c"><span class="no">–</span></td>';
     };
     const prog = gians.length
       ? `<table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +
@@ -604,6 +615,7 @@ function drawStat(H) {
       ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? '<button type="button" class="st-lnk" data-specx="1">이 달 명세 엑셀 저장</button>' : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
   }
   paper.innerHTML = `<div class="stat">${top}${bgHtml(H, base)}${body}</div>`;
+  tlCenter(paper.querySelector('.st-tl')); // 금액이 길어 달 칸이 가로로 밀릴 때 고른 달이 보이게(12)
 }
 // 처리 현황: 고른 줄을 다른 기안(같은 달)으로 옮김. 사용 현황표 줄이면 옮긴 것을 기억해 다음에 다시 불러와도 그 기안으로
 async function statMoveGo(btn) {
@@ -678,7 +690,7 @@ function specBlock(gk, sp, fl, KN) {
       nOk = r.length - nUn;
     const pl = specPlan(sp),
       nPl = r.filter(y => rowPlan(sp, y)).length;
-    const ctl = `<span class="st-pay">날짜 <input type="date" data-bdate="${ga}" value="${eAttr(statPayDate[gk] || (pl && pl.d) || bkDay())}">${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
+    const ctl = `<span class="st-pay">날짜 <input type="date" aria-label="지출일자" data-bdate="${ga}" value="${eAttr(statPayDate[gk] || (pl && pl.d) || bkDay())}">${planGo(gk, sp)}${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
     inner += `<div class="st-bar"><span class="st-src">${led ? '사용 현황표 「' + esc(sp.file || '') + '」' : esc(atText(sp.at)) + ' 저장 기준'}</span>${ctl}${isFee() ? '' : `<button type="button" class="st-lnk" data-mvstart="${ga}">줄 옮기기</button>`}<button type="button" class="st-lnk st-danger" data-delspec="${ga}">명세 삭제</button></div>`;
     inner += led
       ? ledgerTable(sp, KN, ga, gk)
@@ -686,7 +698,7 @@ function specBlock(gk, sp, fl, KN) {
         r
           .map(
             (y, i) =>
-              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
+              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" aria-label="${eAttr(y.name)} 옮길 줄로 고르기" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
           )
           .join('') +
         `<tr class="sum"><td colspan="${isFee() ? 3 : 2}">합계 ${r.length}명</td><td class="num">${fmtN(sumOf(r, y => y.amt))}</td><td class="num">${fmtN(sumOf(r, y => y.it))}</td><td class="num">${fmtN(sumOf(r, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(sumOf(r, y => y.ins1))}</td><td class="num">${fmtN(sumOf(r, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(sumOf(r, y => y.net))}</td><td colspan="2"></td><td class="c">${nOk}/${r.length}</td></tr></tbody></table></div>`;
@@ -701,7 +713,7 @@ function specBlock(gk, sp, fl, KN) {
       ]
         .filter(k => k && k !== gk)
         .sort((a, b) => a.localeCompare(b, 'ko'));
-    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1">${others.map(k => `<option${k === statMove.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${statMove.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${statMove.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(statMove.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
+    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1" aria-label="옮길 기안">${others.map(k => `<option${k === statMove.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${statMove.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${statMove.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(statMove.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
   }
   if (fl.length)
     inner += `<div class="st-files"><b>저장한 파일</b>${fl

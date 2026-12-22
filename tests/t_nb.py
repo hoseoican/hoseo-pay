@@ -14,8 +14,8 @@ try:
       pg.wait_for_timeout(1200); return pg, errs
     pg,errs=page({'biz':'nb'})
     print('libs', pg.evaluate("[typeof XLSX,typeof ExcelJS,typeof JSZip, APP_VERSION]"))
-    print('강사료 제목 기본:', pg.evaluate("(appPart='lec', appTitleGet())"))
-    print('자문료 제목 기본:', pg.evaluate("(appPart='fee', appTitleGet())"))
+    print('강사료 제목 기본:', pg.evaluate("(appPart='lec', bfText('appTitle'))"))
+    print('자문료 제목 기본:', pg.evaluate("(appPart='fee', bfText('appTitle'))"))
     print('취득신고 제목:', pg.evaluate("(biz='nb', acqDefaults(), $('acqTitle').value)"))
     print('AISW 취득신고:', pg.evaluate("(biz='aisw', acqSig=null, acqDefaults(), $('acqTitle').value)"))
     r=pg.evaluate("""async()=>{ biz='nb'; const t=builtinHwpTpl('nb'); await hwTplCheck(t.buf); const P=await hwTplPack(t.buf);
@@ -26,10 +26,13 @@ try:
       return ['template ok', g(a), g(b2), strip(P.secXml[0]).includes('늘봄학교')];}""")
     print('한글 양식:', r)
     print('errors', errs)
-    # 예전 기본 제목이 기억된 PC / 직접 고친 PC
+    # 예전 기본 제목이 기억된 PC → 고친 값으로 보지 않음(묻지 않음) / 직접 고친 PC → 물어볼 것으로(자세한 것은 t_bizfield)
     pg,errs=page({'biz':'nb','appTitle':'(2차년도)앵커 초등돌봄·교육 고도화 방과후강사 인건비 지급 신청서','appFeeTitle':'(2차년도)앵커 초등돌봄·교육 고도화 자문료 지급 신청서'})
-    print('예전 기본 기억 →', pg.evaluate("[(appPart='lec',appTitleGet()),(appPart='fee',appTitleGet())]"))
+    s=pg.evaluate("[(appPart='lec',bfText('appTitle')),(appPart='fee',bfText('appTitle')), bfPendList().length, $('bfDlg').open, localStorage.getItem('appTitle')]"); print('예전 기본 기억 →', s)
+    assert s[2] == 0 and not s[3] and s[4] is None and '늘봄학교' in s[0]
     pg,errs=page({'biz':'nb','appTitle':'2026 앵커 늘봄학교 직접 고친 제목'})
-    print('직접 고친 제목 →', pg.evaluate("(appPart='lec',appTitleGet())"))
+    s=pg.evaluate("[(appPart='lec',bfText('appTitle')), bfPendList().map(x=>x.key), $('bfDlg').open]"); print('직접 고친 제목 →', s)
+    assert s == ['2026 앵커 늘봄학교 직접 고친 제목', ['appLec'], True]
+    print('errors', errs)
     b.close()
 finally: srv.kill()

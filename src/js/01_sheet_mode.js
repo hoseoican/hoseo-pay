@@ -58,40 +58,18 @@ function setMode(m) {
     lastPay = m;
     lsSet('lastPay', m);
   }
+  // 왼쪽 메뉴 네 줄: 지금 화면 표시(화면 낭독용)
+  ['navReg', 'navReview', 'navPay', 'navStat'].forEach(id =>
+    $(id).classList.contains('on') ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current')
+  );
   revFlow();
   $('title').value = m === 'info' || m === 'days' ? curTitle() : (titles[m] ?? '');
-  const ins = m === 'ins',
-    pay = m === 'pay',
-    edit = m === 'edit',
-    acq = m === 'acq',
-    reg = m === 'reg',
-    app = m === 'app',
-    hwp = m === 'hwp',
-    stat = m === 'stat';
-  $('statRow').style.display = stat ? 'block' : 'none';
-  $('noteRow').style.display = m === 'days' ? 'flex' : 'none';
-  $('priv').style.display = m === 'info' ? 'flex' : 'none';
-  $('btnXlsx').style.display = m === 'days' ? '' : 'none';
-  $('btnIns').style.display = ins ? '' : 'none';
-  $('insRow').style.display = ins ? 'block' : 'none';
-  $('payRow').style.display = pay ? 'block' : 'none';
-  $('editRow').style.display = edit ? 'block' : 'none';
-  $('acqRow').style.display = acq ? 'block' : 'none';
-  $('regRow').style.display = reg ? 'block' : 'none';
-  $('appRow').style.display = app ? 'block' : 'none';
-  $('hwpRow').style.display = hwp ? 'block' : 'none';
-  $('allRow').style.display = pay || edit || reg || app || hwp || stat ? 'none' : 'flex';
-  $('paper').classList.toggle('statp', stat);
-  $('optCard').style.display = stat ? 'none' : '';
-  const plain = ins || pay || edit || acq || reg || app || hwp || stat;
-  $('sheetLbl').style.display = plain ? 'none' : '';
-  $('titleLbl').style.display = plain ? 'none' : '';
-  $('searchRow').style.display = plain ? 'none' : 'flex';
-  $('stampRow').style.display = plain ? 'none' : 'flex';
-  if (pay) payDefaults();
-  if (reg) regDefaults();
-  if (app) appDefaults();
-  $('viewRow').style.display = plain ? 'none' : 'flex';
+  // 어느 줄을 보일지는 CSS가 정함: body[data-mode](화면) · [data-src](자료 종류, render) · [data-part](강사료/자문료, 09 setAppPart)
+  document.body.dataset.mode = m;
+  $('paper').classList.toggle('statp', m === 'stat');
+  if (m === 'pay') payDefaults();
+  if (m === 'reg') regDefaults();
+  if (m === 'app') appDefaults();
   modeChrome(m);
   lsSet('lastMode', m); // 다시 접속하면 마지막 화면으로
   updateDropText();
@@ -201,35 +179,18 @@ $('closeFile').addEventListener('click', e => {
   msg.style.color = '';
   msg.textContent = `「${nm}」을(를) 닫았습니다. 다른 파일을 끌어다 놓거나 클릭해서 선택하세요.`;
 });
+// 왼쪽 메뉴를 눌렀을 때 갈 화면: 그 메뉴에서 마지막에 보던 단계(없으면 첫 단계)
+function navTarget(r) {
+  if (r.closest('#navReview')) return lastReview;
+  if (r.closest('#navPay')) return lastPay;
+  if (r.closest('#navReg') && !isFee() && (lastReg !== 'hwp' || !bizWayOk('hwp')) && bizWayOk(lastReg === 'hwp' ? 'edit' : lastReg)) return lastReg;
+  return r.value;
+}
 document.querySelectorAll('#modes input').forEach(r =>
   r.addEventListener('change', e => {
-    if (e.isTrusted && r.closest('#navReview') && lastReview !== 'info') {
-      // 왼쪽 「내역 검토」 → 마지막에 보던 단계
-      const t = document.querySelector(`#modes input[value="${lastReview}"]`);
-      if (t) {
-        t.checked = true;
-        t.dispatchEvent(new Event('change'));
-        return;
-      }
-    }
-    if (
-      e.isTrusted &&
-      r.closest('#navReg') &&
-      !isFee() &&
-      (lastReg !== 'hwp' || !bizWayOk('hwp')) &&
-      bizWayOk(lastReg === 'hwp' ? 'edit' : lastReg)
-    ) {
-      // 왼쪽 「자료 등록」 → 마지막에 보던 화면
-      const t = document.querySelector(`#modes input[value="${lastReg}"]`);
-      if (t) {
-        t.checked = true;
-        t.dispatchEvent(new Event('change'));
-        return;
-      }
-    }
-    if (e.isTrusted && r.closest('#navPay') && lastPay !== 'pay') {
-      // 왼쪽 「지급 청구」 → 마지막에 보던 단계
-      const t = document.querySelector(`#modes input[value="${lastPay}"]`);
+    const to = e.isTrusted || e.navKey ? navTarget(r) : r.value;
+    if (to !== r.value) {
+      const t = document.querySelector(`#modes input[value="${to}"]`);
       if (t) {
         t.checked = true;
         t.dispatchEvent(new Event('change'));
@@ -420,3 +381,15 @@ function loadNote() {
   }
   $('note').value = srcHwp && bizApp() ? '' : NOTE_DEFAULT; // AISW 한글 신청서 자료는 안내 문구 없이 시작
 }
+
+// 왼쪽 메뉴를 키보드로: Tab으로 옮겨 Enter · Space(마우스로 누른 것과 같은 화면으로)
+$('modes').addEventListener('keydown', e => {
+  const l = (e.key === 'Enter' || e.key === ' ') && e.target.closest('label[tabindex]');
+  if (!l) return;
+  e.preventDefault();
+  const r = l.querySelector('input'),
+    ev = new Event('change');
+  ev.navKey = true;
+  r.checked = true;
+  r.dispatchEvent(ev);
+});

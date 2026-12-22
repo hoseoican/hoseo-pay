@@ -26,6 +26,8 @@ try:
     pg.click('#navReview'); pg.wait_for_timeout(500); pg.click('#revFlow [data-rev="ins"]'); pg.wait_for_timeout(900)
     G = "insGroupsNow().map(g=>g.name+':'+g.people.map(p=>p.name+p.amt+(p.parts&&p.parts.length>1?'('+p.parts.map(x=>(x.self?'이기안':x.g.slice(0,1))+x.amt).join('+')+')':'')).join(','))"
     PS = "insPsGroups().map(g=>g.name+':'+g.people.map(p=>p.name+p.amt+((p.parts||[]).length>1?'('+p.parts.map(x=>x.g.slice(0,1)+x.amt).join('+')+')':'')).join(','))"
+    print('접힌 한 줄:', pg.inner_text('#insX .ix-h').replace('\n',' ')[:70], '| 목록 숨김:', pg.evaluate("$('ixList').hidden"))
+    pg.click('#insX [data-ixopen]'); pg.wait_for_timeout(200)   # 목록은 [고르기]로 펼침
     labels = pg.evaluate("[...document.querySelectorAll('#insX label')].map(l=>l.innerText.replace(/\\s+/g,' ')+(l.querySelector('input').disabled?' [막힘]':''))")
     print('이 기안만:', pg.evaluate(G), '| 합산 패널:', pg.is_visible('#insX'))
     for l in labels: print('  목록', l)

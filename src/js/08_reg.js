@@ -5,14 +5,10 @@ let regInit = false;
 function regDefaults() {
   if (regInit) return;
   regInit = true;
-  const d = new Date(),
-    t = titles.info || '';
-  const my = t.match(/(20\d\d)\s*년/),
-    mm = t.match(/(\d{1,2})\s*월/);
-  $('regYear').value = my ? my[1] : String(d.getFullYear());
-  $('regMonth').value = mm ? mm[1] : String(d.getMonth() === 0 ? 12 : d.getMonth());
+  const { y, m } = curYM(); // 지금 자료의 달(15)
+  $('regYear').value = y;
+  $('regMonth').value = m;
 }
-$('regMask').checked = false; // 인력등록파일은 주민번호 가리기 기본 해제
 $('regMask').addEventListener('change', render);
 // 기타소득세: 기타소득금액 = 청구액 − 필요경비 60%, 5만 원 이하면 0원 / 소득세 20%·지방소득세 10%, 각 10원 미만 절사
 function otherTax(amt) {
@@ -167,7 +163,9 @@ document.querySelectorAll('button[data-reg]').forEach(b =>
     }
   })
 );
-$('regMask').addEventListener('change', () => $('regFeeTbl').classList.toggle('sec', $('regMask').checked));
+const regSecSync = () => $('regFeeTbl').classList.toggle('sec', $('regMask').checked);
+$('regMask').addEventListener('change', regSecSync);
+regSecSync();
 
 function buildRegRows() {
   const rows = [],
@@ -226,18 +224,14 @@ function renderReg() {
   $('regFeeBox').hidden = !isFee();
   if (!isFee()) regLecGone();
   const { rows, lines, missing, noInfo } = buildRegRows();
-  const notes = [];
-  if (noInfo) notes.push('※ 불러온 파일에서 「강사 정보」 시트(연번·강사명)를 찾지 못했습니다');
-  if (missing.length) notes.push(`※ 강사 정보 시트에 없는 열: ${missing.join(', ')}`);
-  const badJ = rows.filter(p => p.jumin.length !== 13).map(p => p.name);
-  if (badJ.length) notes.push(`※ 개인식별번호 13자리 아님: ${badJ.join(', ')}`);
+  // 확인할 것(23b)
+  if (noInfo) chkAdd('강사 정보', '불러온 파일에서 「강사 정보」 시트(연번·강사명)를 찾지 못했습니다');
+  if (missing.length) chkAdd('강사 정보', `시트에 없는 열: ${missing.join(', ')}`);
+  rows.filter(p => p.jumin.length !== 13).forEach(p => chkAdd(p.name, '개인식별번호 13자리 아님', { ros: p.name, row: p.name }));
   if (!lines.length) {
     paper.innerHTML = '';
-    msg.style.color = noInfo || missing.length ? '#dc2626' : '';
-    msg.textContent = [
-      `인력 등록 · 넣을 자료가 없습니다 (${isFee() ? '자문료 지급신청서를 등록하거나 위 「자문료 직접 입력」에 적으세요' : '자료 등록에서 수업을 넣거나 지급신청서를 등록하세요'})`,
-      ...notes
-    ].join(' · ');
+    msg.style.color = '';
+    msg.textContent = `인력 등록 · 넣을 자료가 없습니다 (${isFee() ? '자문료 지급신청서를 등록하거나 위 「자문료 직접 입력」에 적으세요' : '자료 등록에서 수업을 넣거나 지급신청서를 등록하세요'})`;
     return;
   }
   const won = fmtN;
@@ -257,8 +251,8 @@ function renderReg() {
     <colgroup><col style="width:6%"><col style="width:12%"><col style="width:18%"><col style="width:14%"><col style="width:12%"><col style="width:38%"></colgroup>
     <thead><tr><th>순번</th><th>수령자</th><th>주민번호</th><th>지원액</th><th>구분<br>(파일에는 안 들어감)</th><th>계산 내역<br>(파일에는 안 들어감)</th></tr></thead>
     <tbody>${body}<tr class="sum"><td class="c" colspan="3">합계 (청구액 ${sum('amt')})</td><td class="num">${won(lines.reduce((a, x) => a + x.v, 0))}</td><td colspan="2">실지급액 ${sum('net')} · 공제액 ${sum('ded')} (소득세 ${sum('it')} · 지방소득세 ${sum('lt')} · 산재 ${sum('ins')} · 고용 ${sum('emp')})</td></tr></tbody></table>`;
-  msg.style.color = noInfo || missing.length || badJ.length ? '#dc2626' : '';
-  msg.textContent = [`인력 등록 · ${isFee() ? '자문료' : '강사료'} ${rows.length}명 · ${lines.length}줄`, ...notes].join(' · ');
+  msg.style.color = '';
+  msg.textContent = `인력 등록 · ${isFee() ? '자문료' : '강사료'} ${rows.length}명 · ${lines.length}줄`;
 }
 async function exportReg() {
   await xgReady(); // 다른 기안과 함께 지급할 금액을 다 읽은 뒤(22b)

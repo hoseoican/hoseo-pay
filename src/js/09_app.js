@@ -1,10 +1,9 @@
 /* ---------- 인건비 지급 신청서 (보내주신 양식에서 예시 개인정보를 지운 것) ---------- */
 const APP_TPL_B64 = '@@asset:assets/app_template.xlsx@@';
+// 사업 설정(00b)이 비어 있을 때 쓰는 문구 — 서명란의 이름 자리는 비워 둠(사업마다 화면에서 한 번 적어 [이 사업 설정으로 저장])
 const APP_DEF = {
-  title: '(2차년도)앵커 늘봄학교 고도화 방과후강사 인건비 지급 신청서',
   fmt: '{월}월 집합형 돌봄({구분})',
-  org: '프리랜서',
-  boss: '사업책임자 : 전수진 (인 또는 서명)'
+  boss: '사업책임자 :                    (인 또는 서명)'
 };
 let appOrgMemo = lsJson('appOrgByName');
 let appInit = false;
@@ -13,15 +12,30 @@ function appDefaults() {
   appInit = true;
   const d = new Date(),
     pad = n => String(n).padStart(2, '0'),
-    t = titles.info || '';
-  const my = t.match(/(20\d\d)\s*년/),
-    mm = t.match(/(\d{1,2})\s*월/);
-  $('appYear').value = my ? my[1] : String(d.getFullYear());
-  $('appMonth').value = mm ? mm[1] : String(d.getMonth() === 0 ? 12 : d.getMonth());
+    ym = curYM(); // 지금 자료의 달(15)
+  $('appYear').value = ym.y;
+  $('appMonth').value = ym.m;
   $('appDate').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  loadAppFields();
+  bfLoad(); // 제목 · 내용 서식 · 소속 · 서명란 = 사업 설정 칸(09b)
+}
+// 연도 · 월 칸(지급 청구 · 인력 등록 · 지급신청서)을 지금 자료의 달로: 수기 · 신청서 자료는 고른 달을 따라가고, 칸은 엑셀로 불러온 기안에서만 보임
+// 아직 열지 않은 화면은 처음 열 때 기본값(payDefaults 등)이 같은 달로 채움
+function ymSync(y, m) {
+  if (payInit) {
+    $('payYear').value = y;
+    $('payMonth').value = m;
+  }
+  if (regInit) {
+    $('regYear').value = y;
+    $('regMonth').value = m;
+  }
+  if (appInit) {
+    $('appYear').value = y;
+    $('appMonth').value = m;
+  }
 }
 let appPart = 'lec'; // 지급 구분(모든 화면 공통): lec = 강사료, fee = 자문료(지급신청서의 지급구분 ☑ 가 강사료가 아닌 것)
+document.body.dataset.part = appPart;
 const isFee = () => appPart === 'fee';
 const bizName = () => bizCfg().name;
 const FEE_MODES = ['stat', 'hwp', 'pay', 'app', 'reg']; // 자문료에서 쓰는 화면
@@ -33,35 +47,7 @@ function feePeopleNow() {
   });
   return P;
 }
-const appTitleKey = () => bk(appPart === 'fee' ? 'appFeeTitle' : 'appTitle');
-function appTitleDef() {
-  if (appPart !== 'fee') return appDef().title;
-  return bizText(bizCfg().appFee); // 사업 설정표(00b)
-}
-// 예전 기본 제목이 그대로 기억돼 있으면 지금 기본 제목으로 (직접 고친 제목은 그대로)
-const APP_OLD_TITLES = {
-  lec: ['(2차년도)앵커 초등돌봄·교육 고도화 방과후강사 인건비 지급 신청서'],
-  fee: ['(2차년도)앵커 초등돌봄·교육 고도화 자문료 지급 신청서']
-};
-function appTitleGet() {
-  const v = lsGet(appTitleKey(), appTitleDef());
-  return !v || APP_OLD_TITLES[appPart].includes(v.trim()) ? appTitleDef() : v;
-}
-function loadAppFields() {
-  const D = appDef();
-  $('appTitle').value = appTitleGet();
-  $('appFmt').value = lsGet(bk('appFmt'), D.fmt) || D.fmt;
-  $('appOrg').value = lsGet(bk('appOrg'), D.org);
-  $('appBoss').value = lsGet(bk('appBoss'), D.boss) || D.boss;
-}
-['appTitle', 'appFmt', 'appOrg', 'appBoss', 'appYear', 'appMonth', 'appDate'].forEach(id =>
-  $(id).addEventListener('input', () => {
-    if (id === 'appTitle') lsSet(appTitleKey(), $(id).value);
-    else if (['appFmt', 'appOrg', 'appBoss'].includes(id)) lsSet(bk(id), $(id).value);
-    render();
-  })
-);
-$('appMask').checked = false;
+['appYear', 'appMonth', 'appDate'].forEach(id => $(id).addEventListener('input', render));
 $('appMask').addEventListener('change', render);
 function setAppPart(v) {
   appPart = v === 'fee' ? 'fee' : 'lec';
@@ -76,16 +62,8 @@ function setAppPart(v) {
   document.querySelectorAll('#modes label').forEach(l => {
     l.hidden = l.classList.contains('subm') || (fee && !FEE_MODES.includes(l.querySelector('input').value));
   });
-  document.querySelectorAll('#modes .navg').forEach(g => {
-    let e = g.nextElementSibling,
-      any = false;
-    while (e && !e.classList.contains('navg')) {
-      any = any || !e.hidden;
-      e = e.nextElementSibling;
-    }
-    g.hidden = !any;
-  });
-  $('appTitle').value = appTitleGet();
+  document.body.dataset.part = appPart; // 강사료(lec) / 자문료(fee)
+  bfLoad(); // 지급신청서 제목은 강사료 · 자문료가 따로(09b)
   if (fee && !FEE_MODES.includes(mode)) setMode('hwp');
   else setMode(mode);
 }
@@ -266,8 +244,8 @@ function buildAppRows() {
         return { amt: l.unit, per: l.hrs / nd, days: nd, label: l.role === '보조강사' ? '보조강사' : '주강사' };
       });
   const month = $('appMonth').value.trim(),
-    fmt = $('appFmt').value || APP_DEF.fmt,
-    org = $('appOrg').value.trim();
+    fmt = bfGet('appFmt') || APP_DEF.fmt,
+    org = bfGet('appOrg').trim();
   const issues = [];
   const rows = raw
     .map((r, idx) => {
@@ -328,6 +306,7 @@ const appTel = t => {
       ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
       : String(t);
 };
+const appBossText = () => bfGet('appBoss').trim() || APP_DEF.boss; // 서명란: 사업 설정(빈칸이면 이름 자리를 비운 문구)
 const appDateText = () => {
   const v = $('appDate').value;
   return /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(0, 4)}. ${+v.slice(5, 7)}. ${+v.slice(8, 10)}.` : '';
@@ -343,7 +322,8 @@ function renderApp() {
     $('hwTplDel').textContent = builtinHwpTpl(biz) ? '기본 양식 복원' : '양식 삭제';
     $('hwTplBtn').textContent = builtinHwpTpl(biz) ? '양식 교체' : '양식 등록';
   }
-  $('appFmtRow').style.display = srcHwp || isFee() ? 'none' : 'flex'; // 한글 신청서 자료는 내용·소속을 신청서에서 그대로 가져옴
+  $('appFmtRow').hidden = srcHwp || isFee(); // 한글 신청서 자료는 내용·소속을 신청서에서 그대로 가져옴
+  $('appMoreSum').textContent = $('appMoreSum').title = bfText('appTitle'); // 접어 둔 칸의 요약 = 지금 제목
   if (!wb && !isFee()) {
     paper.innerHTML = '';
     msg.style.color = '';
@@ -364,7 +344,7 @@ function renderApp() {
   const mask = $('appMask').checked;
   const mj = j => showJumin(j, mask);
   const tot = rows.reduce((a, p) => a + p.amt, 0);
-  paper.innerHTML = `<div style="text-align:center;font-weight:bold;font-size:16px;margin:4px 0 10px">${esc($('appTitle').value)}</div>
+  paper.innerHTML = `<div style="text-align:center;font-weight:bold;font-size:16px;margin:4px 0 10px">${esc(bfText('appTitle'))}</div>
     <table class="data m-pay m-app">
     <colgroup><col style="width:3.5%"><col style="width:8%"><col style="width:5.5%"><col style="width:9%"><col style="width:8%"><col style="width:16%"><col style="width:11%"><col style="width:11%"><col style="width:6%"><col style="width:9%"><col style="width:5%"><col style="width:7.5%"></colgroup>
     <thead><tr><th>연번</th><th>소속</th><th>성명</th><th>주민등록번호</th><th>연락처</th><th>주소</th><th>내용</th><th>산출근거</th><th>은행명</th><th>계좌번호</th><th>예금주</th><th>지급금액(원)</th></tr></thead>
@@ -372,7 +352,7 @@ function renderApp() {
       .map(
         (p, i) => `<tr${p.notes.length ? ` title="${esc(p.notes.join(', '))}"` : ''}>
       <td class="c">${i + 1}</td>
-      <td>${p.fixedOrg ? esc(p.org) : `<input data-org="${esc(dn(p.name))}" value="${esc(p.org).replace(/"/g, '&quot;')}" style="width:100%">`}</td>
+      <td>${p.fixedOrg ? esc(p.org) : `<input data-org="${esc(dn(p.name))}" aria-label="${eAttr(dn(p.name))} 소속" value="${esc(p.org).replace(/"/g, '&quot;')}" style="width:100%">`}</td>
       <td>${esc(dn(p.name))}</td><td class="c${p.jumin.length !== 13 ? ' bad' : ''}">${esc(mj(p.jumin))}</td>
       <td class="c">${esc(appTel(p.tel))}</td><td${p.addr ? '' : ' class="bad"'}>${p.addr ? esc(p.addr).replace(/\n/g, '<br>') : '※ 주소 없음'}</td>
       <td>${esc(p.content).replace(/\n/g, '<br>')}</td><td${p.segSum !== p.amt ? ' class="bad"' : ''}>${esc(p.basis).replace(/\n/g, '<br>') || '※ 수업 없음'}${p.basis && p.segSum !== p.amt ? `<div class="fix">= ${won(p.segSum)}원</div>` : ''}</td>
@@ -381,23 +361,29 @@ function renderApp() {
       )
       .join('')}
       <tr class="sum"><td class="c" colspan="11">합계 (${rows.length}${srcHwp ? '건' : '명'})</td><td class="num">${won(tot)}</td></tr></tbody></table>
-    <div style="text-align:center;margin-top:12px;line-height:1.9">위와 같이 인건비 지급 신청서를 제출합니다.<br>${esc(appDateText())}<br>${esc($('appBoss').value)}</div>
+    <div style="text-align:center;margin-top:12px;line-height:1.9">위와 같이 인건비 지급 신청서를 제출합니다.<br>${esc(appDateText())}<br>${esc(appBossText())}</div>
     <div class="hint tip" tabindex="0" style="margin-top:6px">비고는 모두 「${bizCfg().mark}」 · ${srcHwp ? '신청서 1건당 1줄 · 지급금액 = 신청서 금액' : '지급금액 = 청구액(차감 반영)'}<i class="ti">i</i><span class="tipbody">비고(인건비신청서·개인정보동의서)는 모두 「${bizCfg().mark}」로 들어갑니다. ${srcHwp ? '한글 신청서 자료는 신청서 1건마다 한 줄씩(이름순) 들어가고, 소속·내용·산출근거는 신청서에 적힌 대로 가져옵니다. 강사 인적사항·월별 출강 내역에서 체크를 해제한 사람·수업은 빠집니다.' : '지급금액은 강사 정보의 청구액(차감 반영)이 숫자로 들어갑니다.'}</span></div>`;
   paper.querySelectorAll('input[data-org]').forEach(el =>
     el.addEventListener('change', () => {
       const v = el.value.trim(),
         k = el.dataset.org;
-      if (v === $('appOrg').value.trim()) delete appOrgMemo[k];
+      if (v === bfGet('appOrg').trim()) delete appOrgMemo[k];
       else appOrgMemo[k] = v;
       lsSet('appOrgByName', JSON.stringify(appOrgMemo));
       render();
     })
   );
-  msg.style.color = issues.length ? '#dc2626' : '';
+  msg.style.color = '';
   msg.textContent =
     `지급신청서(증빙)${isFee() ? ' · 자문료' : ' · 강사료'} · ${rows.length}${srcHwp || isFee() ? '건' : '명'} · 지급금액 합계 ${won(tot)}원` +
-    (built.nFee && appPart !== 'fee' ? ` · 자문료 ${built.nFee}건은 위 「자문료 신청서」를 골라 따로 저장하세요` : '') +
-    (issues.length ? ` · ※ 확인 필요: ${issues.join(' / ')}` : '');
+    (built.nFee && appPart !== 'fee' ? ` · 자문료 ${built.nFee}건은 위 「자문료 신청서」를 골라 따로 저장하세요` : '');
+  // 확인할 것(23b)
+  if (!bfGet('appBoss').trim())
+    chkAdd('서명란', '사업책임자 이름이 없습니다 — 적은 뒤 [이 사업 설정으로 저장]을 누르면 다음부터 그대로 나옵니다', {
+      el: 'appBoss',
+      open: 'appMore'
+    });
+  chkList(issues, who => ({ ros: who, row: who }));
 }
 async function exportApp() {
   await xgReady(); // 다른 기안과 함께 지급할 금액을 다 읽은 뒤(22b)
@@ -468,9 +454,9 @@ async function exportApp() {
     const fill = x =>
       x
         .replace('§ROWS', xml)
-        .replace('§TITLE', xesc($('appTitle').value.trim()))
+        .replace('§TITLE', xesc(bfText('appTitle').trim()))
         .replace('§DATE', xesc(appDateText()))
-        .replace('§BOSS', xesc($('appBoss').value.trim()))
+        .replace('§BOSS', xesc(appBossText()))
         .replace('§SUM', String(tot))
         .replace(/§L/g, String(last))
         .replace(/§(\d)/g, (m, d) => String(last + 1 + +d));

@@ -142,14 +142,14 @@ function renderFileList() {
       <td>${i + 1}</td>
       <td class="l" title="${esc(f.fname)}">${esc(f.fname)}</td>
       <td>${esc(f.src)}</td>
-      <td><input type="text" data-g="${i}" value="${esc(f.group).replace(/"/g, '&quot;')}"></td>
+      <td><input type="text" data-g="${i}" aria-label="${eAttr(f.fname)} 그룹명" value="${esc(f.group).replace(/"/g, '&quot;')}"></td>
       <td>${f.people.length}명</td>
       <td class="r">${f.people.reduce((a, p) => a + p.amt, 0).toLocaleString('ko-KR')}</td>
-      <td><button type="button" data-up="${i}">▲</button> <button type="button" data-dn="${i}">▼</button>
-          <button type="button" class="del" data-del="${i}">삭제</button></td></tr>`
+      <td><button type="button" class="ghost sm" data-up="${i}" aria-label="위로">▲</button> <button type="button" class="ghost sm" data-dn="${i}" aria-label="아래로">▼</button>
+          <button type="button" class="danger sm" data-del="${i}">삭제</button></td></tr>`
       )
       .join('') +
-    `</table><div style="margin-top:6px"><button type="button" class="ghost" id="insClear">전체 비우기</button></div>`;
+    `</table><div class="fl-act"><button type="button" class="danger sm" id="insClear">전체 비우기</button></div>`;
   box.querySelectorAll('input[data-g]').forEach(el =>
     el.addEventListener('input', () => {
       insFiles[+el.dataset.g].group = el.value;
@@ -168,6 +168,8 @@ function renderFileList() {
   box.querySelectorAll('[data-del]').forEach(
     b =>
       (b.onclick = () => {
+        const f = insFiles[+b.dataset.del];
+        if (!f || !confirm(`「${f.fname}」을(를) 취합 목록에서 뺄까요?\n(파일 자체는 지워지지 않습니다 — 다시 올리면 됩니다)`)) return;
         insFiles.splice(+b.dataset.del, 1);
         updateDropText();
         renderFileList();
@@ -175,6 +177,7 @@ function renderFileList() {
       })
   );
   $('insClear').onclick = () => {
+    if (!confirm(`취합 목록의 파일 ${insFiles.length}개를 모두 비울까요?\n(파일 자체는 지워지지 않습니다 — 다시 올리면 됩니다)`)) return;
     insFiles = [];
     updateDropText();
     renderFileList();
@@ -205,8 +208,8 @@ function syncSingleGroupBox() {
   const auto = guessGroup(singleSrcName() || '').group || '강사료';
   box.innerHTML = `<table class="flist"><tr><th>파일</th><th>그룹명 (J열)</th><th></th></tr><tr>
       <td class="l" title="${esc(loadedFname)}">${esc(srcInternal ? `수기 입력 (${singleSrcName().replace(/\.xlsx$/i, '')})` : singleSrcName())}</td>
-      <td><input type="text" id="gSingle" data-key="${esc(key).replace(/"/g, '&quot;')}" value="${esc(singleGroupName()).replace(/"/g, '&quot;')}"></td>
-      <td><button type="button" id="gSingleReset" title="파일 이름에서 자동으로 정한 「${esc(auto)}」(으)로">기본 그룹명</button></td></tr></table>
+      <td><input type="text" id="gSingle" aria-label="그룹명" data-key="${esc(key).replace(/"/g, '&quot;')}" value="${esc(singleGroupName()).replace(/"/g, '&quot;')}"></td>
+      <td><button type="button" class="ghost sm" id="gSingleReset" title="파일 이름에서 자동으로 정한 「${esc(auto)}」(으)로">기본 그룹명</button></td></tr></table>
     <div class="hint tip" tabindex="0" style="margin-top:4px">파일이 하나여도 그룹명 수정 가능 · 이름별로 기억<i class="ti">i</i><span class="tipbody">파일이 하나여도 그룹명을 고칠 수 있습니다. 고친 이름은 파일 이름별로 이 브라우저에 기억됩니다. 다른 지역 파일을 더 넣으면 여러 그룹으로 취합합니다.</span></div>`;
   const inp = box.querySelector('#gSingle');
   inp.addEventListener('input', () => {

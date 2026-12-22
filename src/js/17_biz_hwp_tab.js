@@ -18,11 +18,8 @@ function syncBizUI() {
   showBizLogo();
 }
 function loadBizFields() {
-  if (payInit) {
-    $('payFmt').value = lsGet(bk('payFmt'), payFmtDef()) || payFmtDef();
-    $('payFeeFmt').value = lsGet(bk('payFeeFmt'), payFeeFmtDef()) || payFeeFmtDef();
-  }
-  if (appInit) loadAppFields();
+  bfPendApply(); // 청구내역 서식 · 지급신청서 제목 · 서명란 등 = 사업 설정 칸(09b)
+  bfAskSoon();
   $('allIns').checked = $('allAcq').checked = bizCfg().ins; // 보험료 공제를 안 하는 사업은 보험료·취득신고를 기본으로 빼 둠(다시 체크 가능)
 }
 function setBiz(b) {
@@ -128,19 +125,18 @@ function renderHwp() {
   const mj = j => showJumin(j, mask);
   const ma = v => (mask && v.length > 4 ? v.slice(0, -4).replace(/\d/g, '*') + v.slice(-4) : v);
   hwList = [];
-  let nBad = 0;
   const body = people
     .map(p =>
       p.apps
         .map((a, k) => {
           const notes = [...a.notes, ...(k === 0 ? p.notes : [])];
-          if (notes.length) nBad++;
+          if (notes.length) chkAdd(p.name, notes.join(', '), { row: p.name }); // 확인할 것(23b) — 신청서를 고쳐 다시 올려야 바뀜
           hwList.push(a);
           return `<tr><td class="c">${hwList.length}</td><td>${esc(p.name)}${p.key !== p.name ? ' <span class="fix">(동명이인)</span>' : ''}</td><td class="c${p.jumin.length !== 13 ? ' bad' : ''}">${esc(mj(a.jumin))}</td>
       <td class="c">${a.fee ? `<b style="color:#89171A">${esc(a.role)}</b>` : a.role}</td><td>${esc(a.org)}</td><td>${esc(a.place)}</td><td>${esc(a.program)}</td><td>${esc(a.when)}</td><td>${esc(a.basisText)}</td>
       <td class="num"><b>${fmtN(a.amt)}</b></td><td>${esc(a.bank)} ${esc(ma(a.acct))}</td><td${notes.length ? ' class="bad"' : ''}>${notes.length ? '※ ' + esc(notes.join(', ')) : '정상'}</td>
-      <td class="l" title="${qattr(a.fname)}" style="font-size:11px;color:#64748b">${esc(a.fname)}</td>
-      <td class="c"><button type="button" data-hw="del" data-i="${hwList.length - 1}" style="padding:2px 7px;font-size:12px;background:#dc2626">삭제</button></td></tr>`;
+      <td class="l t-src" title="${qattr(a.fname)}">${esc(a.fname)}</td>
+      <td class="c"><button type="button" data-hw="del" data-i="${hwList.length - 1}" class="danger sm">삭제</button></td></tr>`;
         })
         .join('')
     )
@@ -157,12 +153,10 @@ function renderHwp() {
     <tbody>${body}<tr class="sum"><td class="c" colspan="9">합계 (${apps.length}건 · ${people.length}명)</td><td class="num">${fmtN(tot)}</td><td colspan="4"></td></tr></tbody></table></div>` +
     aiswYearHtml() +
     cvTableHtml();
-  if (!flash && nBad) msg.style.color = '#dc2626';
   msg.textContent =
     (flash ? flash + ' · ' : '') +
     `${y}년 ${m}월 · ${KN} 신청서 ${apps.length}건${fee ? '' : `(주강사 ${nM} · 보조강사 ${nS})`} · ${people.length}명 · 합계 ${fmtN(tot)}원` +
-    (nBad ? ` · ※ 확인 필요 ${nBad}건 (표의 「확인」 칸 — 신청서를 고쳐 다시 넣으면 바뀝니다)` : '') +
-    (!fee && wb && !srcHwp ? ' · ※ 업로드한 엑셀 자료 적용 중 — 이 자료를 쓰려면 [신청서 자료 적용]' : '');
+    (!fee && wb && !srcHwp ? ' · 업로드한 엑셀 자료 적용 중 — 이 자료를 쓰려면 [신청서 자료 적용]' : '');
 }
 $('hwAdd').addEventListener('click', () => $('file').click());
 $('hwApply').addEventListener('click', () => {
@@ -331,16 +325,16 @@ function cvTableHtml() {
       const row = `<tr><td>${esc(c.name)}</td><td class="c">${esc(mj(k))}</td><td>${esc(c.position || '')}</td><td>${esc(c.major || '')}</td>
       <td style="font-size:12px">${(c.edu || []).map(r => esc(r.filter(Boolean).join(' · '))).join('<br>')}</td>
       <td style="font-size:12px">${(c.career || []).map(r => esc(r.filter(Boolean).join(' · '))).join('<br>')}</td>
-      <td style="font-size:11px;color:#64748b">${esc(c.from || '직접 입력')}${c.at ? '<br>' + esc(c.at) : ''}</td>
-      <td class="c"><button type="button" data-cv="edit" data-k="${qattr(k)}" style="padding:2px 7px;font-size:12px">고치기</button></td>
-      <td class="c"><button type="button" data-cv="del" data-k="${qattr(k)}" style="padding:2px 7px;font-size:12px;background:#dc2626">삭제</button></td></tr>`;
+      <td class="t-src">${esc(c.from || '직접 입력')}${c.at ? '<br>' + esc(c.at) : ''}</td>
+      <td class="c"><button type="button" class="ghost sm" data-cv="edit" data-k="${qattr(k)}">고치기</button></td>
+      <td class="c"><button type="button" data-cv="del" data-k="${qattr(k)}" class="danger sm">삭제</button></td></tr>`;
       return row + (cvEditKey === k ? editor(k, c) : '');
     })
     .join('');
   return `<h3 class="payh">강사 이력 관리 (${keys.length}명)</h3>
     <div style="margin:0 0 6px"><span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">강사가 이력서까지 작성해 낸 신청서(.hwp·.hwpx)를 넣으면 자동으로 읽어 개인식별번호별로 기억합니다(새로 낸 이력서가 있으면 바뀜). 여기서 고치거나 직접 추가할 수 있습니다.</span></span>
-      <button type="button" class="ghost" data-cv="add" style="padding:2px 8px;font-size:12px">이력 추가</button>
-      ${keys.length ? '<button type="button" data-cv="wipe" style="padding:2px 8px;font-size:12px;background:#dc2626">이력 전체 삭제</button>' : ''}</div>
+      <button type="button" class="ghost sm" data-cv="add">이력 추가</button>
+      ${keys.length ? '<button type="button" data-cv="wipe" class="danger sm">이력 전체 삭제</button>' : ''}</div>
     <div class="payscroll"><table class="data m-pay" style="min-width:1100px"><colgroup><col style="width:7%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:19%"><col style="width:31%"><col style="width:8%"><col style="width:4%"><col style="width:4%"></colgroup><thead><tr><th>성명</th><th>개인식별번호</th><th>직위/직책</th><th>전공</th><th>학력</th><th>경력</th><th>받은 파일</th><th></th><th></th></tr></thead>
     <tbody>${cvEditKey === '' ? editor('', {}) : ''}${body || (cvEditKey === '' ? '' : '<tr><td colspan="9" class="c" style="color:#64748b">아직 저장된 이력 정보가 없습니다</td></tr>')}</tbody></table></div>`;
 }

@@ -138,7 +138,16 @@ const DEF = {
   '총액(원)': 22
 };
 
+// 화면 그리기: 표를 그린 뒤(renderMain) 확인할 것 · 빈 화면 안내 · 다음 단계 띠(23b)
 function render() {
+  CHK.items = [];
+  try {
+    renderMain();
+  } finally {
+    guideDraw();
+  }
+}
+function renderMain() {
   const paper = $('paper'),
     msg = $('msg');
   if ((mode === 'info' || mode === 'days') && document.activeElement !== $('title')) $('title').value = curTitle();
@@ -158,7 +167,10 @@ function render() {
   paper.style.setProperty('--fs', fsz + 'px');
   paper.style.width = '';
   updKindCounts();
+  // 자료 종류: none(없음) · man(수기 입력) · hwp(지급신청서) · xls(엑셀로 불러온 기안) — 올리기 상자 · 시트 고르기 · 연도/월 칸을 보일지는 CSS가 정함
+  document.body.dataset.src = !wb ? 'none' : srcHwp ? 'hwp' : srcInternal ? 'man' : 'xls';
   $('drop').hidden = (isFee() && mode !== 'hwp') || mode === 'stat'; // 자문료는 지급신청서로만 등록
+  $('edMonths').hidden = !(mode === 'edit' && editView !== 'ros'); // 수기 입력의 달 띠(12 drawTimeline이 그림)
   if (!isReview(mode)) rvRec = null;
   else if (rvRecOn()) return rvRecRender(); // 처리 현황 기록만 있는 달
   if (mode === 'stat') {
@@ -552,7 +564,7 @@ function renderSheet(paper, msg, mg, fsz) {
     r._xg
       ? chkBlank // 다른 기안 수업(늘 포함, 체크 없음)
       : showChk
-        ? `<td class="chk"><input type="checkbox" class="rowchk" data-k="${r._k}"${nmAttr(r)}${r._zero ? ' data-z="1"' : ''}${isOn(r) ? ' checked' : ''} title="${r._zero ? '월별 출강 내역에서 모두 해제되어 0원 → 자동 제외. 직접 체크하면 0원으로 남깁니다' : '체크 해제하면 인쇄·저장에서 빠집니다'}"></td>`
+        ? `<td class="chk"><input type="checkbox" class="rowchk" aria-label="이 줄을 저장에 넣기" data-k="${r._k}"${nmAttr(r)}${r._zero ? ' data-z="1"' : ''}${isOn(r) ? ' checked' : ''} title="${r._zero ? '월별 출강 내역에서 모두 해제되어 0원 → 자동 제외. 직접 체크하면 0원으로 남깁니다' : '체크 해제하면 인쇄·저장에서 빠집니다'}"></td>`
         : '';
   const dedTd = (r, i) => (r._orig && i in r._orig ? ` ded" title="원래 ${fmtW(r._orig[i])}원 − 월별 출강 내역 해제분 ${fmtW(r._ded)}원` : '');
   const tdCls = i => [isNum(i) ? 'num' : '', i === subStart ? 'sub-start' : ''].filter(Boolean).join(' ');
@@ -616,7 +628,7 @@ function renderSheet(paper, msg, mg, fsz) {
       <thead>
         ${title ? `<tr style="height:${tH}mm">${chkBlank}<td class="title" colspan="${n}">${esc(title)}</td></tr>` : ''}
         ${note ? `<tr style="height:${NH}mm">${chkBlank}<td class="note" colspan="${n}">${esc(note)}</td></tr>` : ''}
-        <tr style="height:${hH}mm">${showChk ? `<th class="chk"><input type="checkbox" class="allchk"${offCnt ? '' : ' checked'} title="전체 선택 / 전체 해제"></th>` : ''}${thHtml}${stampName ? `<th>${esc(stampName)}</th>` : ''}</tr>
+        <tr style="height:${hH}mm">${showChk ? `<th class="chk"><input type="checkbox" class="allchk"${offCnt ? '' : ' checked'} title="전체 선택 / 전체 해제" aria-label="전체 선택 / 전체 해제"></th>` : ''}${thHtml}${stampName ? `<th>${esc(stampName)}</th>` : ''}</tr>
       </thead>
       <tbody>${dataHtml}${sumHtml}${xgDays ? xgDaysFootHtml(xgDays.foot, n, chkBlank, printing ? rh : rhView) : ''}</tbody>
     </table>`;

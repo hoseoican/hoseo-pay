@@ -25,6 +25,7 @@ try:
       await histSave(); render(); }"""); pg.wait_for_timeout(400)
     A, B = '나 집합형', '가 초등학교 2학기'
     pg.click('#navReview'); pg.wait_for_timeout(500); pg.click('#revFlow [data-rev="info"]'); pg.wait_for_timeout(900)
+    pg.click('#insX [data-ixopen]'); pg.wait_for_timeout(200)   # 목록은 [고르기]로 펼침
     pg.check(f'#insX [data-ix="{B}"]'); pg.wait_for_timeout(700)
     print('서로 고름:', pg.evaluate(f"(insXSel[insXKey().replace('{A}','{B}')]||[]).join()"))
     INFO = "[...document.querySelectorAll('#paper table.m-info tbody tr:not(.sum):not(.xg-note)')].map(t=>[...t.children].filter(c=>!c.classList.contains('chk')).map(c=>c.innerText.trim())).map(c=>c[1]+' '+c[6]+'/'+c[7])"

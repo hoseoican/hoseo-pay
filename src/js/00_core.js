@@ -1,5 +1,5 @@
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.22';
+const APP_VERSION = '2026.12.22-2';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -156,11 +156,21 @@ let libMissing = false;
     `※ <b>이 PC에서는 엑셀 기능을 쓸 수 없습니다</b> — ${esc(miss.join(', '))} 프로그램을 인터넷(cdn.jsdelivr.net)에서 불러오지 못했습니다. 인터넷 연결을 확인하거나, 기관 보안 프로그램·방화벽이 이 주소를 막고 있는지 전산 담당자에게 확인해 주세요. (불러오기·저장 버튼이 동작하지 않습니다)`;
 })();
 // 날인란(도장 칸): 켠 상태 · 칸 이름을 이 PC에서 기억
-$('stampOn').checked = lsGet('stampOn') === '1';
-$('stamps').value = lsGet('stamps', '') || '확인(도장)';
-$('stampOn').addEventListener('change', () => lsSet('stampOn', $('stampOn').checked ? '1' : '0'));
-$('stamps').addEventListener('change', () => lsSet('stamps', $('stamps').value.trim()));
-// 개인정보 가리기는 페이지를 열 때마다 항상 체크된 상태로 시작
-['mask', 'maskAcc', 'maskTel'].forEach(id => {
-  $(id).checked = true;
-});
+$('stampOn').checked = lsGet('hp_stampOn') === '1';
+$('stamps').value = lsGet('hp_stamps', '') || '확인(도장)';
+$('stampOn').addEventListener('change', () => lsSet('hp_stampOn', $('stampOn').checked ? '1' : '0'));
+$('stamps').addEventListener('change', () => lsSet('hp_stamps', $('stamps').value.trim()));
+// 가리기 체크(개인식별번호 · 계좌번호 · 연락처): 처음에는 모두 꺼져 있고, 켜 두면 화면마다 이 PC에서 기억(hp_mask)
+const MASK_IDS = ['mask', 'maskAcc', 'maskTel', 'eSec', 'hwMask', 'acqMask', 'payMask', 'appMask', 'regMask'];
+(() => {
+  const on = lsJson('hp_mask');
+  MASK_IDS.forEach(id => {
+    $(id).checked = !!on[id];
+    $(id).addEventListener('change', () => {
+      const o = lsJson('hp_mask');
+      if ($(id).checked) o[id] = 1;
+      else delete o[id];
+      lsSetJson('hp_mask', o);
+    });
+  });
+})();
