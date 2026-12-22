@@ -154,7 +154,7 @@ async function bmSaveMine(next) {
   $('bmSave').textContent = '저장';
 }
 /* --- 보험료 기준 탭 --- */
-const BI = { rows: null };
+const BI = { rows: null, more: false };
 function bmTab(t) {
   ['biz', 'ins'].forEach(k => {
     const on = k === t,
@@ -176,18 +176,33 @@ function biOpen() {
   $('biWho').textContent = INS_STD.at ? `마지막 수정: ${INS_STD.by || '알 수 없음'} · ${bmWhen(INS_STD.at)}` : '';
   $('biAdd').hidden = $('biSave').hidden = !bmAdmin();
 }
+// 해마다 바뀌는 것은 필요경비율뿐 → 기본은 「적용 시작 · 필요경비율」만, 고용 · 산재 요율 · 구간은 [고용 · 산재 요율도 보기]로 펼침
 function biDraw() {
-  const ro = bmAdmin() ? '' : ' disabled';
+  const ro = bmAdmin() ? '' : ' disabled',
+    F = BI.more ? [...INS_STD_F.filter(x => x[0] === 'cost'), ...INS_STD_F.filter(x => x[0] !== 'cost')] : INS_STD_F.filter(x => x[0] === 'cost');
+  $('biHead').innerHTML =
+    `<tr><th scope="col">적용 시작</th>${F.map(([, l]) => `<th scope="col">${esc(l)}</th>`).join('')}<th scope="col"><span class="sr-only">지우기</span></th></tr>`;
+  $('biMore').textContent = BI.more ? '고용 · 산재 요율 접기' : '고용 · 산재 요율도 보기';
+  $('biMore').setAttribute('aria-pressed', !!BI.more);
+  const t = BI.rows[0];
+  $('biSum').textContent =
+    BI.more || !t
+      ? ''
+      : `고용 · 산재(최근 기준): 고용보험 ${t.emp}% · 산재보험 ${t.acc}% · 월 보수 ${Number(t.low).toLocaleString()}원 미만 제외 · ${Number(t.flatTo).toLocaleString()}원 이하 ${Number(t.flat).toLocaleString()}원 — 법이 바뀔 때만 펼쳐 고치세요`;
   $('biBody').innerHTML = BI.rows
     .map(
       (r, i) =>
-        `<tr><th scope="row"><input type="month" class="bi-y" data-bi="${i}|y" value="${eAttr(r.y)}" aria-label="적용 시작 연월"${ro}></th>${INS_STD_F.map(
+        `<tr><th scope="row"><input type="month" class="bi-y" data-bi="${i}|y" value="${eAttr(r.y)}" aria-label="적용 시작 연월"${ro}></th>${F.map(
           ([f, l]) =>
             `<td><input type="text" inputmode="decimal" data-bi="${i}|${f}" value="${eAttr(r[f])}" aria-label="${eAttr(r.y)} 기준 ${l}"${ro}></td>`
         ).join('')}<td>${bmAdmin() && BI.rows.length > 1 ? `<button type="button" class="ghost dg" data-bidel="${i}">지우기</button>` : ''}</td></tr>`
     )
     .join('');
 }
+$('biMore').addEventListener('click', () => {
+  BI.more = !BI.more;
+  biDraw();
+});
 $('bmTabBiz').addEventListener('click', () => bmTab('biz'));
 $('bmTabIns').addEventListener('click', () => bmTab('ins'));
 $('biBody').addEventListener('input', e => {

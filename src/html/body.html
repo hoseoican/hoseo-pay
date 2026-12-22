@@ -443,9 +443,10 @@
   </div>
   <div id="bmInsPane" role="tabpanel" aria-labelledby="bmTabIns" hidden>
     <p class="dbnote" style="margin-top:0">줄마다 적용 시작 연월을 적습니다. 직종별 필요경비율은 고용노동부 고시로 해마다 7월 1일부터 다음 해 6월까지 적용되므로 7월에 새 줄을 넣으세요. 귀속 연월에 맞는 가장 최근 줄로 계산하고, 지난 자료는 그때 기준 그대로 남습니다.</p>
-    <div class="st-wrap" tabindex="0" role="region" aria-label="기간별 보험료 기준"><table class="st-t bi-t"><thead><tr><th scope="col">적용 시작</th><th scope="col">고용보험률(%)</th><th scope="col">산재보험률(%)</th><th scope="col">고용보험 제외 미만(원)</th><th scope="col">정액 구간 이하(원)</th><th scope="col">정액 고용보험료(원)</th><th scope="col">필요경비율(%)</th><th scope="col"><span class="sr-only">지우기</span></th></tr></thead><tbody id="biBody"></tbody></table></div>
+    <div class="st-wrap" tabindex="0" role="region" aria-label="기간별 보험료 기준"><table class="st-t bi-t"><thead id="biHead"></thead><tbody id="biBody"></tbody></table></div>
+    <p class="bi-sum" id="biSum"></p>
     <div id="biMsg" class="acmsg" role="status"></div>
-    <div class="bm-act"><button type="button" id="biAdd" class="ghost">기준 추가(다음 7월)</button><span class="bm-who" id="biWho"></span><button type="button" id="biSave">저장</button></div>
+    <div class="bm-act"><button type="button" id="biAdd" class="ghost">기준 추가(다음 7월)</button><button type="button" id="biMore" class="ghost" aria-pressed="false">고용 · 산재 요율도 보기</button><span class="bm-who" id="biWho"></span><button type="button" id="biSave">저장</button></div>
   </div>
 
 </dialog>

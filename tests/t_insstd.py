@@ -15,6 +15,9 @@ try:
     # 보험료 기준 탭: 기준 추가(다음 7월 = 2026-07) → 고용 0.9 · 산재 0.35
     pg.evaluate("()=>{ bmOpen(); bmTab('ins'); }"); pg.wait_for_timeout(200)
     pg.click('#biAdd'); assert pg.input_value('[data-bi="0|y"]') == '2026-07'
+    assert pg.evaluate("[document.querySelectorAll('#biHead th').length, !!document.querySelector('[data-bi=\"0|emp\"]')]") == [3, False], '기본은 적용 시작 · 필요경비율만'
+    pg.screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'insstd_min.png'))
+    pg.click('#biMore'); pg.wait_for_timeout(100)
     pg.fill('[data-bi="0|emp"]', '0.9'); pg.fill('[data-bi="0|acc"]', '0.35'); pg.click('#biSave'); pg.wait_for_timeout(500)
     print('확인 창:', dlg[-1].split('\n')[0]); assert '2026년 1월 · 2026년 7월부터' in dlg[-1]
     s = pg.evaluate("[insCalc(2000000, '2026-07').g, insCalc(2000000, '2026-07').i, insCalc(2000000, '2026-06').g, insLbl('2026-08').g, insStdNote('2027-08'), insStdNote('2027-03'), insStdY(2026).from]"); print('기간별:', s)
