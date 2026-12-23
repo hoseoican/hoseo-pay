@@ -612,7 +612,7 @@ function drawStat(H) {
       : `<h4 class="st-dh">${KT[0]}<span class="st-sw"><button type="button" data-dedv="month" class="${statDedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${statDedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span><button type="button" class="st-lnk" data-kpi="">닫기 ▴</button></h4>` +
         dedTableHtml(statDedView === 'year' ? '귀속 연월' : '기안', dedItems, statDedView === 'year' ? `${base}학년도 합계` : '합계', insC, KT[1]);
     body = `${sum}<h4>진행</h4>${prog}${dedSec}${det ? `<h4>기안별 명세</h4>${det}` : ''}
-      ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? '<button type="button" class="st-lnk" data-specx="1">이 달 명세 엑셀 저장</button>' : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
+      ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? `<button type="button" class="st-lnk" data-specx="1">${statXlsxName()}</button>` : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
   }
   paper.innerHTML = `<div class="stat">${top}${bgHtml(H, base)}${body}</div>`;
   tlCenter(paper.querySelector('.st-tl')); // 금액이 길어 달 칸이 가로로 밀릴 때 고른 달이 보이게(12)

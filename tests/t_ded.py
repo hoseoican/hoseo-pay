@@ -33,12 +33,26 @@ try:
     pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("statYm='2026-06'; setMode('stat'); render()"); pg.wait_for_timeout(800); pg.click('[data-kpi="ded"]'); pg.wait_for_timeout(300)
     print('새로 고침 후 보기:', pg.evaluate("statDedView"))
     pg.click('[data-dedv="month"]'); pg.wait_for_timeout(300)
-    with pg.expect_download() as d: pg.click('[data-specx]')
+    BTN = "(()=>{ const b = document.querySelector('[data-specx]'); return [b.textContent, b.disabled]; })()"
+    b0 = pg.evaluate(BTN); assert b0 == ['사용 현황표 엑셀 저장', False], b0
+    with pg.expect_download() as d:
+        pg.click('[data-specx]'); b1 = pg.evaluate(BTN); assert b1 == ['저장 중…', True], b1
+    pg.wait_for_timeout(300); b2 = pg.evaluate(BTN); assert b2 == b0, b2
+    assert d.value.suggested_filename.startswith('강사료_사용현황표_'), d.value.suggested_filename
+    print('강사료 단추:', b0, b1, b2, d.value.suggested_filename)
     f=os.path.join(OUT, 'ded.xlsx'); d.value.save_as(f)
     wb=openpyxl.load_workbook(f); print('시트:', wb.sheetnames)
     for r in wb['공제 내역'].iter_rows(values_only=True):
       if any(v is not None for v in r): print('  ', r)
     print('메시지:', pg.inner_text('#msg'))
     pg.locator('.stat').screenshot(path=os.path.join(OUT, 'ded.png'))
+    # 자문료: 이름은 그대로, 화면 명세와 같은 표
+    pg.evaluate("""async()=>{ const H=await histLoad(); H.groups['nb|fee|2026-06']={biz:'nb',part:'fee',ym:'2026-06',files:[],specs:{'자문(가짜)':{at:'2026-07-01',rows:[{name:'홍길동',jumin:'900101',kind:'자문',prog:'',place:'',payDate:'',paid:false,amt:200000,it:16000,lt:1600,ins1:0,ins2:0,net:182400}]}}}; await histSave();
+      const r=document.querySelector('#appPartSel input[value=fee]'); r.checked=true; r.dispatchEvent(new Event('change',{bubbles:true})); }"""); pg.wait_for_timeout(700)
+    pg.evaluate("statYm='2026-06'; render()"); pg.wait_for_timeout(400)
+    assert pg.evaluate(BTN)[0] == '이 달 명세 엑셀 저장'
+    with pg.expect_download() as d: pg.click('[data-specx]')
+    d.value.save_as(f); wb=openpyxl.load_workbook(f); rw=[r for r in wb['지급 명세'].iter_rows(values_only=True)]
+    print('자문료:', d.value.suggested_filename, wb.sheetnames, rw[0][0], rw[3]); assert wb.sheetnames == ['지급 명세','공제 내역'] and '자문료' in rw[0][0] and '홍길동' in rw[3] and 200000 in rw[3] and 182400 in rw[3]
     print('errors', errs); b.close()
 finally: srv.kill()

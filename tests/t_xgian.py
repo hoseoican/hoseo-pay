@@ -29,6 +29,11 @@ try:
     pg.click('#revFlow [data-rev="info"]'); pg.wait_for_timeout(900)
     print('인적사항 목록:', pg.is_visible('#insX'), '| 덧붙임 없음:', pg.evaluate("document.querySelectorAll('#paper tr.xg-note').length"))
     sum0 = pg.inner_text('#paper tr.sum')
+    # 고르지 않으면 취득신고에도 이 기안 수업만(「고른 기안 없음(이 기안 내용만 표시)」)
+    XG = "[lastAcq.rows.filter(o => o._xg).length, lastAcq.rows.length, document.querySelectorAll('#paper tr.xg-foot').length]"
+    pg.click('#revFlow [data-rev="acq"]'); pg.wait_for_timeout(900); x0 = pg.evaluate(XG); t0 = pg.inner_text('#insX .ix-sum'); print('고르기 전 취득신고:', x0, t0)
+    assert x0[0] == 0 and x0[1] > 0 and x0[2] == 0 and '이 기안 내용만 표시' in t0
+    pg.click('#revFlow [data-rev="info"]'); pg.wait_for_timeout(700)
     pg.click('#insX [data-ixopen]'); pg.wait_for_timeout(200)   # 목록은 [고르기]로 펼침
     pg.click('#insX [data-ixall="1"]'); pg.wait_for_timeout(900)
     notes = pg.evaluate("[...document.querySelectorAll('#paper tr.xg-note')].map(t=>t.previousElementSibling.innerText.split('\\t').filter(Boolean).slice(0,2).join(' ')+' → '+t.innerText.trim())")
@@ -62,6 +67,8 @@ try:
     print('엑셀 취득신고:'); [print('   ', r) for r in vals[3:] if r]
     # 다시 읽어도 표가 끊기지 않음(덧붙임은 합계 아래)
     pg.click('#insX [data-ixall="0"]'); pg.wait_for_timeout(700)
+    m0 = pg.evaluate("mode"); pg.click('#revFlow [data-rev="acq"]'); pg.wait_for_timeout(900); x1 = pg.evaluate(XG); print('푼 뒤 취득신고:', x1); assert x1 == x0
+    pg.click(f'#revFlow [data-rev="{m0}"]'); pg.wait_for_timeout(700)
     print('해제:', pg.evaluate("document.querySelectorAll('#paper tr[class^=xg]').length"), '| 확인 창:', DLG['asked'])
     print('errors', errs); b.close()
 finally: srv.kill()

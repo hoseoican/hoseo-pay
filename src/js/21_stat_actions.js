@@ -41,7 +41,7 @@ function ledgerTable(sp, KN, ga, gk) {
     `</tbody></table></div>`
   );
 }
-/* --- [이 달 명세 엑셀 저장](강사료): 센터 사용 현황표 양식으로 그 달 명세 + 공제 내역 시트 --- */
+/* --- [사용 현황표 엑셀 저장](강사료): 센터 사용 현황표 양식으로 그 달 명세 + 공제 내역 시트 --- */
 const ledNo = ym => ((+ym.slice(5) - 3 + 12) % 12) + 1;
 function ledgerRowsOf(gs) {
   const L = [],
@@ -625,85 +625,94 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     render();
     return;
   }
-  if (t.dataset.specx && !isFee()) {
-    // 강사료: 센터 사용 현황표 양식으로 이 달만
-    if (typeof ExcelJS === 'undefined') {
-      alert('엑셀 라이브러리를 불러오지 못했습니다.');
-      return;
-    }
-    const { buf, nL, nI } = await ledgerBook([og], og);
-    const nm = `강사료_사용현황표_${bizName()}_${openYm.replace('-', '년')}월.xlsx`;
-    startDownload(new Blob([buf], { type: XLSX_MIME }), nm);
-    showMsg(`「${nm}」(으)로 저장했습니다 · 강사료 ${nL}줄 · 보험료 ${nI}줄 · 공제 내역 시트 — [다운로드] 폴더(Ctrl+J)`);
+  if (t.dataset.specx) await statXlsx(t, og);
+});
+
+/* --- 그 달 엑셀 저장 단추: 강사료 = [사용 현황표 엑셀 저장](센터 양식), 자문료 = [이 달 명세 엑셀 저장](화면 명세와 같은 표) --- */
+const statXlsxName = () => (isFee() ? '이 달 명세 엑셀 저장' : '사용 현황표 엑셀 저장');
+async function statXlsx(btn, g) {
+  if (typeof (isFee() ? XLSX : ExcelJS) === 'undefined') {
+    alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
     return;
   }
-  if (t.dataset.specx) {
-    if (typeof XLSX === 'undefined') {
-      alert('엑셀 라이브러리를 불러오지 못했습니다.');
-      return;
-    }
-    const all = specList(og).flatMap(([gk, sp]) =>
-      (specView(og, gk, sp).rows || []).map(y => ({ ...y, gk, xPd: rowPd(sp, y), xPaid: rowPaid(sp, y) }))
-    ); // 화면 명세와 같은 값(기안별)
-    const ins = all.some(y => y.ins1 || y.ins2);
-    const head = [
-      '순번',
-      '기안',
-      '지출일자',
-      '지출여부',
-      '성명',
-      '생년월일',
-      '역할·구분',
-      '프로그램',
-      '청구액',
-      '소득세',
-      '지방소득세',
-      ...(ins ? ['산재', '고용'] : []),
-      '실지급액',
-      '은행',
-      '계좌번호',
-      '산출 내역'
-    ];
-    const aoa = [
-      [`${ymText(openYm)} ${bizName()} ${isFee() ? '자문료' : '강사료'} 지급 명세`],
-      [],
-      head,
-      ...all.map((y, i) => {
-        const pd = y.xPd,
-          paid = y.xPaid;
-        return [
-          i + 1,
-          gianLabel(y.gk),
-          pd ? dText(pd) : '',
-          paid ? '지출' : '미지출',
-          y.name,
-          String(y.jumin).slice(0, 6),
-          y.kind,
-          y.prog || '',
-          y.amt,
-          y.it,
-          y.lt,
-          ...(ins ? [y.ins1, y.ins2] : []),
-          y.net,
-          y.bank,
-          y.acct,
-          y.detail
-        ];
-      })
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = head.map(h => ({ wch: h === '산출 내역' ? 60 : h === '프로그램' ? 30 : h === '기안' ? 18 : 11 }));
-    const w = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(w, ws, '지급 명세');
-    const wsD = XLSX.utils.aoa_to_sheet([[`${ymText(openYm)} ${bizName()} ${isFee() ? '자문료' : '강사료'} 공제 내역`], [], ...dedAoa(og, ins)]);
-    wsD['!cols'] = [{ wch: 24 }, ...DED_HEAD(ins).map(() => ({ wch: 13 }))];
-    XLSX.utils.book_append_sheet(w, wsD, '공제 내역');
-    startDownload(
-      new Blob([XLSX.write(w, { type: 'array', bookType: 'xlsx' })], { type: XLSX_MIME }),
-      `지급명세_${bizName()}_${isFee() ? '자문료' : '강사료'}_${openYm.replace('-', '년')}월.xlsx`
-    );
+  const label = btn.textContent;
+  busyBtn(btn);
+  try {
+    await new Promise(r => setTimeout(r, 400)); // 「저장 중…」이 눈에 보이게(파일이 작으면 바로 끝남)
+    await (isFee() ? feeSpecSave(g) : ledgerSave(g));
+  } catch (e) {
+    alert(`저장하지 못했습니다. 다시 눌러 주세요.\n(${e.message || e})`);
+  } finally {
+    btn.textContent = label; // 화면을 다시 그리지 않으므로 단추를 되돌림
+    btn.disabled = false;
   }
-});
+}
+const statXlsxYm = g => `${g.ym.replace('-', '년')}월`;
+async function ledgerSave(g) {
+  const { buf, nL, nI } = await ledgerBook([g], g);
+  const nm = `강사료_사용현황표_${bizName()}_${statXlsxYm(g)}.xlsx`;
+  startDownload(new Blob([buf], { type: XLSX_MIME }), nm);
+  showMsg(`「${nm}」(으)로 저장했습니다 · 강사료 ${nL}줄 · 보험료 ${nI}줄 · 공제 내역 시트 — [다운로드] 폴더(Ctrl+J)`);
+}
+async function feeSpecSave(g) {
+  const all = specList(g).flatMap(([gk, sp]) => (specView(g, gk, sp).rows || []).map(y => ({ ...y, gk, xPd: rowPd(sp, y), xPaid: rowPaid(sp, y) }))); // 화면 명세와 같은 값(기안별)
+  const ins = all.some(y => y.ins1 || y.ins2);
+  const head = [
+    '순번',
+    '기안',
+    '지출일자',
+    '지출여부',
+    '성명',
+    '생년월일',
+    '역할·구분',
+    '프로그램',
+    '청구액',
+    '소득세',
+    '지방소득세',
+    ...(ins ? ['산재', '고용'] : []),
+    '실지급액',
+    '은행',
+    '계좌번호',
+    '산출 내역'
+  ];
+  const aoa = [
+    [`${ymText(g.ym)} ${bizName()} 자문료 지급 명세`],
+    [],
+    head,
+    ...all.map((y, i) => {
+      const pd = y.xPd,
+        paid = y.xPaid;
+      return [
+        i + 1,
+        gianLabel(y.gk),
+        pd ? dText(pd) : '',
+        paid ? '지출' : '미지출',
+        y.name,
+        String(y.jumin).slice(0, 6),
+        y.kind,
+        y.prog || '',
+        y.amt,
+        y.it,
+        y.lt,
+        ...(ins ? [y.ins1, y.ins2] : []),
+        y.net,
+        y.bank,
+        y.acct,
+        y.detail
+      ];
+    })
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = head.map(h => ({ wch: h === '산출 내역' ? 60 : h === '프로그램' ? 30 : h === '기안' ? 18 : 11 }));
+  const w = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(w, ws, '지급 명세');
+  const wsD = XLSX.utils.aoa_to_sheet([[`${ymText(g.ym)} ${bizName()} 자문료 공제 내역`], [], ...dedAoa(g, ins)]);
+  wsD['!cols'] = [{ wch: 24 }, ...DED_HEAD(ins).map(() => ({ wch: 13 }))];
+  XLSX.utils.book_append_sheet(w, wsD, '공제 내역');
+  const nm = `지급명세_${bizName()}_자문료_${statXlsxYm(g)}.xlsx`;
+  startDownload(new Blob([XLSX.write(w, { type: 'array', bookType: 'xlsx' })], { type: XLSX_MIME }), nm);
+  showMsg(`「${nm}」(으)로 저장했습니다 · ${all.length}명 — [다운로드] 폴더(Ctrl+J)`);
+}
 
 // 「진행」 표의 [하기] · [이어서 하기]: 그 기안 · 그 달 자료를 열고 그 단계 화면으로. 자료가 이 PC에 없으면(기록만 있는 달) 왜 못 여는지 알림
 async function statDo(gk, step) {
