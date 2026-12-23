@@ -243,7 +243,7 @@ async function tlPay(btn, undo) {
   render();
   say(`${ymText(ym)} 「${gian}」 ${n}명을 ${dText(d)} 지출로 표시했습니다 · 처리 현황에도 반영됨`);
 }
-// 달 띠(한 줄): [‹ 이전 학년도] 달 칸… [다음 학년도 ›] 운영 기간 — 내역 검토(22 rvDraw)와 수기 입력(drawTimeline)이 같이 씀
+// 달 띠(한 줄): [‹ 이전 학년도] 달 칸… [다음 학년도 ›] 운영 기간 — 내역 검토(22d rvDraw)와 수기 입력(drawTimeline)이 같이 씀
 // cells = [{ k(연월), kind(now·past·next), cur, has, mini(다른 달에 보일 짧은 글), big · sub(고른 달에 보일 글), title, cls }], attrs = { m, y, per }(누름 표시 이름)
 function tlStrip({ name, base, cells, none, attrs }) {
   const cell = c =>

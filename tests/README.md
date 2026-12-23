@@ -14,5 +14,6 @@ cd tests && npm init -y >/dev/null && npm i xlsx@0.18.5 exceljs@4.4.0 jszip@3.10
 python3 tests/run_all.py            # 모두
 python3 tests/t_paymenu.py          # 하나 (인수로 다른 폴더의 index.html 을 시험할 수도 있음)
 ```
+- 파일을 나누거나 문장을 옮기기만 한 뒤에는 `node tests/split_check.js 이전.html 이후.html [-v]`로 동작이 같은지 대조합니다(`npm i acorn@8` 필요 — 다른 시험 패키지와 한 줄에 함께 설치).
 - 시험이 만든 파일(엑셀·캡처)은 `tests/out/`에 생깁니다(저장소에 올리지 않음).
 - `fixtures/`의 파일은 시험용 가짜 자료입니다. **실제 개인정보가 든 파일로 만든 시험은 저장소에 넣지 않습니다.**
