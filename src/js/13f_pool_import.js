@@ -206,7 +206,7 @@ function pimpApply(btn) {
   setTimeout(() => {
     d.close();
     PIMP = null;
-    rosView = 'all';
+    ROS.view = 'all';
     render();
     showMsg(`인력 명단에서 ${n}명을 공용 강사 명단에 반영했습니다 · 활동 사업 ${bn}`);
   }, 250);

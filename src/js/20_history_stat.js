@@ -350,8 +350,9 @@ const payBox = (ga, sp, r, i) => {
 };
 
 /* --- 처리 현황 화면 --- */
-let statYm = '',
-  statOpen = '';
+// 화면 상태: ym 보는 달 · move 「다른 기안으로 옮기기」 중이면 { gk, sel:Set(줄 번호), to } · payDate 기안별로 고른 지출일자(일괄·사람별 체크에 씀)
+//   openG 펼쳐 둔 기안 명세 · kpiOpen 요약 줄에서 펼친 칸('' | amt 청구액 | ded 공제 합계 | net 실지급액) · dedView 공제 통계 보기(이 PC에 기억)
+const STAT = { ym: '', move: null, payDate: {}, openG: new Set(), kpiOpen: '', dedView: lsGet('statDedView', 'month') };
 const ymText = k => `${+k.slice(0, 4)}년 ${+k.slice(5)}월`;
 const atText = iso => {
   if (!iso) return '';
@@ -403,10 +404,6 @@ function renderStat() {
     });
 }
 const sumOf = (A, f) => A.reduce((a, y) => a + (f(y) || 0), 0);
-let statTab = 'month';
-var statMove = null; // 처리 현황 「다른 기안으로 옮기기」: { gk, sel:Set(줄 번호) }
-const statPayDate = {}; // 기안별로 고른 지출일자(일괄·사람별 체크에 씀)            // month = 월 현황, year = 연간 이력
-const statOpenG = new Set(); // 펼쳐 둔 기안 명세
 const mdText = iso => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -414,8 +411,6 @@ const mdText = iso => {
 };
 const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
 /* --- 세부 공제 통계: 소득세(기타소득세)·지방소득세·산재·고용 합계. 공제 합계 = 네 항목의 합, 실지급액 = 청구액 − 공제 합계 --- */
-var statKpiOpen = ''; // 요약 줄에서 펼친 칸: '' | amt(청구액) | ded(공제 합계) | net(실지급액)
-var statDedView = lsGet('statDedView', 'month');
 function dedSum(rows) {
   const o = { n: new Set(rows.filter(r => hasName(r.name)).map(r => r.name)).size, amt: 0, it: 0, lt: 0, ins1: 0, ins2: 0, net: 0 };
   rows.forEach(r => {
@@ -466,12 +461,12 @@ function drawStat(H) {
   const appsK = bizApps().filter(a => !!a.fee === isFee());
   const nowYm = statNowYm();
   const months = [...new Set([nowYm, ...groups.map(g => g.ym), ...appsK.map(a => a.ym)].filter(k => /^\d{4}-\d{2}$/.test(k)))].sort().reverse();
-  if (!statYm) {
+  if (!STAT.ym) {
     // 처음: 지금 작업 중인 달, 그 달에 아무 기록이 없으면 기록이 있는 가장 최근 달
     const has = k => groups.some(g => g.ym === k) || appsK.some(a => a.ym === k);
-    statYm = has(nowYm) ? nowYm : months.find(has) || nowYm;
+    STAT.ym = has(nowYm) ? nowYm : months.find(has) || nowYm;
   }
-  const ym = statYm,
+  const ym = STAT.ym,
     g = H.groups[histKey(biz, part, ym)];
   const apps = appsK.filter(a => a.ym === ym),
     chk = apps.filter(a => a.notes && a.notes.length).length;
@@ -528,16 +523,16 @@ function drawStat(H) {
     const sum = `<div class="st-kpi">
       <div><small>등록</small><b>${apps.length}<i>건</i></b>${chk ? `<span class="st-unpaid">확인 필요 ${chk}</span>` : ''}</div>
       <div><small>지급 인원</small><b>${R.length ? new Set(R.map(r => r.name)).size : 0}<i>명</i></b></div>
-      <div class="st-kc${statKpiOpen === 'amt' ? ' on' : ''}" data-kpi="amt" role="button" tabindex="0" title="누르면 청구액 내역"><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
+      <div class="st-kc${STAT.kpiOpen === 'amt' ? ' on' : ''}" data-kpi="amt" role="button" tabindex="0" title="누르면 청구액 내역"><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
       ${(() => {
         const o = dedSum(R),
           tx = `세금 ${fmtN(o.it + o.lt)} (소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)})`,
           ins = `보험료 ${fmtN(o.ins1 + o.ins2)} (산재 ${fmtN(o.ins1)} · 고용 ${fmtN(o.ins2)})`;
         const t = isFee() ? `소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)}` : `${tx} / ${ins}`;
         const sub = isFee() ? esc(t) : `${esc(tx)}<br><span class="st-dins">${esc(ins)}</span>`;
-        return `<div class="st-ded st-kc${statKpiOpen === 'ded' ? ' on' : ''}" data-kpi="ded" role="button" tabindex="0" title="${eAttr(t)} — 누르면 공제 내역"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${sub}</span></div>`;
+        return `<div class="st-ded st-kc${STAT.kpiOpen === 'ded' ? ' on' : ''}" data-kpi="ded" role="button" tabindex="0" title="${eAttr(t)} — 누르면 공제 내역"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${sub}</span></div>`;
       })()}
-      <div class="st-kc${statKpiOpen === 'net' ? ' on' : ''}" data-kpi="net" role="button" tabindex="0" title="누르면 실지급액 내역"><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
+      <div class="st-kc${STAT.kpiOpen === 'net' ? ' on' : ''}" data-kpi="net" role="button" tabindex="0" title="누르면 실지급액 내역"><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
       <div><small>미지출 기안</small><b class="${unpaidN ? 'warn' : ''}">${unpaidN}<i>/${gians.filter(k => g && g.specs[k]).length}</i></b></div>
     </div>`;
     // 기안 × 단계
@@ -592,7 +587,7 @@ function drawStat(H) {
         : '';
     const insC = !isFee();
     const dedItems =
-      statDedView === 'year'
+      STAT.dedView === 'year'
         ? tms.map(k => ({ label: `${+k.slice(0, 4)}년 ${+k.slice(5)}월`, rows: gOf(k) ? specRowsView(gOf(k)) : [] })).filter(x => x.rows.length)
         : g
           ? specList(g)
@@ -606,11 +601,11 @@ function drawStat(H) {
       amt: ['청구액 내역', ['청구액']],
       ded: ['공제 내역', ['소득세', '지방세', '세금 계', '산재', '고용', '보험료 계', '공제 합계']],
       net: ['실지급액 내역', ['실지급액']]
-    }[statKpiOpen];
+    }[STAT.kpiOpen];
     const dedSec = !KT
       ? ''
-      : `<h4 class="st-dh">${KT[0]}<span class="st-sw"><button type="button" data-dedv="month" class="${statDedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${statDedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span><button type="button" class="st-lnk" data-kpi="">닫기 ▴</button></h4>` +
-        dedTableHtml(statDedView === 'year' ? '귀속 연월' : '기안', dedItems, statDedView === 'year' ? `${base}학년도 합계` : '합계', insC, KT[1]);
+      : `<h4 class="st-dh">${KT[0]}<span class="st-sw"><button type="button" data-dedv="month" class="${STAT.dedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${STAT.dedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span><button type="button" class="st-lnk" data-kpi="">닫기 ▴</button></h4>` +
+        dedTableHtml(STAT.dedView === 'year' ? '귀속 연월' : '기안', dedItems, STAT.dedView === 'year' ? `${base}학년도 합계` : '합계', insC, KT[1]);
     body = `${sum}<h4>진행</h4>${prog}${dedSec}${det ? `<h4>기안별 명세</h4>${det}` : ''}
       ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? `<button type="button" class="st-lnk" data-specx="1">${statXlsxName()}</button>` : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
   }
@@ -621,20 +616,20 @@ function drawStat(H) {
 async function statMoveGo(btn) {
   const H = await histLoad(),
     part = isFee() ? 'fee' : 'lec',
-    ym = statOpen || statYm,
+    ym = STAT.ym,
     g = H.groups[histKey(biz, part, ym)];
-  const gk = statMove.gk,
+  const gk = STAT.move.gk,
     sp = g && g.specs[gk];
   if (!sp) {
-    statMove = null;
+    STAT.move = null;
     render();
     return;
   }
   const nwEl = document.querySelector('[data-mvnew]');
-  if (nwEl) statMove.nw = nwEl.value;
+  if (nwEl) STAT.move.nw = nwEl.value;
   const selEl = document.querySelector('[data-mvt]');
-  if (selEl && !statMove.to) statMove.to = selEl.value;
-  const to = statMove.to === '__new__' ? String(statMove.nw || '').trim() : statMove.to;
+  if (selEl && !STAT.move.to) STAT.move.to = selEl.value;
+  const to = STAT.move.to === '__new__' ? String(STAT.move.nw || '').trim() : STAT.move.to;
   if (!to) {
     alert('옮길 기안 이름을 고르거나 넣으세요.');
     return;
@@ -643,7 +638,7 @@ async function statMoveGo(btn) {
     alert('같은 기안입니다.');
     return;
   }
-  const idx = [...statMove.sel].sort((a, b) => a - b),
+  const idx = [...STAT.move.sel].sort((a, b) => a - b),
     rows = idx.map(i => sp.rows[i]).filter(Boolean);
   if (!rows.length) return;
   if (
@@ -658,7 +653,7 @@ async function statMoveGo(btn) {
   let dst = g.specs[to];
   if (!dst) dst = g.specs[to] = { ...meta, rows: [] };
   dst.rows = [...(dst.rows || []), ...rows];
-  sp.rows = sp.rows.filter((r, i) => !statMove.sel.has(i));
+  sp.rows = sp.rows.filter((r, i) => !STAT.move.sel.has(i));
   if (sp.src === 'ledger') {
     // 다음에 사용 현황표를 다시 불러와도 옮긴 기안으로
     H.rowMove = H.rowMove || {};
@@ -670,8 +665,8 @@ async function statMoveGo(btn) {
   if (!sp.rows.length) delete g.specs[gk];
   Object.values(g.specs).forEach(x => specPaySync(x));
   await histSave();
-  statOpenG.add(to);
-  statMove = null;
+  STAT.openG.add(to);
+  STAT.move = null;
   render();
   showMsg(`${rows.length}줄을 「${gianLabel(gk)}」에서 「${to}」(으)로 옮겼습니다.`);
 }
@@ -690,7 +685,7 @@ function specBlock(gk, sp, fl, KN) {
       nOk = r.length - nUn;
     const pl = specPlan(sp),
       nPl = r.filter(y => rowPlan(sp, y)).length;
-    const ctl = `<span class="st-pay">날짜 <input type="date" aria-label="지출일자" data-bdate="${ga}" value="${eAttr(statPayDate[gk] || (pl && pl.d) || bkDay())}">${planGo(gk, sp)}${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
+    const ctl = `<span class="st-pay">날짜 <input type="date" aria-label="지출일자" data-bdate="${ga}" value="${eAttr(STAT.payDate[gk] || (pl && pl.d) || bkDay())}">${planGo(gk, sp)}${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
     inner += `<div class="st-bar"><span class="st-src">${led ? '사용 현황표 「' + esc(sp.file || '') + '」' : esc(atText(sp.at)) + ' 저장 기준'}</span>${ctl}${isFee() ? '' : `<button type="button" class="st-lnk" data-mvstart="${ga}">줄 옮기기</button>`}<button type="button" class="st-lnk st-danger" data-delspec="${ga}">명세 삭제</button></div>`;
     inner += led
       ? ledgerTable(sp, KN, ga, gk)
@@ -698,22 +693,22 @@ function specBlock(gk, sp, fl, KN) {
         r
           .map(
             (y, i) =>
-              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" aria-label="${eAttr(y.name)} 옮길 줄로 고르기" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
+              `<tr${STAT.move && STAT.move.gk === gk && STAT.move.sel.has(i) ? ' class="st-mvon"' : ''}><td>${STAT.move && STAT.move.gk === gk ? `<input type="checkbox" aria-label="${eAttr(y.name)} 옮길 줄로 고르기" data-mvr="${i}"${STAT.move.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
           )
           .join('') +
         `<tr class="sum"><td colspan="${isFee() ? 3 : 2}">합계 ${r.length}명</td><td class="num">${fmtN(sumOf(r, y => y.amt))}</td><td class="num">${fmtN(sumOf(r, y => y.it))}</td><td class="num">${fmtN(sumOf(r, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(sumOf(r, y => y.ins1))}</td><td class="num">${fmtN(sumOf(r, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(sumOf(r, y => y.net))}</td><td colspan="2"></td><td class="c">${nOk}/${r.length}</td></tr></tbody></table></div>`;
   }
-  if (sp && statMove && statMove.gk === gk) {
-    const M = [...statMove.sel].map(i => r[i]).filter(Boolean),
+  if (sp && STAT.move && STAT.move.gk === gk) {
+    const M = [...STAT.move.sel].map(i => r[i]).filter(Boolean),
       others = [
         ...new Set([
           ...(typeof gianEntries === 'function' ? gianEntries().map(e => e.name) : []),
-          ...Object.keys(((HIST && HIST.groups[histKey(biz, 'lec', statOpen || statYm)]) || {}).specs || {})
+          ...Object.keys(((HIST && HIST.groups[histKey(biz, 'lec', STAT.ym)]) || {}).specs || {})
         ])
       ]
         .filter(k => k && k !== gk)
         .sort((a, b) => a.localeCompare(b, 'ko'));
-    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1" aria-label="옮길 기안">${others.map(k => `<option${k === statMove.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${statMove.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${statMove.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(statMove.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
+    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1" aria-label="옮길 기안">${others.map(k => `<option${k === STAT.move.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${STAT.move.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${STAT.move.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(STAT.move.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
   }
   if (fl.length)
     inner += `<div class="st-files"><b>저장한 파일</b>${fl
@@ -724,15 +719,15 @@ function specBlock(gk, sp, fl, KN) {
           `<div class="st-file"><span>${esc(f.kind)}</span><span class="st-fn" title="${eAttr(f.name)}">${esc(f.name)}</span><span class="st-src">${esc(atText(f.at))} · ${kb(f.size)}</span><button type="button" class="st-lnk" data-dl="${f.id}">다운로드</button><button type="button" class="st-lnk st-danger" data-del="${f.id}">삭제</button></div>`
       )
       .join('')}</div>`;
-  return `<details class="st-g" data-gk="${ga}"${statOpenG.has(gk) ? ' open' : ''}><summary><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}<span class="st-src">${sumTxt}${fl.length ? ` · 파일 ${fl.length}` : ''}</span>${stat}</summary><div class="st-gb">${inner || '<div class="st-empty">명세가 없습니다.</div>'}</div></details>`;
+  return `<details class="st-g" data-gk="${ga}"${STAT.openG.has(gk) ? ' open' : ''}><summary><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}<span class="st-src">${sumTxt}${fl.length ? ` · 파일 ${fl.length}` : ''}</span>${stat}</summary><div class="st-gb">${inner || '<div class="st-empty">명세가 없습니다.</div>'}</div></details>`;
 }
 $('paper').addEventListener(
   'toggle',
   e => {
     const d = e.target;
     if (d.classList && d.classList.contains('st-g')) {
-      if (d.open) statOpenG.add(d.dataset.gk);
-      else statOpenG.delete(d.dataset.gk);
+      if (d.open) STAT.openG.add(d.dataset.gk);
+      else STAT.openG.delete(d.dataset.gk);
     }
   },
   true

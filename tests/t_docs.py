@@ -36,7 +36,7 @@ SETUP = """async () => {
     R('이가상', '910303-1000003', '010-0000-3333', '신한은행', '111-222-332'), R('박가상', '', '', '', ''), R('최보조', '950505-2000007', '010-0000-5555', '국민은행', '1-2-3')]), W('t2', '12월 나', [R('홍가상', '', '', '', '')]));
   wsetsPersist(); poolRefresh(); await poolSet({ ...POOL.data, 'imp:nb|n정명단': { key: 'n정명단', name: '정명단', f: { tel: '010-0000-6666', org: '', jumin: '', bank: '', acct: '', addr: '' }, at: 1 } });
 }"""
-VIEW = "()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); rosView='all'; editView='ros'; render(); }"
+VIEW = "()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); ROS.view='all'; editView='ros'; render(); }"
 ROWS = "Object.fromEntries(DC.rows.map(r => [dn(r.p.name), { how: r.how, cand: r.cand.length, fill: r.fill, adiff: r.adiff, bk: r.bk, sig: r.sig, on: r.on, n: docJob(r).n }]))"
 srv = start(target(), 8826)
 try:

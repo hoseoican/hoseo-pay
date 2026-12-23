@@ -281,7 +281,7 @@ function sigFromStrokes(strokes) {
 }
 // 공용 강사 명단에서 고른 강사
 function sigPoolOpen(file) {
-  const p = poolPeople().find(x => x.key === rosSel);
+  const p = poolPeople().find(x => x.key === ROS.sel);
   if (p) sigDlg(poolRow(p), file, poolImgHome(poolRow(p), 'sig') || p.key);
 }
 onPaper('click', '[data-act="sigEdit"],[data-act="sigPool"]', 'edit', t => (t.dataset.act === 'sigEdit' ? sigDlg(+t.dataset.i) : sigPoolOpen()));

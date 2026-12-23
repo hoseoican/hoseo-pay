@@ -1,6 +1,6 @@
 /* --- 수기 입력 월 타임라인: 학년도(3월~2월) 12달. 달을 누르면 아래 수업 표가 그 달로, 사이에 「그 달 작업 상자」 --- */
-var tlSel = '',
-  tlYearOff = 0;
+// 화면 상태: yearOff 보는 학년도(0 = 수업 달의 학년도, 단추로 ±1) · payDate 달마다 고른 지출일자
+const TL = { yearOff: 0, payDate: {} };
 function tlName() {
   return (typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력';
 }
@@ -156,9 +156,8 @@ const lesTot = les =>
     return a + c.tot + c.sTot;
   }, 0);
 // 그 달 작업 상자의 지출 처리 줄: 지출일자 + [지출 처리] / [지출 취소]. 처리 현황에 반영 전이면 [반영하고 지출 처리]
-var tlPayDate = {};
 function tlPayRow(k, les, sp, tot, syncBtn = '') {
-  const di = `<label>지출일자 <input type="date" id="tlPayD" value="${eAttr(tlPayDate[k] || bkDay())}"></label>`;
+  const di = `<label>지출일자 <input type="date" id="tlPayD" value="${eAttr(TL.payDate[k] || bkDay())}"></label>`;
   if (sp) {
     const rs = sp.rows || [],
       un = rs.filter(r => !rowPaid(sp, r)),
@@ -185,7 +184,7 @@ function tlPayRow(k, les, sp, tot, syncBtn = '') {
 async function tlPay(btn, undo) {
   const ym = work.ym,
     gian = tlName(),
-    d = ($('tlPayD') && $('tlPayD').value) || tlPayDate[ym] || '';
+    d = ($('tlPayD') && $('tlPayD').value) || TL.payDate[ym] || '';
   const say = t => {
     showMsg(t);
   };
@@ -213,7 +212,7 @@ async function tlPay(btn, undo) {
   }
   if (!sp) {
     if (!confirm(`${ymText(ym)} 「${gian}」 수업을 처리 현황에 반영하고, 모두 ${dText(d)} 지출로 표시할까요?`)) return;
-    tlPayDate[ym] = d;
+    TL.payDate[ym] = d;
     busyBtn(btn);
     await syncMonthToHist(null);
     H = await histLoad();
@@ -263,7 +262,7 @@ const tlKindTxt = { now: '이번 달', past: '지난 달', next: '예정' };
 function drawTimeline() {
   const box = $('tlBox');
   if (!box) return;
-  const base = syOf(work.ym) + tlYearOff,
+  const base = syOf(work.ym) + TL.yearOff,
     months = syMonths(base),
     cur = work.ym,
     today = todayYm();
@@ -329,7 +328,7 @@ function drawTimeline() {
   box.innerHTML = act;
 }
 $('paper').addEventListener('change', e => {
-  if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value;
+  if (e.target.id === 'tlPayD') TL.payDate[work.ym] = e.target.value;
 });
 const TL_ACTS =
   '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'; // 타임라인·운영 기간 버튼
@@ -355,7 +354,7 @@ function tlAct(b) {
     return;
   }
   if (b.dataset.tly) {
-    tlYearOff += +b.dataset.tly;
+    TL.yearOff += +b.dataset.tly;
     drawTimeline();
     return;
   }
@@ -382,7 +381,7 @@ function tlAct(b) {
     const k = b.dataset.tl;
     if (k === work.ym) return;
     work.ym = k;
-    tlYearOff = 0;
+    TL.yearOff = 0;
     selLes.clear();
     saveWork();
     if (srcInternal) maybeApplyInternal();

@@ -160,7 +160,7 @@ function bkSaved(m) {
 const bankFor = (name, jumin) => rosImgFor('bk', name, jumin);
 // 공용 강사 명단에서 고른 강사
 function bkPoolOpen(file) {
-  const p = poolPeople().find(x => x.key === rosSel);
+  const p = poolPeople().find(x => x.key === ROS.sel);
   if (p) bkDlg(poolRow(p), file);
 }
 onPaper('click', '[data-act="bkEdit"],[data-act="bkPool"]', 'edit', t =>

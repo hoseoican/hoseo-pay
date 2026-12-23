@@ -13,7 +13,7 @@ try:
       H.groups[histKey(biz,'lec','2026-10')]={biz,part:'lec',ym:'2026-10',files:[],specs:{'시험B':{at:'x',rows:[{name:'을',amt:600000,it:0,lt:0,ins1:0,ins2:0,net:600000,paid:false}]}}};
       await histSave();
       work.lessons['2026-11']=[{name:'병',dates:'3,10',per:'2',amt:'40000'}]; saveWork();
-      statYm='2026-10'; setMode('stat'); render();}""")
+      STAT.ym='2026-10'; setMode('stat'); render();}""")
     pg.wait_for_timeout(800)
     print('none:', pg.is_visible('.bg-none'), '|', pg.inner_text('.bg-h .st-src'))
     les = pg.evaluate("lesTot(work.lessons['2026-11'])")

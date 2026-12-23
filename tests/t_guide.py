@@ -90,7 +90,7 @@ try:
       H.groups[histKey(biz,'lec','2026-11')] = { biz, part:'lec', ym:'2026-11', files:[], specs: {
         [wsetNow().name]: { at:'2026-12-01T00:00:00.000Z', rows: rows(2).map((r, i) => ({ ...r, paid:false, payDate: i ? '2099-01-05' : '2026-12-05' })), lines: [] },
         '기록만 있는 기안': { at:'2026-12-01T00:00:00.000Z', rows: rows(1).map(r => ({ ...r, paid:false, payDate:'2026-12-10' })), lines: [] } } };
-      await histSave(); statYm = '2026-11'; }"""); pg.evaluate(MODE('stat')); pg.wait_for_timeout(900)
+      await histSave(); STAT.ym = '2026-11'; }"""); pg.evaluate(MODE('stat')); pg.wait_for_timeout(900)
     gk = pg.evaluate("wsetNow().name")
     rows = pg.evaluate("[...document.querySelectorAll('#paper table.st-grid tbody tr')].map(tr => [tr.cells[0].textContent.trim(), [...tr.querySelectorAll('.st-do')].map(b => b.textContent + (b.classList.contains('now') ? '*' : '')), tr.cells[tr.cells.length - 1].textContent.trim().replace(/\\s+/g, ' ')])")
     for r in rows: print('  진행', r)

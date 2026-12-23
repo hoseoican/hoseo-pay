@@ -14,7 +14,7 @@ try:
         '1학기':{src:'ledger',file:'x.xlsx',at:'2026-07-25',rows:[row('김가',600000,1590,0,true),row('이나',600000,1590,0,true)]},
         '천안월봉':{src:'ledger',file:'x.xlsx',at:'2026-07-25',rows:[row('박다',1800000,4790,11070,true)]}}};
       H.groups['nb|lec|2026-07']={biz:'nb',part:'lec',ym:'2026-07',files:[],specs:{'1학기':{src:'ledger',file:'x.xlsx',at:'2026-07-25',rows:[row('김가',400000,1060,0,true)]}}};
-      await histSave(); statYm='2026-06'; setMode('stat'); render(); }""")
+      await histSave(); STAT.ym='2026-06'; setMode('stat'); render(); }""")
     pg.wait_for_timeout(1200)
     print('KPI:', pg.inner_text('.st-kpi').replace('\n',' | '))
     print('처음 표:', pg.evaluate("document.querySelectorAll('table.st-ded').length"))
@@ -30,8 +30,8 @@ try:
     for r in tb(): print('  ', r)
     pg.click('[data-dedv="year"]'); pg.wait_for_timeout(500)
     print('학년도:'); [print('  ', r) for r in tb()]
-    pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("statYm='2026-06'; setMode('stat'); render()"); pg.wait_for_timeout(800); pg.click('[data-kpi="ded"]'); pg.wait_for_timeout(300)
-    print('새로 고침 후 보기:', pg.evaluate("statDedView"))
+    pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("STAT.ym='2026-06'; setMode('stat'); render()"); pg.wait_for_timeout(800); pg.click('[data-kpi="ded"]'); pg.wait_for_timeout(300)
+    print('새로 고침 후 보기:', pg.evaluate("STAT.dedView"))
     pg.click('[data-dedv="month"]'); pg.wait_for_timeout(300)
     BTN = "(()=>{ const b = document.querySelector('[data-specx]'); return [b.textContent, b.disabled]; })()"
     b0 = pg.evaluate(BTN); assert b0 == ['사용 현황표 엑셀 저장', False], b0
@@ -49,7 +49,7 @@ try:
     # 자문료: 이름은 그대로, 화면 명세와 같은 표
     pg.evaluate("""async()=>{ const H=await histLoad(); H.groups['nb|fee|2026-06']={biz:'nb',part:'fee',ym:'2026-06',files:[],specs:{'자문(가짜)':{at:'2026-07-01',rows:[{name:'홍길동',jumin:'900101',kind:'자문',prog:'',place:'',payDate:'',paid:false,amt:200000,it:16000,lt:1600,ins1:0,ins2:0,net:182400}]}}}; await histSave();
       const r=document.querySelector('#appPartSel input[value=fee]'); r.checked=true; r.dispatchEvent(new Event('change',{bubbles:true})); }"""); pg.wait_for_timeout(700)
-    pg.evaluate("statYm='2026-06'; render()"); pg.wait_for_timeout(400)
+    pg.evaluate("STAT.ym='2026-06'; render()"); pg.wait_for_timeout(400)
     assert pg.evaluate(BTN)[0] == '이 달 명세 엑셀 저장'
     with pg.expect_download() as d: pg.click('[data-specx]')
     d.value.save_as(f); wb=openpyxl.load_workbook(f); rw=[r for r in wb['지급 명세'].iter_rows(values_only=True)]

@@ -131,7 +131,7 @@ const poolMine = p => !poolMe() || p.biz.some(poolCan);
 function poolHtml() {
   const all = poolPeople(),
     mask = $('eSec').checked,
-    q = rosQ.trim(),
+    q = ROS.q.trim(),
     mine = all.filter(poolMine),
     base = POOL.view === 'all' ? all : mine,
     bizUsed = BIZ.filter(x => all.some(p => p.biz.includes(x.key)));
@@ -152,15 +152,15 @@ function poolHtml() {
       : p.blank.length
         ? `<span class="ra-b">빈칸 ${p.blank.length}</span>`
         : '<span class="ra-ok">완료</span>';
-    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : none}</td><td>${esc(p.best.org) || none}</td><td>${esc(p.best.tel) || none}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : none}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || none}</td><td title="${eAttr(p.gians.join(', '))}">${p.biz.map(tag).join(' ') || none}</td><td>${stt}</td></tr>`;
+    return `<tr class="${p.key === ROS.sel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : none}</td><td>${esc(p.best.org) || none}</td><td>${esc(p.best.tel) || none}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : none}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || none}</td><td title="${eAttr(p.gians.join(', '))}">${p.biz.map(tag).join(' ') || none}</td><td>${stt}</td></tr>`;
   };
   return `<div class="ra-top pl-top">
     <div class="ra-seg pl-seg" role="group" aria-label="보기"><button type="button" data-pv="mine" aria-pressed="${POOL.view !== 'all'}" class="${POOL.view !== 'all' ? 'on' : ''}">내 사업 강사 ${mine.length}</button><button type="button" data-pv="all" aria-pressed="${POOL.view === 'all'}" class="${POOL.view === 'all' ? 'on' : ''}">전체 ${all.length}</button></div>
     <div class="pl-fb" role="group" aria-label="사업 거르기">${bizUsed.map(x => `<button type="button" class="pl-c${POOL.fb === x.key ? ' on' : ''}" data-pfb="${eAttr(x.key)}" aria-pressed="${POOL.fb === x.key}">${esc(x.name)}</button>`).join('')}</div>
     ${poolEditOk() ? '<button type="button" class="ghost pl-imp" data-act="poolImp" title="운영관리 인력 명단 엑셀(.xlsx · .csv)을 넣어 강사를 한꺼번에 추가">인력 명단 불러오기</button><input type="file" id="poolImpFile" accept=".xlsx,.xls,.csv" hidden><button type="button" class="ghost pl-imp2" data-act="docOpen" title="강사서류에 등록된 개인식별번호 · 계좌 · 통장 사본 · 서명을 명단의 빈칸에 채움">강사서류에서 불러오기<b class="dc-n" id="dcNew" role="status"></b></button>' : ''}
-    <input type="search" id="raQ" placeholder="이름·소속·기안 찾기" aria-label="이름·소속·기안 찾기" value="${eAttr(rosQ)}" autocomplete="off"></div>
+    <input type="search" id="raQ" placeholder="이름·소속·기안 찾기" aria-label="이름·소속·기안 찾기" value="${eAttr(ROS.q)}" autocomplete="off"></div>
     <div class="pl-sum"><span class="st-src">${list.length}명 · 빈칸 있음 ${nBlank} · 정보 다름 ${nDiff}</span>${pend.length && poolEditOk() ? `<button type="button" class="ghost" data-act="poolPend">명단에서 고친 정보 반영 (${pend.length}명)</button>` : ''}</div>
-    ${poolEdHtml(all.find(p => p.key === rosSel))}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>활동 사업</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || `<tr><td colspan="8">${all.length ? '조건에 맞는 강사가 없습니다' : '강사가 없습니다 — 수기 입력 기안의 강사 명부에 강사를 넣으면 여기에 모입니다'}</td></tr>`}</tbody></table></div>`;
+    ${poolEdHtml(all.find(p => p.key === ROS.sel))}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>활동 사업</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || `<tr><td colspan="8">${all.length ? '조건에 맞는 강사가 없습니다' : '강사가 없습니다 — 수기 입력 기안의 강사 명부에 강사를 넣으면 여기에 모입니다'}</td></tr>`}</tbody></table></div>`;
 }
 function poolEdHtml(sp) {
   if (!sp) return '';
@@ -194,7 +194,7 @@ function poolRekey(D, from, to) {
 }
 // 저장: 확인 → 이 PC 명부에 반영 + 고친 값(@edit) · 활동 사업(@adm) 기록 → 동기화
 function poolSave() {
-  const p = poolPeople().find(x => x.key === rosSel);
+  const p = poolPeople().find(x => x.key === ROS.sel);
   if (!p || !poolEditOk()) return;
   const v = {};
   document.querySelectorAll('#paper input[data-rf]').forEach(i => (v[i.dataset.rf] = exactName(i.value)));
@@ -240,7 +240,7 @@ function poolSave() {
   }
   if (adm) D['@adm|' + nk] = { ...adm, at };
   POOL.data = D;
-  rosSel = nk;
+  ROS.sel = nk;
   if (ch.length && p.refs.length) {
     saveWork();
     wsetsPersist();

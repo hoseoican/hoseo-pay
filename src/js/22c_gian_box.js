@@ -4,10 +4,8 @@
    ===================================================================== */
 const GIAN_MODES = ['info', 'days', 'ins', 'acq', 'pay', 'app', 'reg'];
 // 기안 선택 상자: 엑셀 기안(drafts)과 수기 기안(wsets)을 이름으로 묶어 하나의 목록으로 (검색 · 최근 순 · 보관)
-var gbOpen = false,
-  gbQ = '',
-  gbArch = false,
-  gbMenu = '';
+// 화면 상태: open 목록 열림 · q 목록에서 찾는 글 · arch 보관한 기안 펼침 · menu 줄 메뉴를 연 기안
+const GB = { open: false, q: '', arch: false, menu: '' };
 function gianEntries() {
   const m = new Map();
   const get = n => {
@@ -74,7 +72,7 @@ function barPatch(bar, html) {
   if (live.id === 'gsQ') {
     const old = bar.querySelector('.gs-dd'),
       nw = t.querySelector('.gs-dd');
-    if (!old || !nw || !gbOpen) return false;
+    if (!old || !nw || !GB.open) return false;
     [...old.children].forEach(c => {
       if (c !== live) c.remove();
     });
@@ -89,7 +87,7 @@ function barPatch(bar, html) {
     const dd = nw.querySelector('.sr-dd');
     if (dd) old.appendChild(dd);
     const gd = bar.querySelector('.gs-dd');
-    if (gd && !gbOpen) gd.remove();
+    if (gd && !GB.open) gd.remove();
   }
   return true;
 }
@@ -110,7 +108,7 @@ function draftBar() {
     : `${curSrc}${mode === 'edit' && wsetNow() ? ` · ${+work.ym.slice(5)}월 입력 중` : ce && ce.meta ? ' · ' + ce.meta : ''}`;
   const act = all.filter(e => !e.archived),
     arch = all.filter(e => e.archived);
-  const q = gbQ.trim().toLowerCase(),
+  const q = GB.q.trim().toLowerCase(),
     hit = e => !q || e.name.toLowerCase().includes(q);
   const row = e => {
     const on = e.name === cur,
@@ -121,7 +119,7 @@ function draftBar() {
         ? `<span class="gs-src"><button type="button" data-gsrc="ex">엑셀</button><button type="button" data-gsrc="man">수기</button></span>`
         : '') +
       `<span class="gs-m">${esc(e.meta)}</span><button type="button" class="gs-dot" data-gmenu="${eAttr(e.name)}" aria-label="기안 메뉴">⋯</button>` +
-      (gbMenu === e.name
+      (GB.menu === e.name
         ? `<span class="gs-pop"><button type="button" data-gact="ren">이름 고치기</button><button type="button" data-gact="per">운영 기간</button><button type="button" data-gact="arch">${e.archived ? '보관 해제' : '보관'}</button><button type="button" data-gact="del" class="gs-del">삭제</button></span>`
         : '') +
       `</div>`
@@ -130,31 +128,31 @@ function draftBar() {
   const list = act.filter(hit),
     alist = arch.filter(hit);
   const html = `<span class="gb-l">기안</span>
-    <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${gbOpen}" title="${eAttr((cur || '선택 안 함') + (curState ? ' — ' + curState : ''))}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
+    <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${GB.open}" title="${eAttr((cur || '선택 안 함') + (curState ? ' — ' + curState : ''))}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
     ${
-      gbOpen
-        ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기…" aria-label="기안 이름 찾기" value="${eAttr(gbQ)}" autocomplete="off">
+      GB.open
+        ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기…" aria-label="기안 이름 찾기" value="${eAttr(GB.q)}" autocomplete="off">
       <div class="gs-cap">사용 중 · 최근 순</div>${list.map(row).join('') || '<div class="gs-empty">기안이 없습니다</div>'}
-      ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${gbArch || q ? '▴' : '▾'}</button>${gbArch || q ? alist.map(row).join('') : ''}` : ''}
+      ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${GB.arch || q ? '▴' : '▾'}</button>${GB.arch || q ? alist.map(row).join('') : ''}` : ''}
 </div>`
         : ''
     }</div>
     <span class="gs-cnt">사용 중 ${act.length}${arch.length ? ` · 보관 ${arch.length}` : ''}</span>
     <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).</span></span>
     <button type="button" class="ghost gadd" id="${mode === 'edit' ? 'wAdd' : 'gianAdd'}" title="${mode === 'edit' ? '새 수기 입력 기안' : '강사료 엑셀 파일로 기안 추가'}">기안 추가</button>
-    <span class="sr-sp"></span><div class="sr"><input type="search" id="srQ" placeholder="강사·학교·기관 검색" value="${eAttr(srQ)}" autocomplete="off" aria-label="강사·학교·기관 검색">${srOpen && srQ.trim() ? srDrop() : ''}</div>`;
+    <span class="sr-sp"></span><div class="sr"><input type="search" id="srQ" placeholder="강사·학교·기관 검색" value="${eAttr(SR.q)}" autocomplete="off" aria-label="강사·학교·기관 검색">${SR.open && SR.q.trim() ? srDrop() : ''}</div>`;
   if (barPatch(bar, html)) return; // 검색칸에 입력 중이면 칸은 두고 목록만 바꿈 (칸을 다시 만들면 한글 조합이 끊겨 자모가 따로 들어감)
   bar.innerHTML = html;
-  if (srOpen && !gbOpen) {
+  if (SR.open && !GB.open) {
     const si = $('srQ');
     if (si && document.activeElement !== si) {
       si.focus();
       si.setSelectionRange(si.value.length, si.value.length);
     }
   }
-  if (gbOpen) {
+  if (GB.open) {
     const qi = $('gsQ');
-    if (qi && document.activeElement !== qi && !gbMenu) {
+    if (qi && document.activeElement !== qi && !GB.menu) {
       qi.focus();
       qi.setSelectionRange(qi.value.length, qi.value.length);
     }
@@ -163,9 +161,9 @@ function draftBar() {
 function gianOpenEntry(name, src) {
   const e = gianEntries().find(x => x.name === name);
   if (!e) return;
-  gbOpen = false;
-  gbMenu = '';
-  gbQ = '';
+  GB.open = false;
+  GB.menu = '';
+  GB.q = '';
   let use = src || (mode === 'edit' ? 'man' : e.ex && e.man ? ((e.ex.at || '') >= (e.man.at || '') ? 'ex' : 'man') : e.ex ? 'ex' : 'man');
   if (use === 'man' && !e.man) {
     // 수기 입력 화면에서 엑셀만 있는 기안 → 같은 이름의 빈 수기 기안을 만듦
@@ -264,16 +262,16 @@ async function gianRename(name) {
   }
   draftsPersist();
   wsetsPersist();
-  gbMenu = '';
+  GB.menu = '';
   let n = 0;
   try {
     n = await histRenameGian(name, nv);
   } catch (er) {
     console.error(er);
   }
-  if (statOpenG.has(name)) {
-    statOpenG.delete(name);
-    statOpenG.add(nv);
+  if (STAT.openG.has(name)) {
+    STAT.openG.delete(name);
+    STAT.openG.add(nv);
   }
   render();
   showMsg(`기안 이름을 「${name}」 → 「${nv}」(으)로 바꿨습니다` + (n ? ` · 처리 현황 기록 ${n}건도 함께 바꿈` : ''));
@@ -291,7 +289,7 @@ function gianArchive(name) {
   if (e.man) e.man.archived = to;
   draftsPersist();
   wsetsPersist();
-  gbMenu = '';
+  GB.menu = '';
   draftBar();
 }
 function gianDelete(name) {
@@ -321,7 +319,7 @@ function gianDelete(name) {
       }
     });
   if (e.man) wsetDelete(e.man.id, true);
-  gbMenu = '';
+  GB.menu = '';
   render();
 }
 
@@ -332,20 +330,20 @@ $('gianBar').addEventListener('click', e => {
   if (!x) return;
   if (x.id === 'gsQ') return;
   if (x.id === 'wAdd') {
-    gbOpen = false;
+    GB.open = false;
     wsetAdd();
     return;
   }
   if (x.id === 'gianAdd') {
-    gbOpen = false;
+    GB.open = false;
     draftBar();
     $('file').click();
     return;
   }
   if (x.id === 'gsBtn') {
-    gbOpen = !gbOpen;
-    gbMenu = '';
-    if (gbOpen && !HIST)
+    GB.open = !GB.open;
+    GB.menu = '';
+    if (GB.open && !HIST)
       histLoad()
         .then(() => draftBar())
         .catch(() => {});
@@ -353,13 +351,13 @@ $('gianBar').addEventListener('click', e => {
     return;
   }
   if (x.id === 'gsArch') {
-    gbArch = !gbArch;
+    GB.arch = !GB.arch;
     draftBar();
     return;
   }
   const rowName = x.closest('.gs-row') && x.closest('.gs-row').dataset.gname;
   if (x.dataset.gmenu !== undefined) {
-    gbMenu = gbMenu === x.dataset.gmenu ? '' : x.dataset.gmenu;
+    GB.menu = GB.menu === x.dataset.gmenu ? '' : x.dataset.gmenu;
     draftBar();
     return;
   }
@@ -367,8 +365,8 @@ $('gianBar').addEventListener('click', e => {
     const a = x.dataset.gact;
     if (a === 'ren') gianRename(rowName);
     else if (a === 'per') {
-      gbOpen = false;
-      gbMenu = '';
+      GB.open = false;
+      GB.menu = '';
       draftBar();
       gianPeriodOpen(rowName);
     } else if (a === 'arch') gianArchive(rowName);
@@ -383,7 +381,7 @@ $('gianBar').addEventListener('click', e => {
 });
 $('gianBar').addEventListener('input', e => {
   if (e.target.id === 'gsQ') {
-    gbQ = e.target.value;
+    GB.q = e.target.value;
     const pos = e.target.selectionStart;
     draftBar();
     const qi = $('gsQ');
@@ -396,7 +394,7 @@ $('gianBar').addEventListener('input', e => {
 $('gianBar').addEventListener('keydown', e => {
   if (e.target.id !== 'gsQ') return;
   if (e.key === 'Escape') {
-    gbOpen = false;
+    GB.open = false;
     draftBar();
   }
   if (e.key === 'Enter') {

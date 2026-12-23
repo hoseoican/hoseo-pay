@@ -735,7 +735,7 @@ async function cardApply(d) {
   cardState = null;
   // 강사 명부 화면으로
   editView = 'ros';
-  rosView = 'cur';
+  ROS.view = 'cur';
   lsSet('editView', 'ros');
   if (mode !== 'edit') {
     const r = document.querySelector('#modes input[value="edit"]');

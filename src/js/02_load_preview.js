@@ -52,7 +52,7 @@ function loadFiles(list) {
     bkRestore(files[0]);
     return;
   }
-  if (mode === 'edit' && rosView === 'all' && editView === 'ros' && /\.(xlsx|xls|csv)$/i.test(files[0].name)) {
+  if (mode === 'edit' && ROS.view === 'all' && editView === 'ros' && /\.(xlsx|xls|csv)$/i.test(files[0].name)) {
     poolImpFile(files[0]); // 공용 강사 명단을 보고 있으면 인력 명단 불러오기(13f)
     return;
   }
@@ -86,7 +86,7 @@ function dropHint() {
   if (mode === 'ins') return '강사료 엑셀을 놓으면 보험료를 취합합니다(여러 개 가능)';
   if (mode === 'edit')
     return editView === 'ros'
-      ? rosView === 'all'
+      ? ROS.view === 'all'
         ? '인력 명단 엑셀을 놓으면 공용 강사 명단에 불러옵니다'
         : '강사 카드(PDF)를 놓으면 명부에 넣습니다 · 엑셀을 놓으면 수업을 가져옵니다'
       : `엑셀을 놓으면 「엑셀에서 수업 가져오기」 창이 열립니다 · 강사 카드(PDF)는 명부에 넣습니다`;

@@ -1,7 +1,7 @@
 /* =====================================================================
    강사 인적사항·월별 출강 내역: 고른 다른 기안에 같은 강사가 있으면 지출증빙용으로 덧붙임
-   - 고르는 곳: 「다른 기안 강사료 합산」 목록(insXDraw, 보험료 집계와 같은 선택 insXSel)
-   - 다른 기안 자료: insXCache ← insGianLoad(금액 amt · 수업 줄 les). 같은 사람은 sameName으로 비교
+   - 고르는 곳: 「다른 기안 강사료 합산」 목록(insXDraw, 보험료 집계와 같은 선택 INSX.sel)
+   - 다른 기안 자료: INSX.cache ← insGianLoad(금액 amt · 수업 줄 les). 같은 사람은 sameName으로 비교
    - 선택은 두 기안이 서로(한쪽에서 고르거나 풀면 다른 쪽도). 각 기안의 수업·금액은 고치지 않고 보여 주고 저장할 때만 합산
    - 함께 지급(12-16): 같은 달 여러 기안에 나온 강사는 한 달 치를 합쳐 한 번에 지급(보험료가 합산 금액 기준이어야 해서)
      인적사항 청구액·취득신고 = 한 달 합산(→ 대량청구·지급신청서·인력 등록도 합산), 줄 아래 기안별 금액
@@ -346,8 +346,8 @@ function xgPaidBy(k) {
 async function xgReady() {
   if (!insXAvail()) return;
   const key = insXKey();
-  if (!(insXSel[key] || []).length) return;
-  for (let i = 0; i < 100 && !insXCache[key]; i++) {
+  if (!(INSX.sel[key] || []).length) return;
+  for (let i = 0; i < 100 && !INSX.cache[key]; i++) {
     insXLoad(key);
     await new Promise(r => setTimeout(r, 50));
   }

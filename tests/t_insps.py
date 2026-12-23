@@ -55,8 +55,8 @@ try:
     # 처리 현황 기록만 있는 달: 그 달·기록의 역할, 번호는 명부에서
     r = pg.evaluate("""async()=>{ const H=await histLoad(), nm=gianCurName();
       H.groups[histKey(biz,'lec','2026-10')]={biz,part:'lec',ym:'2026-10',files:[],specs:{[nm]:{at:'x',rows:[{name:'박나',kind:'보조강사',amt:240000,ins1:630,ins2:0},{name:'김가',kind:'주강사',amt:400000,ins1:1060,ins2:0}]}}};
-      await histSave(); rvRec={key:`${biz}|${nm}`,name:nm,ym:'2026-10'};
-      const out=[insPsYm().m, ...insPsPeople(insGroupsNow(),{ym:'10월',gian:{},org:{},mask:false,note:''}).map(P=>[P.name,P.role,P.jumin,P.gian,P.lines[0].amt].join('|'))]; rvRec=null; return out }""")
+      await histSave(); RV.rec={key:`${biz}|${nm}`,name:nm,ym:'2026-10'};
+      const out=[insPsYm().m, ...insPsPeople(insGroupsNow(),{ym:'10월',gian:{},org:{},mask:false,note:''}).map(P=>[P.name,P.role,P.jumin,P.gian,P.lines[0].amt].join('|'))]; RV.rec=null; return out }""")
     print('기록만 있는 달:', r)
     pg.click('#btnInsPs'); pg.wait_for_timeout(300); pg.locator('#tmDlg').screenshot(path=os.path.join(OUT, 'insps_dlg.png')); pg.click('#tmNo')
     print('errors', errs); b.close()

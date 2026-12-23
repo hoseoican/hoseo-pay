@@ -34,6 +34,6 @@ try:
     print('back to 12월:', pg.evaluate("rvRecOn()"), pg.is_visible('.rv-rec'), pg.evaluate("document.querySelector('#rvMonths .tl-cur').dataset.rvm"))
     # 처리 현황 버튼
     pg.click('#rvMonths [data-rvm="2026-11"]'); pg.wait_for_timeout(700); pg.click('[data-rvact="stat"]'); pg.wait_for_timeout(700)
-    print('stat button:', pg.evaluate("[mode, statYm, rvRec]"))
+    print('stat button:', pg.evaluate("[mode, STAT.ym, RV.rec]"))
     print('errors', errs); b.close()
 finally: srv.kill()

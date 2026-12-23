@@ -3,7 +3,8 @@
    ===================================================================== */
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
    수기 기안 = 그 달 수업(work.ym), 엑셀 기안 = 같은 이름으로 불러온 그 달 파일(파일 이름의 ○월), 기록만 있는 달 = 처리 현황 그 달 */
-var rvYearOff = 0;
+// 화면 상태: yearOff 보는 학년도(0 = 지금 달의 학년도, ±1씩 옮김) · rec 처리 현황 기록만 있는 달을 보는 중이면 그 기록(아래 설명)
+const RV = { yearOff: 0, rec: null };
 function rvMonthOfDraft(d) {
   const m = /(\d{1,2})\s*월/.exec(d.fname || '');
   return m ? +m[1] : 0;
@@ -42,9 +43,9 @@ function rvDraw() {
     return;
   }
   const { y, m } = curYM(),
-    cur = rvRecOn() ? rvRec.ym : `${y}-${pad2(m)}`,
+    cur = rvRecOn() ? RV.rec.ym : `${y}-${pad2(m)}`,
     today = todayYm();
-  const base = syOf(cur) + (rvYearOff || 0),
+  const base = syOf(cur) + (RV.yearOff || 0),
     months = syMonths(base);
   const cellOf = k => {
     const { les, ex, sp } = rvData(name, k),
@@ -80,13 +81,12 @@ function rvDraw() {
   tlCenter(el);
 }
 /* --- 처리 현황 기록만 있는 달: 내역 검토에 머물며 보여 줌 ---
-   rvRec = { key(사업|기안), name, ym }. 보험료 집계는 기록의 청구액으로 계산(getInsGroups가 이 자료를 씀 → 화면·엑셀 저장 같음),
+   RV.rec = { key(사업|기안), name, ym }. 보험료 집계는 기록의 청구액으로 계산(getInsGroups가 이 자료를 씀 → 화면·엑셀 저장 같음),
    다른 탭은 「수업 목록이 없습니다」 안내. 내역 검토가 아닌 화면으로 가면 풀림(render) */
-var rvRec = null;
-const rvRecOn = () => !!(rvRec && rvRec.key === `${biz}|${gianCurName()}`);
+const rvRecOn = () => !!(RV.rec && RV.rec.key === `${biz}|${gianCurName()}`);
 function rvRecSpec() {
-  const g = HIST && HIST.groups[histKey(biz, 'lec', rvRec.ym)];
-  return (g && g.specs && g.specs[rvRec.name]) || null;
+  const g = HIST && HIST.groups[histKey(biz, 'lec', RV.rec.ym)];
+  return (g && g.specs && g.specs[RV.rec.name]) || null;
 }
 // 보험료 집계용 묶음(다른 기안 합산 전): 기록의 청구액(같은 이름은 합침), 기록에 보험료가 있으면 rec로 비교
 function rvRecGroup() {
@@ -97,7 +97,7 @@ function rvRecGroup() {
   rows.forEach(r => {
     const k = exactName(r.name);
     if (!k || !+r.amt) return;
-    const o = m.get(k) || { name: r.name, amt: 0, from: [rvRec.name], rec: hasIns ? { i: 0, g: 0 } : null };
+    const o = m.get(k) || { name: r.name, amt: 0, from: [RV.rec.name], rec: hasIns ? { i: 0, g: 0 } : null };
     o.amt += +r.amt || 0;
     if (o.rec) {
       o.rec.i += +r.ins1 || 0;
@@ -105,11 +105,11 @@ function rvRecGroup() {
     }
     m.set(k, o);
   });
-  return { name: rvRec.name, src: '처리 현황 기록', people: [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
+  return { name: RV.rec.name, src: '처리 현황 기록', people: [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
 }
 const RV_TAB = { info: '강사 정보', days: '월별 수업 일수', ins: '보험료 집계', acq: '취득신고' };
 function rvRecRender() {
-  const where = `「${esc(rvRec.name)}」 ${ymText(rvRec.ym)}`;
+  const where = `「${esc(RV.rec.name)}」 ${ymText(RV.rec.ym)}`;
   const btns = (ins = false) =>
     `${ins ? '<button type="button" data-rvact="ins">보험료 집계 보기</button>' : ''}<button type="button" class="ghost" data-rvact="les">수업 입력하기</button><button type="button" class="ghost" data-rvact="stat">처리 현황에서 보기</button>`;
   if (mode === 'ins') {
@@ -123,12 +123,15 @@ function rvRecRender() {
         'afterbegin',
         `<div class="rv-rec"><b>수업 목록이 없습니다</b><span>${where}은 수업 입력·엑셀 파일 없이 처리 현황 기록만 있어, 기록의 청구액으로 보험료를 계산했습니다.${nDiff ? ` <em>기록 보험료와 계산이 다른 강사 ${nDiff}명</em>` : ''}</span>${btns()}</div>`
       );
-    showMsg(`${ymText(rvRec.ym)} 수업 목록이 없어 처리 현황 기록으로 계산했습니다${nDiff ? ` · 기록 보험료와 다른 강사 ${nDiff}명` : ''}`, '#B54708');
+    showMsg(
+      `${ymText(RV.rec.ym)} 수업 목록이 없어 처리 현황 기록으로 계산했습니다${nDiff ? ` · 기록 보험료와 다른 강사 ${nDiff}명` : ''}`,
+      '#B54708'
+    );
     return;
   }
   $('paper').innerHTML =
     `<div class="rv-rec rv-rec-big"><b>수업 목록이 없습니다</b><span>${where}은 처리 현황 기록만 있어 「${RV_TAB[mode] || '이 탭'}」에서 보여 줄 수업·파일이 없습니다.</span>${btns(true)}</div>`;
-  showMsg(`${ymText(rvRec.ym)} 수업 목록이 없습니다 — 보험료 집계는 처리 현황 기록으로 볼 수 있습니다`, '#B54708');
+  showMsg(`${ymText(RV.rec.ym)} 수업 목록이 없습니다 — 보험료 집계는 처리 현황 기록으로 볼 수 있습니다`, '#B54708');
 }
 // 화면 이동 도움: 메뉴 바꾸기 · 처리 현황 · 수기 입력 그 달
 function rvMode(m) {
@@ -139,15 +142,15 @@ function rvMode(m) {
   }
 }
 function rvToStat(name, k) {
-  rvRec = null;
-  statYm = k;
-  statOpenG.add(name);
+  RV.rec = null;
+  STAT.ym = k;
+  STAT.openG.add(name);
   rvMode('stat');
   render();
   showMsg(`「${name}」 ${ymText(k)} 처리 현황 기록을 펼쳤습니다.`);
 }
 function rvToLessons(name, k) {
-  rvRec = null;
+  RV.rec = null;
   editView = 'les';
   lsSet('editView', editView);
   rvMode('edit');
@@ -155,13 +158,13 @@ function rvToLessons(name, k) {
   work.ym = k;
   selLes.clear();
   saveWork();
-  rvYearOff = 0;
+  RV.yearOff = 0;
   render();
   showMsg(`「${name}」 ${ymText(k)} 수기 입력 화면을 열었습니다. 수업을 넣은 뒤 「내역 검토」로 돌아오면 그 달 내역이 나옵니다.`);
 }
 onPaper('click', '[data-rvact]', b => {
   if (!rvRecOn()) return;
-  const { name, ym } = rvRec,
+  const { name, ym } = RV.rec,
     a = b.dataset.rvact;
   if (a === 'stat') rvToStat(name, ym);
   else if (a === 'les') rvToLessons(name, ym);
@@ -176,8 +179,8 @@ async function rvGo(k) {
     real = `${y}-${pad2(m)}`;
   if (!name) return;
   if (rvRecOn()) {
-    if (k === rvRec.ym) return;
-    rvRec = null;
+    if (k === RV.rec.ym) return;
+    RV.rec = null;
     if (k === real) return render(); // 기록 달 → 원래 검토하던 달로
   } else if (k === real) return;
   const { w, les, ex, sp } = rvData(name, k);
@@ -188,13 +191,13 @@ async function rvGo(k) {
     selLes.clear();
     saveWork();
     maybeApplyInternal();
-    rvYearOff = 0;
+    RV.yearOff = 0;
     render();
     showMsg(`「${name}」 ${ymText(k)} 수업으로 검토합니다.`);
   };
   if (srcInternal && les.length) return toMan();
   if (ex) {
-    rvYearOff = 0;
+    RV.yearOff = 0;
     await draftOpen(ex.id);
     render();
     showMsg(`「${name}」 ${ymText(k)} 엑셀 파일(${ex.fname})로 검토합니다.`);
@@ -203,7 +206,7 @@ async function rvGo(k) {
   if (les.length) return toMan();
   if (sp) {
     // 처리 현황 기록만 있는 달: 넘어가지 않고 이 자리에서
-    rvRec = { key: `${biz}|${name}`, name, ym: k };
+    RV.rec = { key: `${biz}|${name}`, name, ym: k };
     render();
     return;
   }
@@ -219,7 +222,7 @@ $('rvMonths').addEventListener('click', e => {
     return;
   }
   if (b.dataset.rvy) {
-    rvYearOff += +b.dataset.rvy;
+    RV.yearOff += +b.dataset.rvy;
     rvMonths();
     return;
   }

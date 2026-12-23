@@ -6,21 +6,20 @@
 $('paper').addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'stYm') {
-    statYm = t.value;
-    statOpen = '';
+    STAT.ym = t.value;
     render();
     return;
   }
   if (mode !== 'stat') return;
-  if (t.dataset.mvr !== undefined && statMove) {
+  if (t.dataset.mvr !== undefined && STAT.move) {
     const i = +t.dataset.mvr;
-    if (t.checked) statMove.sel.add(i);
-    else statMove.sel.delete(i);
+    if (t.checked) STAT.move.sel.add(i);
+    else STAT.move.sel.delete(i);
     render();
     return;
   }
-  if (t.dataset.mvt && statMove) {
-    statMove.to = t.value;
+  if (t.dataset.mvt && STAT.move) {
+    STAT.move.to = t.value;
     render();
     if (t.value === '__new__') {
       const x = document.querySelector('[data-mvnew]');
@@ -28,18 +27,18 @@ $('paper').addEventListener('change', async e => {
     }
     return;
   }
-  if (t.dataset.mvnew && statMove) {
-    statMove.nw = t.value;
+  if (t.dataset.mvnew && STAT.move) {
+    STAT.move.nw = t.value;
     return;
   }
   if (t.dataset.bdate !== undefined) {
-    statPayDate[t.dataset.bdate] = t.value;
+    STAT.payDate[t.dataset.bdate] = t.value;
     return;
   }
   if (t.dataset.rowkind !== undefined) {
     // 대표 지출일과 다른 날 지출한 사람: 재지급 / 정상(추가 지급)
     const H = await histLoad(),
-      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', statOpen || statYm)];
+      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', STAT.ym)];
     const sp = og && og.specs[t.dataset.rowkind],
       r = sp && sp.rows[+t.dataset.ri];
     if (!r) return;
@@ -56,7 +55,7 @@ $('paper').addEventListener('change', async e => {
   }
   if (t.dataset.rowpay !== undefined) {
     const H = await histLoad(),
-      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', statOpen || statYm)];
+      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', STAT.ym)];
     const gk = t.dataset.rowpay,
       sp = og && og.specs[gk],
       r = sp && sp.rows[+t.dataset.ri];
@@ -64,7 +63,7 @@ $('paper').addEventListener('change', async e => {
     specPaySync(sp);
     const pl0 = rowPlan(sp, r);
     r.paid = t.checked;
-    r.payDate = t.checked ? pl0 || statPayDate[gk] || bkDay() : '';
+    r.payDate = t.checked ? pl0 || STAT.payDate[gk] || bkDay() : '';
     specPaySync(sp);
     await histSave();
     render();
@@ -72,23 +71,23 @@ $('paper').addEventListener('change', async e => {
 });
 onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   if (t.dataset.kpi !== undefined) {
-    statKpiOpen = !t.dataset.kpi || statKpiOpen === t.dataset.kpi ? '' : t.dataset.kpi;
+    STAT.kpiOpen = !t.dataset.kpi || STAT.kpiOpen === t.dataset.kpi ? '' : t.dataset.kpi;
     render();
     return;
   }
   if (t.dataset.mvg !== undefined) {
-    statMove = { gk: t.dataset.mvg, sel: new Set(t.dataset.mvi.split(',').filter(Boolean).map(Number)), to: (statMove && statMove.to) || '' };
-    statOpenG.add(t.dataset.mvg);
+    STAT.move = { gk: t.dataset.mvg, sel: new Set(t.dataset.mvi.split(',').filter(Boolean).map(Number)), to: (STAT.move && STAT.move.to) || '' };
+    STAT.openG.add(t.dataset.mvg);
     render();
     return;
   }
   if (t.dataset.mvstart !== undefined) {
-    statMove = { gk: t.dataset.mvstart, sel: new Set(), to: '' };
+    STAT.move = { gk: t.dataset.mvstart, sel: new Set(), to: '' };
     render();
     return;
   }
   if (t.dataset.mvcancel) {
-    statMove = null;
+    STAT.move = null;
     render();
     return;
   }
@@ -96,25 +95,20 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     statMoveGo(t);
     return;
   }
-  if (t.dataset.tab) {
-    statTab = t.dataset.tab;
-    render();
-    return;
-  }
   if (t.dataset.dedv) {
-    statDedView = t.dataset.dedv;
-    lsSet('statDedView', statDedView);
+    STAT.dedView = t.dataset.dedv;
+    lsSet('statDedView', STAT.dedView);
     render();
     return;
   }
   if (t.dataset.sm) {
-    statYm = t.dataset.sm;
+    STAT.ym = t.dataset.sm;
     render();
     return;
   }
   if (t.dataset.smy) {
-    const y = +statYm.slice(0, 4) + +t.dataset.smy;
-    statYm = `${y}-${statYm.slice(5)}`;
+    const y = +STAT.ym.slice(0, 4) + +t.dataset.smy;
+    STAT.ym = `${y}-${STAT.ym.slice(5)}`;
     render();
     return;
   }
@@ -124,7 +118,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   }
   const H = await histLoad(),
     part = isFee() ? 'fee' : 'lec',
-    openYm = statOpen || statYm,
+    openYm = STAT.ym,
     og = H.groups[histKey(biz, part, openYm)];
   if (t.dataset.do) {
     statDo(t.dataset.dg || '', t.dataset.do);
@@ -135,9 +129,9 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     const gk = t.dataset.dg || '',
       st = t.dataset.ds,
       nm = (statSteps().find(x => x[0] === t.dataset.ds) || [])[1] || '',
-      g0 = H.groups[histKey(biz, part, statYm)];
+      g0 = H.groups[histKey(biz, part, STAT.ym)];
     if (!g0) return;
-    const lab = `${ymText(statYm)} 「${gianLabel(gk)}」 · ${nm}`,
+    const lab = `${ymText(STAT.ym)} 「${gianLabel(gk)}」 · ${nm}`,
       off = !!t.dataset.dv;
     if (
       !confirm(
@@ -169,9 +163,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     return;
   }
   if (t.dataset.open) {
-    statYm = t.dataset.open;
-    statOpen = '';
-    statTab = 'month';
+    STAT.ym = t.dataset.open;
     render();
     return;
   }
@@ -185,7 +177,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     const un = sp.rows.filter(r => !rowPaid(sp, r));
     if (t.dataset.planall !== undefined) {
       const pl = specPlan(sp),
-        d = statPayDate[gk] || (pl && pl.d) || bkDay();
+        d = STAT.payDate[gk] || (pl && pl.d) || bkDay();
       if (!confirm(`${gianLabel(gk)}: 미지출 ${un.length}명의 지출 예정일을 ${dText(d)}(으)로 지정할까요?\n(지출 처리는 하지 않습니다)`)) return;
       busyBtn(t);
       un.forEach(r => {
@@ -240,7 +232,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     specPaySync(sp);
     if (t.dataset.payall !== undefined) {
       const pl = specPlan(sp),
-        d = statPayDate[gk] || (pl && pl.d) || bkDay(),
+        d = STAT.payDate[gk] || (pl && pl.d) || bkDay(),
         n = sp.rows.filter(r => !r.paid).length;
       if (!confirm(`${gianLabel(gk)}: 미지출 ${n}명을 ${dText(d)} 지출로 표시할까요?`)) return;
       busyBtn(t);
@@ -302,7 +294,6 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
       return;
     for (const f of og.files) await idb.del('hf:' + f.id).catch(() => {});
     delete H.groups[histKey(biz, part, openYm)];
-    statOpen = '';
     await histSave();
     render();
     return;
@@ -405,10 +396,10 @@ async function feeSpecSave(g) {
 
 // 「진행」 표의 [하기] · [이어서 하기]: 그 기안 · 그 달 자료를 열고 그 단계 화면으로. 자료가 이 PC에 없으면(기록만 있는 달) 왜 못 여는지 알림
 async function statDo(gk, step) {
-  const ym = statYm,
+  const ym = STAT.ym,
     name = (statSteps().find(x => x[0] === step) || [])[1] || '',
     go = () => {
-      rvRec = null;
+      RV.rec = null;
       rvMode(step);
       showMsg(`「${gianLabel(gk)}」 ${ymText(ym)} · ${name} 화면입니다.`);
     };

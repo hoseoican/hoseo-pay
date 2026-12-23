@@ -4,13 +4,12 @@
    ===================================================================== */
 /* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료 집계는 합산 후 원단위 절삭(insOf), 처리 현황 명세는 기안별(specView) ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
-var insXSel = lsJson('insXSel');
-var insXCache = {},
-  insXBusy = '';
+// 상태: sel 고른 기안(이 PC에 기억) · cache 읽어 둔 다른 기안 자료 · busy 읽는 중인 묶음 · lastMode 마지막으로 그린 화면 · open 목록 펼침
+const INSX = { sel: lsJson('insXSel'), cache: {}, busy: '', lastMode: '', open: false };
 function insXKey() {
   try {
     const { y, m } = curYM(),
-      ym = rvRecOn() ? rvRec.ym : `${y}-${pad2(m)}`;
+      ym = rvRecOn() ? RV.rec.ym : `${y}-${pad2(m)}`;
     return `${biz}|${ym}|${gianCurName() || ''}`;
   } catch (e) {
     return '';
@@ -90,18 +89,18 @@ async function insGianLoad(b, ym, nm) {
     return { name: nm, src: '', amt, extra, les: [] };
   }
 }
-// 같은 달 다른 기안들을 읽어 insXCache[key]에(「다른 기안 강사료 합산」 목록과 보험료 집계 묶음이 함께 씀)
+// 같은 달 다른 기안들을 읽어 INSX.cache[key]에(「다른 기안 강사료 합산」 목록과 보험료 집계 묶음이 함께 씀)
 async function insXLoad(key) {
-  if (insXCache[key] || insXBusy === key) return;
-  insXBusy = key;
+  if (INSX.cache[key] || INSX.busy === key) return;
+  INSX.busy = key;
   const [b, ym, cur] = key.split('|'),
     out = [];
   for (const nm of await insGianNames(b, ym, cur)) {
     const g = await insGianLoad(b, ym, nm);
     if (g.amt.size) out.push({ ...g, byKey: insByKey(g.amt) });
   }
-  insXCache[key] = out;
-  insXBusy = '';
+  INSX.cache[key] = out;
+  INSX.busy = '';
   render(); // 지급 청구 화면도 합산 금액으로 다시 그림
 }
 // 같은 사람 열쇠(sameName) → 금액(한 기안 안에서 겉보기 같은 이름은 더함)
@@ -114,8 +113,8 @@ function insByKey(amt) {
 function insXApply(people, gname) {
   if (!insXAvail()) return;
   const key = insXKey(),
-    sel = insXSel[key] || [],
-    list = insXCache[key];
+    sel = INSX.sel[key] || [],
+    list = INSX.cache[key];
   if (!sel.length || !list) return;
   people.forEach(p => {
     const k = sameName(p.name);
@@ -130,8 +129,6 @@ function insXApply(people, gname) {
       });
   });
 }
-var insXLastMode = '',
-  insXOpen = false; // 목록 펼침
 const insXModes = ['info', 'days', 'ins', 'acq']; // 목록이 보이는 화면: 강사 인적사항·월별 출강 내역·보험료 집계·취득신고
 // 목록 안내(ⓘ)
 const insXTip = `<span class="hint tip" tabindex="0">고른 기안과 같은 강사는 한 달 합산 지급<i class="ti">i</i><span class="tipbody"><b>여기서 고른 기안만 합칩니다.</b> 고르지 않으면 모든 화면과 저장 파일에 이 기안 내용만 나옵니다.<br>기안을 고르면 그 기안에도 있는 같은 강사의 한 달 치를 합쳐 한 번에 지급합니다(보험료를 합산 금액으로 계산해야 10원 단위 차이가 나지 않음). 고르면 상대 기안에도 같이 골라지고, 풀면 같이 풀립니다. 각 기안의 수업·금액은 고치지 않습니다.<br><b>강사 인적사항</b>: 같은 강사의 청구액·취득신고 = 한 달 합산(줄 아래 기안별 금액). 대량청구·지급신청서·인력 등록도 합산 금액.<br><b>지급</b>: 먼저 지급 청구를 저장한 기안에서 합산 지급, 나중 기안의 지급 파일에서는 그 강사가 빠집니다(증빙은 합산 그대로). 처리 현황에는 기안별 몫으로 나눠 기록(공제 합 = 실제 공제). 상대 기안에 따로 지급한 기록이 있으면 합치지 않습니다.<br><b>월별 출강 내역·취득신고</b>: 고른 기안의 같은 강사 수업을 목록 안(그 강사 줄 아래)에 넣고 합계에 포함.<br><b>보험료 집계</b>: 합산 후 원단위 절삭 + 이름 아래 기안별 세부내역. <b>개인별 현황표</b>: 고른 기안 강사까지 모두.<br>이름은 띄어쓰기·보이지 않는 글자 차이를 무시하고 비교합니다. 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다.</span></span>`;
@@ -141,8 +138,8 @@ function insXDraw() {
   if (!el) return;
   if (!printing) {
     // 이 화면들에 들어올 때마다 다른 기안 자료를 새로 읽음(지급 청구 등이 안에서 인적사항을 그릴 때(printing)는 그대로)
-    if (insXModes.includes(mode) && !insXModes.includes(insXLastMode)) insXCache = {};
-    insXLastMode = mode;
+    if (insXModes.includes(mode) && !insXModes.includes(INSX.lastMode)) INSX.cache = {};
+    INSX.lastMode = mode;
   }
   const show = insXModes.includes(mode) && !printing && insXAvail();
   el.hidden = !show;
@@ -151,12 +148,12 @@ function insXDraw() {
     return;
   }
   const key = insXKey(),
-    list = insXCache[key],
-    sel = insXSel[key] || [],
+    list = INSX.cache[key],
+    sel = INSX.sel[key] || [],
     [, ym] = key.split('|');
-  // 한 줄 요약(제목 · 안내 · 고른 기안) + [고르기]를 누르면 목록이 펼쳐짐(insXOpen — 화면을 다시 열면 접힘)
+  // 한 줄 요약(제목 · 안내 · 고른 기안) + [고르기]를 누르면 목록이 펼쳐짐(INSX.open — 화면을 다시 열면 접힘)
   const head = (note, pick) =>
-    `<div class="ix-h"><b>다른 기안 강사료 합산</b>${pick ? insXTip : ''}<span class="ix-sum" title="${eAttr(String(note).replace(/<[^>]+>/g, ''))}">${note}</span>${pick ? `<button type="button" class="ghost sm ix-tg" data-ixopen="1" aria-expanded="${insXOpen}" aria-controls="ixList">${insXOpen ? '접기' : '고르기'}</button>` : ''}</div>`;
+    `<div class="ix-h"><b>다른 기안 강사료 합산</b>${pick ? insXTip : ''}<span class="ix-sum" title="${eAttr(String(note).replace(/<[^>]+>/g, ''))}">${note}</span>${pick ? `<button type="button" class="ghost sm ix-tg" data-ixopen="1" aria-expanded="${INSX.open}" aria-controls="ixList">${INSX.open ? '접기' : '고르기'}</button>` : ''}</div>`;
   if (!list) {
     el.innerHTML = head('같은 달 다른 기안을 찾는 중…');
     insXLoad(key);
@@ -181,7 +178,7 @@ function insXDraw() {
         : `<b class="ix-ov">${on.length}개 선택</b> ${esc(on.map(o => o.name).join(', '))}`;
   el.innerHTML =
     head(`${ymText(ym)} · ${state}`, true) +
-    `<div class="ix-l" id="ixList"${insXOpen ? '' : ' hidden'}>${list
+    `<div class="ix-l" id="ixList"${INSX.open ? '' : ' hidden'}>${list
       .map(o => {
         const ov = [...o.byKey.keys()].filter(k => mine.has(k)).length;
         return `<label><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) ? ' checked' : ''}>${esc(o.name)}<span class="ix-src">강사 ${o.amt.size}명</span>${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : ''}<span class="ix-src">${esc(o.src)}</span></label>`;
@@ -194,17 +191,17 @@ function insXDraw() {
 function insXSetSel(names) {
   const key = insXKey(),
     [b, ym, cur] = key.split('|'),
-    old = insXSel[key] || [];
+    old = INSX.sel[key] || [];
   const mate = (g, on) => {
     const k = `${b}|${ym}|${g}`,
-      s = new Set(insXSel[k] || []);
+      s = new Set(INSX.sel[k] || []);
     on ? s.add(cur) : s.delete(cur);
-    insXSel[k] = [...s];
+    INSX.sel[k] = [...s];
   };
   names.filter(g => !old.includes(g)).forEach(g => mate(g, true));
   old.filter(g => !names.includes(g)).forEach(g => mate(g, false));
-  insXSel[key] = names;
-  lsSet('insXSel', JSON.stringify(insXSel));
+  INSX.sel[key] = names;
+  lsSet('insXSel', JSON.stringify(INSX.sel));
   render();
   const n = insXPicked().length,
     merged = n ? (getInsGroups().groups || []).flatMap(g => g.people).filter(p => p.from.length > 1).length : 0;
@@ -217,7 +214,7 @@ function insXSetSel(names) {
 $('insX').addEventListener('change', e => {
   const x = e.target.closest('[data-ix]');
   if (!x) return;
-  const cur = new Set(insXSel[insXKey()] || []);
+  const cur = new Set(INSX.sel[insXKey()] || []);
   if (
     !x.checked &&
     !confirm(
@@ -233,7 +230,7 @@ $('insX').addEventListener('change', e => {
 });
 $('insX').addEventListener('click', e => {
   if (e.target.closest('[data-ixopen]')) {
-    insXOpen = !insXOpen;
+    INSX.open = !INSX.open;
     insXDraw();
     const tg = $('insX').querySelector('[data-ixopen]');
     if (tg) tg.focus();
@@ -241,7 +238,7 @@ $('insX').addEventListener('click', e => {
   }
   const btn = e.target.closest('[data-ixall]');
   if (!btn) return;
-  const list = insXCache[insXKey()] || [];
+  const list = INSX.cache[insXKey()] || [];
   if (btn.dataset.ixall === '1') return insXSetSel(list.map(o => o.name));
   const n = insXPicked().length;
   if (!n) return;

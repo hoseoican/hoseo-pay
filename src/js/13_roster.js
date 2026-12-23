@@ -1,8 +1,7 @@
 /* --- 강사 명부: 이 기안 명부 / 전체 명부(지금 사업 구분의 모든 수기 기안을 한 사람당 한 줄로) ---
    기안끼리는 따로 둠: 「이 기안 명부」에서 고치면 그 기안만. 「전체 명부」에서 고치면 그 강사가 든 모든 기안에 함께 반영 */
-var rosView = 'cur',
-  rosQ = '',
-  rosSel = '';
+// 화면 상태: view 보는 명부(cur 이 기안 명부 · all 전체 명부) · q 전체 명부에서 찾는 글 · sel 전체 명부에서 고른 강사(사람 열쇠)
+const ROS = { view: 'cur', q: '', sel: '' };
 function raRender(el) {
   const pos = el.selectionStart;
   render();
@@ -14,7 +13,7 @@ function raRender(el) {
 }
 document.addEventListener('compositionend', e => {
   if (e.target && e.target.id === 'raQ') {
-    rosQ = e.target.value;
+    ROS.q = e.target.value;
     raRender(e.target);
   }
 });
@@ -318,8 +317,8 @@ onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="
     return;
   }
   if (t.dataset.rosv) {
-    rosView = t.dataset.rosv;
-    rosSel = '';
+    ROS.view = t.dataset.rosv;
+    ROS.sel = '';
     render();
     return;
   }
@@ -332,18 +331,18 @@ onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="
     return;
   }
   if (t.dataset.rclose) {
-    rosSel = '';
+    ROS.sel = '';
     render();
     return;
   }
   if (t.dataset.rall) {
-    rosSel = rosSel === t.dataset.rall ? '' : t.dataset.rall;
+    ROS.sel = ROS.sel === t.dataset.rall ? '' : t.dataset.rall;
     render();
   }
 });
 $('paper').addEventListener('input', e => {
   if (e.target.id === 'raQ') {
-    rosQ = e.target.value;
+    ROS.q = e.target.value;
     if (e.isComposing) return;
     raRender(e.target);
   } // 한글 조합 중에는 다시 그리지 않음(자모가 따로 들어가는 문제) → 조합이 끝나면 그림

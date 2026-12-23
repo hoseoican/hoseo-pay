@@ -371,7 +371,6 @@ function copySpecTo(src) {
     }
   });
   work.lessons[work.ym] = rows;
-  tlSel = '';
   saveWork();
   render();
   $('msg').textContent = `${sy}년 ${sm}월 기록에서 수업 ${rows.length}건을 복사했습니다 — 일자·시간을 입력하세요.`;

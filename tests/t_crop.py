@@ -20,7 +20,7 @@ try:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1366, 'height': 768}); route(ctx); pg = ctx.new_page(); errs = []; dlg = []; ok = [True]
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda x: (dlg.append(x.message), x.accept() if ok[0] else x.dismiss()))
     pg.goto('http://localhost:8824/index.html'); pg.wait_for_timeout(1500)
-    pg.evaluate("""()=>{ localStorage.setItem('biz','nb'); setMode('edit'); work.roster = ['홍길동','김철수'].map((name, i) => ({ name, jumin: '900101-123456' + i, tel: '010-0000-000' + i, bank: '국민', acct: '111-222-33' + i, addr: '가상시 1' })); rosView='cur'; editView='ros'; saveWork(); render(); }"""); pg.wait_for_timeout(500)
+    pg.evaluate("""()=>{ localStorage.setItem('biz','nb'); setMode('edit'); work.roster = ['홍길동','김철수'].map((name, i) => ({ name, jumin: '900101-123456' + i, tel: '010-0000-000' + i, bank: '국민', acct: '111-222-33' + i, addr: '가상시 1' })); ROS.view='cur'; editView='ros'; saveWork(); render(); }"""); pg.wait_for_timeout(500)
     def drag(files, sel):  # files: [(이름, 형식, base64)]
         pg.evaluate("""(L)=>{ window._dt = new DataTransfer(); L.forEach(([n, t, b]) => _dt.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n, { type: t }))); document.querySelector('#paper').dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: _dt })); }""", files)
         pg.evaluate("(s)=>document.querySelector(s).dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: _dt }))", sel)

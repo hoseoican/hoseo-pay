@@ -22,7 +22,7 @@ try:
     print('수기 기안:', pg.evaluate("wsetNow().name"))
     print('기록:', pg.evaluate("Object.fromEntries(Object.entries(HIST.groups).map(([k,g])=>[k,{specs:Object.keys(g.specs),files:(g.files||[]).map(f=>f.gian),done:Object.keys(g.done||{})}]))"))
     print('기간/별칭:', pg.evaluate("[HIST.period, HIST.alias]"))
-    pg.evaluate("statYm='2026-05'; setMode('stat'); render()"); pg.wait_for_timeout(900)
+    pg.evaluate("STAT.ym='2026-05'; setMode('stat'); render()"); pg.wait_for_timeout(900)
     print('처리 현황 5월:', pg.evaluate("[...document.querySelectorAll('.st-grid tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim()).join(' | '))"))
     pg.evaluate("setMode('edit'); render()"); pg.wait_for_timeout(500)
     print("화면:", pg.evaluate("[mode, typeof editView!=\"undefined\"?editView:\"-\", !!document.querySelector(\"#edMonths .tl-strip\"), (document.querySelector(\"#tlBox\")||{}).innerText?.slice(0,80)]"))

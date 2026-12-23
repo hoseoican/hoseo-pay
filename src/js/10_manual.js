@@ -392,9 +392,9 @@ function renderEdit() {
       <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
     </table><div class="eadd"><button type="button" data-act="addLes">수업 추가</button></div></div>
     </div><div id="eRos"${editView === 'ros' ? '' : ' hidden'}>
-    <div class="ra-seg"><button type="button" data-rosv="cur" class="${rosView === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${rosView === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
-    ${rosView === 'all' ? `<div id="rosAll">${poolHtml()}</div>` : ''}
-    <div id="rosCur"${rosView === 'all' ? ' hidden' : ''}>
+    <div class="ra-seg"><button type="button" data-rosv="cur" class="${ROS.view === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${ROS.view === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
+    ${ROS.view === 'all' ? `<div id="rosAll">${poolHtml()}</div>` : ''}
+    <div id="rosCur"${ROS.view === 'all' ? ' hidden' : ''}>
     <div class="eh-line"><h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
     <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.<br><b>강사 카드 넣기(PDF)</b>: 강사 카드 PDF(여러 장 가능, 화면에 끌어다 놓아도 됨)에서 개인식별번호·소속·연락처·은행·계좌·주소·서명을 읽어 명부에 넣습니다. 같은 이름의 기안(기본 「○월 집합교육」)이 없으면 수업 없이 명부만 든 새 기안을 만듭니다. 서명은 개인별 지급신청서(한글)의 「(인)」 자리에 들어갑니다.<br>사진에 손글씨로 적은 카드(아이폰 PDF 등)는 글자를 읽을 수 없어, 확인 창에서 카드 그림을 크게 보며 직접 입력합니다(이름·구분·강좌는 파일 이름에서, 서명은 손글씨에서 자동). 읽은 카드도 「고치기」로 값을 고칠 수 있습니다.<br><b>서명</b> 칸을 누르면 서명을 마우스·터치·펜으로 그리거나, 그림 파일을 넣거나, 지울 수 있습니다.</span></span>
     <span class="eh-drop">서명 · 통장 사본 그림은 그 강사의 칸에, 강사 카드(PDF)는 화면에 끌어다 놓으세요 · 줄 왼쪽을 체크하면 일괄 변경</span>
@@ -819,7 +819,6 @@ function copyMonthTo(src) {
     return out.join(',');
   };
   work.lessons[work.ym] = les.map(L => ({ ...L, dates: conv(L.dates), sDates: exactName(L.sDates) ? conv(L.sDates) : '', stale: true }));
-  tlSel = '';
   saveWork();
   render();
   $('msg').textContent =

@@ -12,7 +12,7 @@ try:
     pg.on('dialog', lambda d: (DLG['asked'].append(d.message[:24]), d.accept() if DLG['ok'] else d.dismiss()))
     pg.goto('http://localhost:8790/index.html'); pg.wait_for_timeout(1500)
     # 지금 기안 「나 집합형」(김가 주 · 박나 보조) / 다른 수기 기안 「가 초등학교 2학기」(김가 주 · 이다 보조) / 기록만 「다 천안월봉」(최라 보조강사) / 보험료 제외 기안 「라 제외」
-    pg.evaluate("""async()=>{ localStorage.removeItem('insXSel'); insXSel={}; localStorage.removeItem('insPs'); setMode('edit'); render(); await new Promise(r=>setTimeout(r,300));
+    pg.evaluate("""async()=>{ localStorage.removeItem('insXSel'); INSX.sel={}; localStorage.removeItem('insPs'); setMode('edit'); render(); await new Promise(r=>setTimeout(r,300));
       const L=(n,s,d)=>({name:n,school:'가',program:'코딩',dates:d,time:'13:00~15:00',amt:'40,000',per:'2',...(s?{sName:s,sAmt:'20,000'}:{})});
       const w=wsetNow(); w.name='나 집합형'; work.proj=w.name; work.mainLabel='주강사';
       work.roster=[{name:'김가',jumin:'9001011234567'},{name:'박나',jumin:'8505052345678'}]; work.lessons={'2026-11':[L('김가','박나','2, 9, 16, 23, 30')]}; work.ym='2026-11'; saveWork();
@@ -27,7 +27,7 @@ try:
     pg.click('#navReview'); pg.wait_for_timeout(500); pg.click('#revFlow [data-rev="info"]'); pg.wait_for_timeout(900)
     pg.click('#insX [data-ixopen]'); pg.wait_for_timeout(200)   # 목록은 [고르기]로 펼침
     pg.check(f'#insX [data-ix="{B}"]'); pg.wait_for_timeout(700)
-    print('서로 고름:', pg.evaluate(f"(insXSel[insXKey().replace('{A}','{B}')]||[]).join()"))
+    print('서로 고름:', pg.evaluate(f"(INSX.sel[insXKey().replace('{A}','{B}')]||[]).join()"))
     INFO = "[...document.querySelectorAll('#paper table.m-info tbody tr:not(.sum):not(.xg-note)')].map(t=>[...t.children].filter(c=>!c.classList.contains('chk')).map(c=>c.innerText.trim())).map(c=>c[1]+' '+c[6]+'/'+c[7])"
     print('A 인적사항:', pg.evaluate(INFO), '|', pg.inner_text('#paper tr.xg-note').strip())
     print('  합계 줄:', pg.inner_text('#paper tr.sum').replace('\t',' ').strip())
@@ -53,7 +53,7 @@ try:
     pg.evaluate(f"(async()=>{{const g=HIST.groups[histKey(biz,'lec','2026-11')]; const r=g.specs['{A}'].rows.find(r=>r.name==='김가'); r.paid=true; r.payDate='2026-12-20'; specPaySync(g.specs['{A}']); await histSave();}})()"); pg.wait_for_timeout(300)
     print('지출 표시 따라감:', pg.evaluate(REC)[1])
     # 처리 현황 표시
-    pg.evaluate(f"statYm='2026-11'; statOpenG.add('{A}'); statOpenG.add('{B}'); setMode('stat'); render();"); pg.wait_for_timeout(900)
+    pg.evaluate(f"STAT.ym='2026-11'; STAT.openG.add('{A}'); STAT.openG.add('{B}'); setMode('stat'); render();"); pg.wait_for_timeout(900)
     print('처리 현황 표시:', pg.evaluate("[...document.querySelectorAll('.st-joint')].map(e=>e.innerText+'('+e.title.slice(0,30)+'…)')"))
     # 따로 지출 완료한 기록은 합치지 않음: 천안월봉 박 나 줄을 지출 완료로 → A에서 천안월봉을 골라도 박나는 합치지 않음
     pg.evaluate("(async()=>{const g=HIST.groups[histKey(biz,'lec','2026-11')]; const sp=g.specs['다 천안월봉']; sp.rows.find(r=>r.name==='박 나').paid=true; specPaySync(sp); await histSave();})()")
@@ -68,6 +68,6 @@ try:
     print('해제 취소:', DLG['asked'], pg.is_checked(f'#insX [data-ix="{B}"]'))
     DLG['ok'] = True
     pg.uncheck(f'#insX [data-ix="{B}"]'); pg.wait_for_timeout(700)
-    print('해제(서로):', pg.evaluate(f"(insXSel[insXKey().replace('{A}','{B}')]||[]).join()") or '(없음)', '| A 인적사항:', pg.evaluate(INFO))
+    print('해제(서로):', pg.evaluate(f"(INSX.sel[insXKey().replace('{A}','{B}')]||[]).join()") or '(없음)', '| A 인적사항:', pg.evaluate(INFO))
     print('errors', errs); b.close()
 finally: srv.kill()

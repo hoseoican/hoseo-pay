@@ -1,8 +1,8 @@
 /* =====================================================================
    「다른 기안 강사료 합산」에서 고른 기안 → 개인별 현황표 묶음
-   - 고르는 곳: 보험료 집계 위 「다른 기안 강사료 합산」 목록(insXDraw, 고른 것 insXSel[기안·달])
+   - 고르는 곳: 보험료 집계 위 「다른 기안 강사료 합산」 목록(insXDraw, 고른 것 INSX.sel[기안·달])
    - 보험료 집계 화면·산출서는 이 기안만(getInsGroups: 고른 기안에 같은 강사가 있으면 합산 + 기안별 세부내역 insXApply)
-   - 개인별 현황표(insPsGroups)는 지금 기안(insCurGroup) + 고른 기안(insXCache ← insGianLoad)을 기안별 묶음으로
+   - 개인별 현황표(insPsGroups)는 지금 기안(insCurGroup) + 고른 기안(INSX.cache ← insGianLoad)을 기안별 묶음으로
      여러 기안에 나온 강사는 한 줄로 합쳐 합산 후 원단위 절삭(insMergeGroups — 같은 사람은 sameName으로 비교)
    - 묶음 순서: 일부만 고르면 지금 기안이 맨 앞 + 고른 기안 이름 순
                모두 고르면 「이 달 전체 기안」: 모든 묶음을 기안 이름 순(어느 기안을 열어도 연번·파일이 같게)
@@ -13,16 +13,16 @@ const insAllYm = () => insXKey().split('|')[1]; // 'YYYY-MM'
 function insXPicked() {
   if (!insXAvail()) return [];
   const key = insXKey(),
-    sel = insXSel[key] || [];
+    sel = INSX.sel[key] || [];
   if (!sel.length) return [];
-  if (!insXCache[key]) insXLoad(key);
-  return (insXCache[key] || []).filter(o => sel.includes(o.name));
+  if (!INSX.cache[key]) insXLoad(key);
+  return (INSX.cache[key] || []).filter(o => sel.includes(o.name));
 }
 const insSelOn = () => insXPicked().length > 0;
 // 모두 고름 = 이 달 전체 기안
 const insAllOn = () => {
   const n = insXPicked().length;
-  return n > 0 && n === (insXCache[insXKey()] || []).length;
+  return n > 0 && n === (INSX.cache[insXKey()] || []).length;
 };
 function insSelGroups() {
   const all = insAllOn(),

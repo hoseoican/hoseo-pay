@@ -12,7 +12,7 @@ try:
     pg.on('dialog', lambda d: (DLG['asked'].append(d.message[:22]), d.accept() if DLG['ok'] else d.dismiss()))
     pg.goto('http://localhost:8788/index.html'); pg.wait_for_timeout(1500)
     # 지금 기안 「나 집합형」(김가 주 · 박나 보조) / 다른 수기 기안 「가 초등학교 2학기」(김가 주 · 이다 보조) / 기록만 「다 천안월봉」(최라 보조강사) / 보험료 제외 기안 「라 제외」
-    pg.evaluate("""async()=>{ localStorage.removeItem('insXSel'); insXSel={}; localStorage.removeItem('insPs'); setMode('edit'); render(); await new Promise(r=>setTimeout(r,300));
+    pg.evaluate("""async()=>{ localStorage.removeItem('insXSel'); INSX.sel={}; localStorage.removeItem('insPs'); setMode('edit'); render(); await new Promise(r=>setTimeout(r,300));
       const L=(n,s,d)=>({name:n,school:'가',program:'코딩',dates:d,time:'13:00~15:00',amt:'40,000',per:'2',...(s?{sName:s,sAmt:'20,000'}:{})});
       const w=wsetNow(); w.name='나 집합형'; work.proj=w.name; work.mainLabel='주강사';
       work.roster=[{name:'김가',jumin:'9001011234567'},{name:'박나',jumin:'8505052345678'}]; work.lessons={'2026-11':[L('김가','박나','2, 9, 16, 23, 30')]}; work.ym='2026-11'; saveWork();

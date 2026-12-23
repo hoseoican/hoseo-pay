@@ -26,7 +26,7 @@ function ledgerTable(sp, KN, ga, gk) {
     g.rows.push(y);
   });
   const cols = 9 + (ins ? 2 : 0);
-  const mv = statMove && gk !== undefined && statMove.gk === gk ? statMove : null;
+  const mv = STAT.move && gk !== undefined && STAT.move.gk === gk ? STAT.move : null;
   const line = (y, i) =>
     `<tr${mv && mv.sel.has(r.indexOf(y)) ? ' class="st-mvon"' : ''}><td>${mv ? `<input type="checkbox" data-mvr="${r.indexOf(y)}"${mv.sel.has(r.indexOf(y)) ? ' checked' : ''}> ` : ''}${i + 1}</td><td>${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
   const sumRow = (A, label) =>

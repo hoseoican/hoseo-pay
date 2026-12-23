@@ -12,11 +12,11 @@ try:
       H.groups['nb|lec|2026-11']={biz:'nb',part:'lec',ym:'2026-11',files:[],specs:{
         '2학기':{at:'2026-11-30',rows:[row('박다',true,'2026-11-20'),row('김가',false,''),row('이나',false,'')]},
         '천안월봉':{src:'ledger',file:'x',at:'2026-11-30',rows:[row('최라',false,'2026-12-01'),row('정마',false,'2026-12-01')]}}};
-      await histSave(); statYm='2026-11'; setMode('stat'); render(); }"""); pg.wait_for_timeout(1000)
+      await histSave(); STAT.ym='2026-11'; setMode('stat'); render(); }"""); pg.wait_for_timeout(1000)
     pay=lambda: pg.evaluate("[...document.querySelectorAll('.st-grid tbody tr')].map(r=>r.cells[0].innerText.trim().split('\\n')[0]+' → '+r.cells[r.cells.length-1].innerText.trim().replace(/\\n/g,' '))")
     cell=lambda: pg.evaluate("document.querySelector('[data-sm=\"2026-11\"] .tl-s').innerText")
     print('처음:', pay(), '| 11월 칸:', cell())
-    pg.evaluate("statOpenG.add('2학기'); render()"); pg.wait_for_timeout(500)
+    pg.evaluate("STAT.openG.add('2학기'); render()"); pg.wait_for_timeout(500)
     pg.fill('input[data-bdate="2학기"]','2026-12-15'); pg.dispatch_event('input[data-bdate="2학기"]','change')
     pg.click('button[data-planall="2학기"]'); pg.wait_for_timeout(700)
     print('예정일 지정:', dl[-1]); print('  ', pay(), '| 11월 칸:', cell())

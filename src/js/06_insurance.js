@@ -459,7 +459,7 @@ async function exportIns() {
   // 파일 이름: 기록만 있는 달은 그 달·기안 이름으로 고정
   const rec = !insFiles.length && rvRecOn();
   const name = rec
-    ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)`
+    ? `${ymText(RV.rec.ym)} ${RV.rec.name} 보험료 산출 양식(처리 현황 기록)`
     : insFiles.length
       ? '보험료 산출 양식(취합)'
       : '보험료 산출 양식';

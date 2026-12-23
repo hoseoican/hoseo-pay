@@ -125,10 +125,10 @@ function insPsPeople(groups, opt) {
 function insPsGianDefault(bundle, saved) {
   if (saved[bundle]) return saved[bundle];
   const cur = !insFiles.length && typeof gianCurName === 'function' ? gianCurName() : '';
-  return cur && bundle === (rvRecOn() ? rvRec.name : singleGroupName()) ? cur : bundle;
+  return cur && bundle === (rvRecOn() ? RV.rec.name : singleGroupName()) ? cur : bundle;
 }
 function insPsYm() {
-  if (!insFiles.length && rvRecOn()) return { y: +rvRec.ym.slice(0, 4), m: +rvRec.ym.slice(5) };
+  if (!insFiles.length && rvRecOn()) return { y: +RV.rec.ym.slice(0, 4), m: +RV.rec.ym.slice(5) };
   return curYM();
 }
 

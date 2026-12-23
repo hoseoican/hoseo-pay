@@ -16,7 +16,7 @@ try:
     pg.set_input_files('#cardFile', [os.path.join(FIX, 'card_a.pdf'), os.path.join(FIX, 'card_c.pdf')])
     pg.wait_for_selector('#tmDlg.cardd[open]', timeout=30000); pg.click('#cdOk'); pg.wait_for_timeout(800)
     pg.evaluate("""()=>{ work.lessons['2026-11']=[{name:'홍길동',school:'가상학교',program:'[창의과학] 가나다 과학 교실',dates:'20, 21',time:'08:30~09:30',amt:'',per:'',sName:'김철수',sDates:'',sTime:'',sAmt:''}];
-      work.ym='2026-11'; saveWork(); rosView='cur'; editView='ros'; render(); }"""); pg.wait_for_timeout(500)
+      work.ym='2026-11'; saveWork(); ROS.view='cur'; editView='ros'; render(); }"""); pg.wait_for_timeout(500)
     # 같은 강사가 든 다른 기안(같은 사업)
     pg.evaluate("""()=>{ const r = work.roster.find(x=>x.name==='홍길동'); wsets.list.push({ id: 'tb2', biz: 'nb', name: '12월 다른 기안', work: { ym: '2026-12', mainLabel: '주강사', proj: '', roster: [{ ...r, sig: undefined }], lessons: {} }, state: null }); wsetsPersist(); poolRefresh(); render(); }""")
     pg.wait_for_timeout(300)
@@ -50,7 +50,7 @@ try:
     hong = next(v for k, v in res.items() if k.startswith('홍')); kim = next(v for k, v in res.items() if k.startswith('김'))
     assert hong[0] and hong[1] and hong[2] == 1 and hong[3] and not kim[0] and kim[2] == 0
     # 지우기(확인 창) → 두 기안 모두에서
-    pg.evaluate("()=>{ setMode('edit'); rosView='cur'; editView='ros'; render(); }"); pg.wait_for_timeout(400)
+    pg.evaluate("()=>{ setMode('edit'); ROS.view='cur'; editView='ros'; render(); }"); pg.wait_for_timeout(400)
     pg.evaluate(f"()=>document.querySelector('[data-act=bkEdit][data-i=\"{j}\"]').click()"); pg.wait_for_selector('#tmDlg.bkd[open]')
     pg.click('#bsDel'); pg.wait_for_timeout(500)
     s = pg.evaluate("[!!work.roster.find(x=>x.name==='홍길동').bk, !!wsets.list.find(w=>w.id==='tb2').work.roster[0].bk]"); print('지운 뒤:', s, '|', dlg[-1][:40]); assert s == [False, False]

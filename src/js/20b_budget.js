@@ -13,7 +13,7 @@ const bgUi = { open: true, months: new Set(), form: { g: '', n: '', f: '', t: ''
 
 /* --- 저장 --- */
 const bgPart = () => (isFee() ? 'fee' : 'lec');
-const bgBase = () => syOf(statYm || todayYm());
+const bgBase = () => syOf(STAT.ym || todayYm());
 function bgGet(H, part, base) {
   return (((H.budget || {})[biz] || {})[part] || {})[base] || null;
 }

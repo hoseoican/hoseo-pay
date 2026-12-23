@@ -15,5 +15,6 @@ python3 tests/run_all.py            # 모두
 python3 tests/t_paymenu.py          # 하나 (인수로 다른 폴더의 index.html 을 시험할 수도 있음)
 ```
 - 파일을 나누거나 문장을 옮기기만 한 뒤에는 `node tests/split_check.js 이전.html 이후.html [-v]`로 동작이 같은지 대조합니다(`npm i acorn@8` 필요 — 다른 시험 패키지와 한 줄에 함께 설치).
+- 흩어진 전역 값을 상태 객체로 묶을 때는 `node tests/state_check.js before|rename|same …`를 씁니다(쓰는 법은 파일 맨 위, 규칙은 README 「전역 값 규칙」). `acorn@8` · `eslint-scope@8` 필요 — 시험 패키지와 따로 다른 폴더에 깔고 `NODE_PATH=그 폴더/node_modules`로 가리켜도 됩니다. `state_groups.json`은 3단계에서 묶은 내용(옛 이름 → 객체.칸)입니다.
 - 시험이 만든 파일(엑셀·캡처)은 `tests/out/`에 생깁니다(저장소에 올리지 않음).
 - `fixtures/`의 파일은 시험용 가짜 자료입니다. **실제 개인정보가 든 파일로 만든 시험은 저장소에 넣지 않습니다.**

@@ -70,7 +70,7 @@ function chkShow(row, inp) {
 // 강사 명부에서 그 사람 줄로(수기 입력 자료)
 function chkToRoster(name) {
   editView = 'ros';
-  rosView = 'cur';
+  ROS.view = 'cur';
   lsSet('editView', editView);
   if (mode === 'edit') {
     modeChrome('edit');

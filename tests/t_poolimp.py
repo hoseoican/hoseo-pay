@@ -22,7 +22,7 @@ try:
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: (dlg.append(d.message), d.accept()))
     pg.goto('http://localhost:8814/index.html'); pg.wait_for_timeout(1500)
     pg.evaluate(SETUP); pg.wait_for_timeout(300)
-    pg.evaluate("()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); rosView='all'; editView='ros'; render(); }"); pg.wait_for_timeout(300)
+    pg.evaluate("()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); ROS.view='all'; editView='ros'; render(); }"); pg.wait_for_timeout(300)
     pg.set_input_files('#poolImpFile', x); pg.wait_for_selector('#tmDlg.pimpd[open]')
     pg.select_option('#piBiz', 'vac'); pg.wait_for_timeout(200)
     st = pg.evaluate("PIMP.rows.map(r => [r.x.name, r.st, r.fill, r.diff, r.on])"); print('처리:', st)

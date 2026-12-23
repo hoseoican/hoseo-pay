@@ -505,7 +505,7 @@ function rosDragOn(dt) {
       if (c.right + 100 > s.right) sc.scrollLeft += c.left - s.left - s.width / 2;
     }
   }
-  return `그 강사의 칸에 놓으세요${T.every(t => /pdf$/.test(t)) && rosView === 'cur' ? ' · 칸 밖에 놓으면 강사 카드(PDF)로 읽습니다' : ''}`;
+  return `그 강사의 칸에 놓으세요${T.every(t => /pdf$/.test(t)) && ROS.view === 'cur' ? ' · 칸 밖에 놓으면 강사 카드(PDF)로 읽습니다' : ''}`;
 }
 function rosDragOver(e) {
   const c = document.body.classList.contains('drag-ros') ? e.target.closest(DROP_CELL) : null;

@@ -29,7 +29,7 @@ try:
       H.groups[histKey(biz,'lec','2026-11')]={biz,part:'lec',ym:'2026-11',files:[],specs:{
         '집합':{at:'x',src:'ledger',file:'t.xlsx',rows:[{name:'가',amt:400000,it:32000,lt:3200,ins1:1700,ins2:0,net:363100,paid:false},{name:'라',amt:300000,it:24000,lt:2400,ins1:790,ins2:0,net:272810,paid:false}]},
         '아산':{at:'x',rows:[{name:'가',amt:240000,it:19200,lt:1920,ins1:630,ins2:0,net:218250,paid:true,payDate:'2026-12-01'}]}}};
-      await histSave(); statYm='2026-11'; statOpenG.add('집합'); statOpenG.add('아산'); setMode('stat'); render();}""")
+      await histSave(); STAT.ym='2026-11'; STAT.openG.add('집합'); STAT.openG.add('아산'); setMode('stat'); render();}""")
     pg.wait_for_timeout(800)
     v = pg.evaluate("""(()=>{const g=HIST.groups[histKey(biz,'lec','2026-11')];
       const a=specView(g,'집합',g.specs['집합']).rows, s=specView(g,'아산',g.specs['아산']).rows;

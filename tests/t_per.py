@@ -25,8 +25,8 @@ try:
     print('저장값:', pg.evaluate("HIST.period"))
     # 입력 중인 달이 기간 밖이면(빈 달) 그 달만 보임
     pg.evaluate("work.ym='2026-09'; render()"); pg.wait_for_timeout(300); print('9월 입력 중:', cells('#edMonths'))
-    pg.evaluate("work.ym='2026-05'; tlYearOff=-1; render()"); pg.wait_for_timeout(300); print('지난 학년도:', pg.inner_text('#edMonths .tl-g'))
-    pg.evaluate("tlYearOff=0; render()")
+    pg.evaluate("work.ym='2026-05'; TL.yearOff=-1; render()"); pg.wait_for_timeout(300); print('지난 학년도:', pg.inner_text('#edMonths .tl-g'))
+    pg.evaluate("TL.yearOff=0; render()")
     # 기안 목록 종료 표시
     pg.click('#gsBtn'); pg.wait_for_timeout(300); print('목록:', pg.inner_text('#gianBar .gs-dd .gs-row.on'))
     pg.click('#gsBtn')

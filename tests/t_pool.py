@@ -23,7 +23,7 @@ try:
     assert len(pg.evaluate("Object.keys(POOL.data)")) == 4, '사업 조각 4개(nb 2 · vac 2)'
     # 화면: 수기 입력 → 강사 명부 → 공용 강사 명단
     pg.evaluate("()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); }"); pg.wait_for_timeout(300)
-    pg.evaluate("()=>{ rosView = 'all'; editView = 'ros'; render(); }"); pg.wait_for_timeout(300)
+    pg.evaluate("()=>{ ROS.view = 'all'; editView = 'ros'; render(); }"); pg.wait_for_timeout(300)
     s = pg.evaluate("[document.querySelectorAll('#rosAll tbody tr[data-rall]').length, [...document.querySelectorAll('[data-pfb]')].map(x=>x.textContent)]"); print('화면:', s)
     assert s[0] == 3 and s[1][:2] == ['앵커늘봄학교 고도화 1권역', '방학집중형']
     pg.evaluate("()=>document.querySelector('[data-pfb=vac]').click()"); pg.wait_for_timeout(200)
@@ -46,7 +46,7 @@ try:
     # 다른 PC에서 명단으로 고친 값(더 새로움) → 「명단에서 고친 정보 반영」 → 이 PC 명부에 반영
     pg.evaluate(f"()=>{{ POOL.data['@edit|{k}'] = {{ key: '{k}', name: '홍길동', f: {{ ...poolPeople().find(p=>p.name==='홍길동').best, tel: '010-7777-7777' }}, at: Date.now() + 5000 }}; }}")
     assert pg.evaluate("poolPeople().filter(p=>p.pend.length).length") == 1
-    pg.evaluate("()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); rosView = 'all'; editView = 'ros'; render(); }"); pg.wait_for_timeout(300)
+    pg.evaluate("()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); ROS.view = 'all'; editView = 'ros'; render(); }"); pg.wait_for_timeout(300)
     pg.evaluate("()=>document.querySelector('[data-act=poolPend]').click()"); pg.wait_for_timeout(600)
     s = pg.evaluate("[wsets.list.filter(w=>w.id[0]==='t').map(w=>w.work.roster.find(r=>r.name==='홍길동').tel), poolPeople().filter(p=>p.pend.length).length]")
     print('반영 단추:', s); assert s == [['010-7777-7777', '010-7777-7777'], 0]

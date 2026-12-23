@@ -12,7 +12,7 @@ try:
         specs:{'1학기':{src:'ledger',file:'x.xlsx',at:'2026-07-25',rows:[row('김가',true),row('이나',true)]},
                '여름방학':{src:'ledger',file:'x.xlsx',at:'2026-07-25',rows:[row('박다',true),row('최라',false)]},
                '천안월봉':{at:'2026-07-20',rows:[row('정마',false)]}}};
-      await histSave(); statYm='2026-07'; setMode('stat'); render(); }""")
+      await histSave(); STAT.ym='2026-07'; setMode('stat'); render(); }""")
     pg.wait_for_timeout(1200)
     tbl=lambda: pg.evaluate("[...document.querySelectorAll('.st-grid tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim()).join(' | '))")
     for r in tbl(): print(' ', r)
@@ -23,7 +23,7 @@ try:
     print('  ', [r for r in tbl() if '천안월봉' in r][0])
     print('저장값:', pg.evaluate("Object.keys(HIST.groups['nb|lec|2026-07'].done['천안월봉'])"))
     # 새로 고침 후 유지
-    pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("statYm='2026-07'; setMode('stat'); render()"); pg.wait_for_timeout(1000)
+    pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("STAT.ym='2026-07'; setMode('stat'); render()"); pg.wait_for_timeout(1000)
     print('새로 고침 후:', [r for r in tbl() if '천안월봉' in r][0])
     # 지우기
     pg.click('.st-grid tbody tr:has-text("천안월봉") button[data-ds="acq"]'); pg.wait_for_timeout(700)

@@ -171,7 +171,7 @@ function renderMain() {
   document.body.dataset.src = !wb ? 'none' : srcHwp ? 'hwp' : srcInternal ? 'man' : 'xls';
   $('drop').hidden = (isFee() && mode !== 'hwp') || mode === 'stat'; // 자문료는 지급신청서로만 등록
   $('edMonths').hidden = !(mode === 'edit' && editView !== 'ros'); // 수기 입력의 달 띠(12 drawTimeline이 그림)
-  if (!isReview(mode)) rvRec = null;
+  if (!isReview(mode)) RV.rec = null;
   else if (rvRecOn()) return rvRecRender(); // 처리 현황 기록만 있는 달
   if (mode === 'stat') {
     renderStat();

@@ -3,8 +3,8 @@
    ===================================================================== */
 // 강사·학교·기관 검색 (기안 상자 줄 오른쪽): 지금 사업 구분의 모든 수기 기안(명부·달별 수업)과 처리 현황 기록(강사료)을 찾아
 // 강사 / 학교·기관(수업의 학교명, 기안 이름)으로 나눠 보여 주고, 누르면 그 기안의 명부·그 달 수업(기록만 있으면 처리 현황)으로 이동
-var srQ = '',
-  srOpen = false;
+// 화면 상태: q 찾는 글 · open 결과 목록 열림
+const SR = { q: '', open: false };
 function srIndex() {
   const P = new Map(),
     S = new Map(),
@@ -83,7 +83,7 @@ function srMonths(yms) {
   return run && ms.length > 2 ? `${+ms[0].slice(5)}~${+ms[ms.length - 1].slice(5)}월` : ms.map(k => +k.slice(5)).join('·') + '월';
 }
 function srFind() {
-  const q = srQ.trim().toLowerCase();
+  const q = SR.q.trim().toLowerCase();
   if (!q) return { P: [], S: [] };
   const { P, S } = srIndex();
   const sum = o => {
@@ -121,7 +121,7 @@ function srDrop() {
   const pm = o => [srMonths(o.yms), o.amt ? fmtN(o.amt) + '원' : o.yms.length ? '' : '명부만'].filter(Boolean).join(' · ');
   const sm = o => [srMonths(o.yms), o.cnt ? `수업 ${o.cnt}건` : ''].filter(Boolean).join(' · ') || '기안';
   const more = n => (n > MAX ? `<div class="sr-more">외 ${n - MAX}개 — 검색어를 더 넣어 보세요</div>` : '');
-  if (!P.length && !S.length) return `<div class="sr-dd"><div class="sr-empty">「${esc(srQ.trim())}」을(를) 찾지 못했습니다</div></div>`;
+  if (!P.length && !S.length) return `<div class="sr-dd"><div class="sr-empty">「${esc(SR.q.trim())}」을(를) 찾지 못했습니다</div></div>`;
   return (
     `<div class="sr-dd">${
       P.length
@@ -149,8 +149,8 @@ function srMark(kind, key) {
   }, 80);
 }
 function srGo(k, key, gian) {
-  srOpen = false;
-  gbOpen = false;
+  SR.open = false;
+  GB.open = false;
   const { P, S } = srIndex(),
     o = (k === 'p' ? P : S).get(key),
     gg = o && o.g.get(gian);
@@ -169,7 +169,7 @@ function srGo(k, key, gian) {
     const view = k === 'p' ? 'ros' : 'les';
     editView = view;
     lsSet('editView', editView);
-    if (k === 'p') rosView = 'cur';
+    if (k === 'p') ROS.view = 'cur';
     if (mode !== 'edit') {
       const r = document.querySelector('#modes input[value="edit"]');
       if (r) {
@@ -196,8 +196,8 @@ function srGo(k, key, gian) {
   // 처리 현황 기록에만 있으면 그 달 처리 현황에서 기안 명세를 펼침
   const hy = ymsOf.length ? ymsOf[ymsOf.length - 1] : '';
   if (hy) {
-    statYm = hy;
-    statOpenG.add(gian);
+    STAT.ym = hy;
+    STAT.openG.add(gian);
   }
   const r = document.querySelector('#modes input[value="stat"]');
   if (r) {
@@ -209,9 +209,9 @@ function srGo(k, key, gian) {
 }
 $('gianBar').addEventListener('input', e => {
   if (e.target.id !== 'srQ') return;
-  srQ = e.target.value;
-  srOpen = true;
-  gbOpen = false;
+  SR.q = e.target.value;
+  SR.open = true;
+  GB.open = false;
   const pos = e.target.selectionStart;
   draftBar();
   const si = $('srQ');
@@ -225,11 +225,11 @@ $('gianBar').addEventListener('focusin', e => {
   if (!HIST)
     histLoad()
       .then(() => {
-        if (srOpen) draftBar();
+        if (SR.open) draftBar();
       })
       .catch(() => {});
-  if (srQ.trim() && !srOpen) {
-    srOpen = true;
+  if (SR.q.trim() && !SR.open) {
+    SR.open = true;
     const box = e.target.parentElement;
     box.querySelectorAll('.sr-dd').forEach(x => x.remove());
     box.insertAdjacentHTML('beforeend', srDrop());
@@ -238,7 +238,7 @@ $('gianBar').addEventListener('focusin', e => {
 $('gianBar').addEventListener('keydown', e => {
   if (e.target.id !== 'srQ') return;
   if (e.key === 'Escape') {
-    srOpen = false;
+    SR.open = false;
     draftBar();
   }
   if (e.key === 'Enter') {
@@ -249,8 +249,8 @@ $('gianBar').addEventListener('keydown', e => {
 $('gianBar').addEventListener('click', e => {
   const x = e.target.closest('.sr-g,.sr-row');
   if (!x) {
-    if (srOpen && !e.target.closest('.sr')) {
-      srOpen = false;
+    if (SR.open && !e.target.closest('.sr')) {
+      SR.open = false;
       draftBar();
     }
     return;
@@ -259,15 +259,15 @@ $('gianBar').addEventListener('click', e => {
 });
 // 바깥을 누르면 닫기: 검색 목록 → 기안 목록(22c) 순서로 등록(이 순서를 바꾸지 않음)
 document.addEventListener('click', e => {
-  if (srOpen && !e.target.closest('#gianBar .sr')) {
-    srOpen = false;
+  if (SR.open && !e.target.closest('#gianBar .sr')) {
+    SR.open = false;
     draftBar();
   }
 });
 document.addEventListener('click', e => {
-  if (gbOpen && !e.target.closest('#gianBar')) {
-    gbOpen = false;
-    gbMenu = '';
+  if (GB.open && !e.target.closest('#gianBar')) {
+    GB.open = false;
+    GB.menu = '';
     draftBar();
   }
 });

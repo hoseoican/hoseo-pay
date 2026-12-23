@@ -1,0 +1,75 @@
+[
+ {
+  "obj": "TL",
+  "file": "12_timeline.js",
+  "props": {
+   "tlYearOff": "yearOff",
+   "tlPayDate": "payDate"
+  },
+  "decl": "// 화면 상태: yearOff 보는 학년도(0 = 수업 달의 학년도, 단추로 ±1) · payDate 달마다 고른 지출일자\nconst TL = { yearOff: 0, payDate: {} };"
+ },
+ {
+  "obj": "ROS",
+  "file": "13_roster.js",
+  "props": {
+   "rosView": "view",
+   "rosQ": "q",
+   "rosSel": "sel"
+  },
+  "decl": "// 화면 상태: view 보는 명부(cur 이 기안 명부 · all 전체 명부) · q 전체 명부에서 찾는 글 · sel 전체 명부에서 고른 강사(사람 열쇠)\nconst ROS = { view: 'cur', q: '', sel: '' };"
+ },
+ {
+  "obj": "STAT",
+  "file": "20_history_stat.js",
+  "props": {
+   "statYm": "ym",
+   "statMove": "move",
+   "statPayDate": "payDate",
+   "statOpenG": "openG",
+   "statKpiOpen": "kpiOpen",
+   "statDedView": "dedView"
+  },
+  "decl": "// 화면 상태: ym 보는 달 · move 「다른 기안으로 옮기기」 중이면 { gk, sel:Set(줄 번호), to } · payDate 기안별로 고른 지출일자(일괄·사람별 체크에 씀)\n//   openG 펼쳐 둔 기안 명세 · kpiOpen 요약 줄에서 펼친 칸('' | amt 청구액 | ded 공제 합계 | net 실지급액) · dedView 공제 통계 보기(이 PC에 기억)\nconst STAT = { ym: '', move: null, payDate: {}, openG: new Set(), kpiOpen: '', dedView: lsGet('statDedView', 'month') };"
+ },
+ {
+  "obj": "INSX",
+  "file": "22a_insx.js",
+  "props": {
+   "insXSel": "sel",
+   "insXCache": "cache",
+   "insXBusy": "busy",
+   "insXLastMode": "lastMode",
+   "insXOpen": "open"
+  },
+  "decl": "// 상태: sel 고른 기안(이 PC에 기억) · cache 읽어 둔 다른 기안 자료 · busy 읽는 중인 묶음 · lastMode 마지막으로 그린 화면 · open 목록 펼침\nconst INSX = { sel: lsJson('insXSel'), cache: {}, busy: '', lastMode: '', open: false };"
+ },
+ {
+  "obj": "GB",
+  "file": "22c_gian_box.js",
+  "props": {
+   "gbOpen": "open",
+   "gbQ": "q",
+   "gbArch": "arch",
+   "gbMenu": "menu"
+  },
+  "decl": "// 화면 상태: open 목록 열림 · q 목록에서 찾는 글 · arch 보관한 기안 펼침 · menu 줄 메뉴를 연 기안\nconst GB = { open: false, q: '', arch: false, menu: '' };"
+ },
+ {
+  "obj": "RV",
+  "file": "22d_review_month.js",
+  "props": {
+   "rvYearOff": "yearOff",
+   "rvRec": "rec"
+  },
+  "decl": "// 화면 상태: yearOff 보는 학년도(0 = 지금 달의 학년도, ±1씩 옮김) · rec 처리 현황 기록만 있는 달을 보는 중이면 그 기록(아래 설명)\nconst RV = { yearOff: 0, rec: null };"
+ },
+ {
+  "obj": "SR",
+  "file": "22e_search.js",
+  "props": {
+   "srQ": "q",
+   "srOpen": "open"
+  },
+  "decl": "// 화면 상태: q 찾는 글 · open 결과 목록 열림\nconst SR = { q: '', open: false };"
+ }
+]

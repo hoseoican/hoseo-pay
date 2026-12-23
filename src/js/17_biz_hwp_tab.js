@@ -46,7 +46,7 @@ function setBiz(b) {
     clearAutoFname();
   } // 기안(엑셀)은 사업 구분별
   wsetBizSwitch(true);
-  gbOpen = false;
+  GB.open = false;
   const back = draftLastBy[b] && drafts.find(x => x.id === draftLastBy[b] && x.biz === b);
   if (back && !srcHwp) {
     draftCur = '';

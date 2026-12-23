@@ -61,7 +61,7 @@ try:
     # 5) 다른 기안 강사료 합산: 같은 달 다른 기안이 없으면 줄이 없고, 있으면 한 줄 요약 + [고르기]
     pg.click('#navReview'); pg.wait_for_timeout(600); pg.evaluate(MODE('info')); pg.wait_for_timeout(700)
     print('다른 기안 없음 → 합산 줄 숨김:', pg.evaluate("$('insX').hidden")); assert pg.evaluate("$('insX').hidden")
-    pg.evaluate("""async()=>{ const w2 = JSON.parse(JSON.stringify(work)); w2.proj = '둘째 기안'; wsets.list.push({id:'wT2', biz, name:'둘째 기안', work:w2, state:null, at:'x'}); wsetsPersist(); insXCache = {}; render(); }"""); pg.wait_for_timeout(900)
+    pg.evaluate("""async()=>{ const w2 = JSON.parse(JSON.stringify(work)); w2.proj = '둘째 기안'; wsets.list.push({id:'wT2', biz, name:'둘째 기안', work:w2, state:null, at:'x'}); wsetsPersist(); INSX.cache = {}; render(); }"""); pg.wait_for_timeout(900)
     s = pg.evaluate("[$('insX').hidden, $('ixList').hidden, document.querySelector('#insX [data-ixopen]').textContent, document.querySelector('#insX [data-ixopen]').getAttribute('aria-expanded'), Math.round($('insX').getBoundingClientRect().height)]"); print('접힌 합산 줄:', s)
     assert s[:4] == [False, True, '고르기', 'false'] and s[4] <= 48
     pg.click('#insX [data-ixopen]'); pg.wait_for_timeout(300)
@@ -73,7 +73,7 @@ try:
     for m in ['hwp', 'ins', 'info']:
         pg.evaluate(MODE(m)); pg.wait_for_timeout(400); hints[m] = pg.evaluate("dropHint()")
     pg.evaluate(MODE('edit')); pg.wait_for_timeout(400)
-    hints['edit'] = pg.evaluate("(editView='les', dropHint())"); hints['ros'] = pg.evaluate("(editView='ros', rosView='cur', dropHint())"); hints['pool'] = pg.evaluate("(rosView='all', dropHint())"); pg.evaluate("rosView='cur'; editView='les'")
+    hints['edit'] = pg.evaluate("(editView='les', dropHint())"); hints['ros'] = pg.evaluate("(editView='ros', ROS.view='cur', dropHint())"); hints['pool'] = pg.evaluate("(ROS.view='all', dropHint())"); pg.evaluate("ROS.view='cur'; editView='les'")
     for k, v in hints.items(): print('  놓기 안내', k, '→', v)
     assert '지급신청서' in hints['hwp'] and '취합' in hints['ins'] and '수업 가져오기' in hints['edit'] and '강사 카드' in hints['ros'] and '공용 강사 명단' in hints['pool'] and len(set(hints.values())) == 6
     pg.evaluate("document.dispatchEvent(new DragEvent('dragenter', {bubbles: true, dataTransfer: (()=>{ const d = new DataTransfer(); d.items.add(new File(['x'], 'a.xlsx')); return d })()}))"); pg.wait_for_timeout(200)

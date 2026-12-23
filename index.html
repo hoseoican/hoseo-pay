@@ -1944,7 +1944,7 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.23-4';
+const APP_VERSION = '2026.12.23-5';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -2722,7 +2722,7 @@ function loadFiles(list) {
     bkRestore(files[0]);
     return;
   }
-  if (mode === 'edit' && rosView === 'all' && editView === 'ros' && /\.(xlsx|xls|csv)$/i.test(files[0].name)) {
+  if (mode === 'edit' && ROS.view === 'all' && editView === 'ros' && /\.(xlsx|xls|csv)$/i.test(files[0].name)) {
     poolImpFile(files[0]); // 공용 강사 명단을 보고 있으면 인력 명단 불러오기(13f)
     return;
   }
@@ -2756,7 +2756,7 @@ function dropHint() {
   if (mode === 'ins') return '강사료 엑셀을 놓으면 보험료를 취합합니다(여러 개 가능)';
   if (mode === 'edit')
     return editView === 'ros'
-      ? rosView === 'all'
+      ? ROS.view === 'all'
         ? '인력 명단 엑셀을 놓으면 공용 강사 명단에 불러옵니다'
         : '강사 카드(PDF)를 놓으면 명부에 넣습니다 · 엑셀을 놓으면 수업을 가져옵니다'
       : `엑셀을 놓으면 「엑셀에서 수업 가져오기」 창이 열립니다 · 강사 카드(PDF)는 명부에 넣습니다`;
@@ -3488,7 +3488,7 @@ function renderMain() {
   document.body.dataset.src = !wb ? 'none' : srcHwp ? 'hwp' : srcInternal ? 'man' : 'xls';
   $('drop').hidden = (isFee() && mode !== 'hwp') || mode === 'stat'; // 자문료는 지급신청서로만 등록
   $('edMonths').hidden = !(mode === 'edit' && editView !== 'ros'); // 수기 입력의 달 띠(12 drawTimeline이 그림)
-  if (!isReview(mode)) rvRec = null;
+  if (!isReview(mode)) RV.rec = null;
   else if (rvRecOn()) return rvRecRender(); // 처리 현황 기록만 있는 달
   if (mode === 'stat') {
     renderStat();
@@ -4485,7 +4485,7 @@ async function exportIns() {
   // 파일 이름: 기록만 있는 달은 그 달·기안 이름으로 고정
   const rec = !insFiles.length && rvRecOn();
   const name = rec
-    ? `${ymText(rvRec.ym)} ${rvRec.name} 보험료 산출 양식(처리 현황 기록)`
+    ? `${ymText(RV.rec.ym)} ${RV.rec.name} 보험료 산출 양식(처리 현황 기록)`
     : insFiles.length
       ? '보험료 산출 양식(취합)'
       : '보험료 산출 양식';
@@ -4769,10 +4769,10 @@ function insPsPeople(groups, opt) {
 function insPsGianDefault(bundle, saved) {
   if (saved[bundle]) return saved[bundle];
   const cur = !insFiles.length && typeof gianCurName === 'function' ? gianCurName() : '';
-  return cur && bundle === (rvRecOn() ? rvRec.name : singleGroupName()) ? cur : bundle;
+  return cur && bundle === (rvRecOn() ? RV.rec.name : singleGroupName()) ? cur : bundle;
 }
 function insPsYm() {
-  if (!insFiles.length && rvRecOn()) return { y: +rvRec.ym.slice(0, 4), m: +rvRec.ym.slice(5) };
+  if (!insFiles.length && rvRecOn()) return { y: +RV.rec.ym.slice(0, 4), m: +RV.rec.ym.slice(5) };
   return curYM();
 }
 
@@ -4986,9 +4986,9 @@ async function insPsSave(people, base, progress) {
 }
 /* =====================================================================
    「다른 기안 강사료 합산」에서 고른 기안 → 개인별 현황표 묶음
-   - 고르는 곳: 보험료 집계 위 「다른 기안 강사료 합산」 목록(insXDraw, 고른 것 insXSel[기안·달])
+   - 고르는 곳: 보험료 집계 위 「다른 기안 강사료 합산」 목록(insXDraw, 고른 것 INSX.sel[기안·달])
    - 보험료 집계 화면·산출서는 이 기안만(getInsGroups: 고른 기안에 같은 강사가 있으면 합산 + 기안별 세부내역 insXApply)
-   - 개인별 현황표(insPsGroups)는 지금 기안(insCurGroup) + 고른 기안(insXCache ← insGianLoad)을 기안별 묶음으로
+   - 개인별 현황표(insPsGroups)는 지금 기안(insCurGroup) + 고른 기안(INSX.cache ← insGianLoad)을 기안별 묶음으로
      여러 기안에 나온 강사는 한 줄로 합쳐 합산 후 원단위 절삭(insMergeGroups — 같은 사람은 sameName으로 비교)
    - 묶음 순서: 일부만 고르면 지금 기안이 맨 앞 + 고른 기안 이름 순
                모두 고르면 「이 달 전체 기안」: 모든 묶음을 기안 이름 순(어느 기안을 열어도 연번·파일이 같게)
@@ -4999,16 +4999,16 @@ const insAllYm = () => insXKey().split('|')[1]; // 'YYYY-MM'
 function insXPicked() {
   if (!insXAvail()) return [];
   const key = insXKey(),
-    sel = insXSel[key] || [];
+    sel = INSX.sel[key] || [];
   if (!sel.length) return [];
-  if (!insXCache[key]) insXLoad(key);
-  return (insXCache[key] || []).filter(o => sel.includes(o.name));
+  if (!INSX.cache[key]) insXLoad(key);
+  return (INSX.cache[key] || []).filter(o => sel.includes(o.name));
 }
 const insSelOn = () => insXPicked().length > 0;
 // 모두 고름 = 이 달 전체 기안
 const insAllOn = () => {
   const n = insXPicked().length;
-  return n > 0 && n === (insXCache[insXKey()] || []).length;
+  return n > 0 && n === (INSX.cache[insXKey()] || []).length;
 };
 function insSelGroups() {
   const all = insAllOn(),
@@ -7489,9 +7489,9 @@ function renderEdit() {
       <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
     </table><div class="eadd"><button type="button" data-act="addLes">수업 추가</button></div></div>
     </div><div id="eRos"${editView === 'ros' ? '' : ' hidden'}>
-    <div class="ra-seg"><button type="button" data-rosv="cur" class="${rosView === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${rosView === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
-    ${rosView === 'all' ? `<div id="rosAll">${poolHtml()}</div>` : ''}
-    <div id="rosCur"${rosView === 'all' ? ' hidden' : ''}>
+    <div class="ra-seg"><button type="button" data-rosv="cur" class="${ROS.view === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${ROS.view === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
+    ${ROS.view === 'all' ? `<div id="rosAll">${poolHtml()}</div>` : ''}
+    <div id="rosCur"${ROS.view === 'all' ? ' hidden' : ''}>
     <div class="eh-line"><h3 class="eh">② 강사 명부 (${work.roster.length}명)</h3>
     <span class="hint tip" tabindex="0">한 번 등록하면 매달 그대로 사용<i class="ti">i</i><span class="tipbody">한 번 등록하면 매달 그대로 씁니다. 은행명은 「국민」처럼 줄여 써도 대량청구 일괄등록 파일에서 자동으로 맞춥니다.<br><b>강사 카드 넣기(PDF)</b>: 강사 카드 PDF(여러 장 가능, 화면에 끌어다 놓아도 됨)에서 개인식별번호·소속·연락처·은행·계좌·주소·서명을 읽어 명부에 넣습니다. 같은 이름의 기안(기본 「○월 집합교육」)이 없으면 수업 없이 명부만 든 새 기안을 만듭니다. 서명은 개인별 지급신청서(한글)의 「(인)」 자리에 들어갑니다.<br>사진에 손글씨로 적은 카드(아이폰 PDF 등)는 글자를 읽을 수 없어, 확인 창에서 카드 그림을 크게 보며 직접 입력합니다(이름·구분·강좌는 파일 이름에서, 서명은 손글씨에서 자동). 읽은 카드도 「고치기」로 값을 고칠 수 있습니다.<br><b>서명</b> 칸을 누르면 서명을 마우스·터치·펜으로 그리거나, 그림 파일을 넣거나, 지울 수 있습니다.</span></span>
     <span class="eh-drop">서명 · 통장 사본 그림은 그 강사의 칸에, 강사 카드(PDF)는 화면에 끌어다 놓으세요 · 줄 왼쪽을 체크하면 일괄 변경</span>
@@ -7916,7 +7916,6 @@ function copyMonthTo(src) {
     return out.join(',');
   };
   work.lessons[work.ym] = les.map(L => ({ ...L, dates: conv(L.dates), sDates: exactName(L.sDates) ? conv(L.sDates) : '', stale: true }));
-  tlSel = '';
   saveWork();
   render();
   $('msg').textContent =
@@ -8304,7 +8303,6 @@ function copySpecTo(src) {
     }
   });
   work.lessons[work.ym] = rows;
-  tlSel = '';
   saveWork();
   render();
   $('msg').textContent = `${sy}년 ${sm}월 기록에서 수업 ${rows.length}건을 복사했습니다 — 일자·시간을 입력하세요.`;
@@ -8414,8 +8412,8 @@ async function syncMonthToHist(btn) {
   done(`${ymText(ym)} 「${gian}」을(를) 처리 현황에 반영했습니다 · ${specSumTxt(sp)}`);
 }
 /* --- 수기 입력 월 타임라인: 학년도(3월~2월) 12달. 달을 누르면 아래 수업 표가 그 달로, 사이에 「그 달 작업 상자」 --- */
-var tlSel = '',
-  tlYearOff = 0;
+// 화면 상태: yearOff 보는 학년도(0 = 수업 달의 학년도, 단추로 ±1) · payDate 달마다 고른 지출일자
+const TL = { yearOff: 0, payDate: {} };
 function tlName() {
   return (typeof wsReady !== 'undefined' && wsReady && wsetNow() && wsetNow().name) || exactName(work.proj) || '수기 입력';
 }
@@ -8571,9 +8569,8 @@ const lesTot = les =>
     return a + c.tot + c.sTot;
   }, 0);
 // 그 달 작업 상자의 지출 처리 줄: 지출일자 + [지출 처리] / [지출 취소]. 처리 현황에 반영 전이면 [반영하고 지출 처리]
-var tlPayDate = {};
 function tlPayRow(k, les, sp, tot, syncBtn = '') {
-  const di = `<label>지출일자 <input type="date" id="tlPayD" value="${eAttr(tlPayDate[k] || bkDay())}"></label>`;
+  const di = `<label>지출일자 <input type="date" id="tlPayD" value="${eAttr(TL.payDate[k] || bkDay())}"></label>`;
   if (sp) {
     const rs = sp.rows || [],
       un = rs.filter(r => !rowPaid(sp, r)),
@@ -8600,7 +8597,7 @@ function tlPayRow(k, les, sp, tot, syncBtn = '') {
 async function tlPay(btn, undo) {
   const ym = work.ym,
     gian = tlName(),
-    d = ($('tlPayD') && $('tlPayD').value) || tlPayDate[ym] || '';
+    d = ($('tlPayD') && $('tlPayD').value) || TL.payDate[ym] || '';
   const say = t => {
     showMsg(t);
   };
@@ -8628,7 +8625,7 @@ async function tlPay(btn, undo) {
   }
   if (!sp) {
     if (!confirm(`${ymText(ym)} 「${gian}」 수업을 처리 현황에 반영하고, 모두 ${dText(d)} 지출로 표시할까요?`)) return;
-    tlPayDate[ym] = d;
+    TL.payDate[ym] = d;
     busyBtn(btn);
     await syncMonthToHist(null);
     H = await histLoad();
@@ -8678,7 +8675,7 @@ const tlKindTxt = { now: '이번 달', past: '지난 달', next: '예정' };
 function drawTimeline() {
   const box = $('tlBox');
   if (!box) return;
-  const base = syOf(work.ym) + tlYearOff,
+  const base = syOf(work.ym) + TL.yearOff,
     months = syMonths(base),
     cur = work.ym,
     today = todayYm();
@@ -8744,7 +8741,7 @@ function drawTimeline() {
   box.innerHTML = act;
 }
 $('paper').addEventListener('change', e => {
-  if (e.target.id === 'tlPayD') tlPayDate[work.ym] = e.target.value;
+  if (e.target.id === 'tlPayD') TL.payDate[work.ym] = e.target.value;
 });
 const TL_ACTS =
   '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'; // 타임라인·운영 기간 버튼
@@ -8770,7 +8767,7 @@ function tlAct(b) {
     return;
   }
   if (b.dataset.tly) {
-    tlYearOff += +b.dataset.tly;
+    TL.yearOff += +b.dataset.tly;
     drawTimeline();
     return;
   }
@@ -8797,7 +8794,7 @@ function tlAct(b) {
     const k = b.dataset.tl;
     if (k === work.ym) return;
     work.ym = k;
-    tlYearOff = 0;
+    TL.yearOff = 0;
     selLes.clear();
     saveWork();
     if (srcInternal) maybeApplyInternal();
@@ -8811,9 +8808,8 @@ $('edMonths').addEventListener('click', e => {
 });
 /* --- 강사 명부: 이 기안 명부 / 전체 명부(지금 사업 구분의 모든 수기 기안을 한 사람당 한 줄로) ---
    기안끼리는 따로 둠: 「이 기안 명부」에서 고치면 그 기안만. 「전체 명부」에서 고치면 그 강사가 든 모든 기안에 함께 반영 */
-var rosView = 'cur',
-  rosQ = '',
-  rosSel = '';
+// 화면 상태: view 보는 명부(cur 이 기안 명부 · all 전체 명부) · q 전체 명부에서 찾는 글 · sel 전체 명부에서 고른 강사(사람 열쇠)
+const ROS = { view: 'cur', q: '', sel: '' };
 function raRender(el) {
   const pos = el.selectionStart;
   render();
@@ -8825,7 +8821,7 @@ function raRender(el) {
 }
 document.addEventListener('compositionend', e => {
   if (e.target && e.target.id === 'raQ') {
-    rosQ = e.target.value;
+    ROS.q = e.target.value;
     raRender(e.target);
   }
 });
@@ -9129,8 +9125,8 @@ onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="
     return;
   }
   if (t.dataset.rosv) {
-    rosView = t.dataset.rosv;
-    rosSel = '';
+    ROS.view = t.dataset.rosv;
+    ROS.sel = '';
     render();
     return;
   }
@@ -9143,18 +9139,18 @@ onPaper('click', '[data-rosv],[data-rall],[data-rsave],[data-rclose],[data-act="
     return;
   }
   if (t.dataset.rclose) {
-    rosSel = '';
+    ROS.sel = '';
     render();
     return;
   }
   if (t.dataset.rall) {
-    rosSel = rosSel === t.dataset.rall ? '' : t.dataset.rall;
+    ROS.sel = ROS.sel === t.dataset.rall ? '' : t.dataset.rall;
     render();
   }
 });
 $('paper').addEventListener('input', e => {
   if (e.target.id === 'raQ') {
-    rosQ = e.target.value;
+    ROS.q = e.target.value;
     if (e.isComposing) return;
     raRender(e.target);
   } // 한글 조합 중에는 다시 그리지 않음(자모가 따로 들어가는 문제) → 조합이 끝나면 그림
@@ -9900,7 +9896,7 @@ async function cardApply(d) {
   cardState = null;
   // 강사 명부 화면으로
   editView = 'ros';
-  rosView = 'cur';
+  ROS.view = 'cur';
   lsSet('editView', 'ros');
   if (mode !== 'edit') {
     const r = document.querySelector('#modes input[value="edit"]');
@@ -10221,7 +10217,7 @@ function sigFromStrokes(strokes) {
 }
 // 공용 강사 명단에서 고른 강사
 function sigPoolOpen(file) {
-  const p = poolPeople().find(x => x.key === rosSel);
+  const p = poolPeople().find(x => x.key === ROS.sel);
   if (p) sigDlg(poolRow(p), file, poolImgHome(poolRow(p), 'sig') || p.key);
 }
 onPaper('click', '[data-act="sigEdit"],[data-act="sigPool"]', 'edit', t => (t.dataset.act === 'sigEdit' ? sigDlg(+t.dataset.i) : sigPoolOpen()));
@@ -10358,7 +10354,7 @@ const poolMine = p => !poolMe() || p.biz.some(poolCan);
 function poolHtml() {
   const all = poolPeople(),
     mask = $('eSec').checked,
-    q = rosQ.trim(),
+    q = ROS.q.trim(),
     mine = all.filter(poolMine),
     base = POOL.view === 'all' ? all : mine,
     bizUsed = BIZ.filter(x => all.some(p => p.biz.includes(x.key)));
@@ -10379,15 +10375,15 @@ function poolHtml() {
       : p.blank.length
         ? `<span class="ra-b">빈칸 ${p.blank.length}</span>`
         : '<span class="ra-ok">완료</span>';
-    return `<tr class="${p.key === rosSel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : none}</td><td>${esc(p.best.org) || none}</td><td>${esc(p.best.tel) || none}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : none}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || none}</td><td title="${eAttr(p.gians.join(', '))}">${p.biz.map(tag).join(' ') || none}</td><td>${stt}</td></tr>`;
+    return `<tr class="${p.key === ROS.sel ? 'on' : ''}${p.diff.length ? ' diff' : ''}" data-rall="${eAttr(p.key)}" tabindex="0"><td><b>${esc(p.name)}</b></td><td>${p.best.jumin ? esc(showJumin(p.best.jumin.replace(/\D/g, ''), mask)) : none}</td><td>${esc(p.best.org) || none}</td><td>${esc(p.best.tel) || none}</td><td>${p.best.bank || p.best.acct ? esc(`${p.best.bank} ${mAcct(p.best.acct)}`) : none}</td><td class="ra-ad" title="${eAttr(p.best.addr || '')}">${esc(p.best.addr) || none}</td><td title="${eAttr(p.gians.join(', '))}">${p.biz.map(tag).join(' ') || none}</td><td>${stt}</td></tr>`;
   };
   return `<div class="ra-top pl-top">
     <div class="ra-seg pl-seg" role="group" aria-label="보기"><button type="button" data-pv="mine" aria-pressed="${POOL.view !== 'all'}" class="${POOL.view !== 'all' ? 'on' : ''}">내 사업 강사 ${mine.length}</button><button type="button" data-pv="all" aria-pressed="${POOL.view === 'all'}" class="${POOL.view === 'all' ? 'on' : ''}">전체 ${all.length}</button></div>
     <div class="pl-fb" role="group" aria-label="사업 거르기">${bizUsed.map(x => `<button type="button" class="pl-c${POOL.fb === x.key ? ' on' : ''}" data-pfb="${eAttr(x.key)}" aria-pressed="${POOL.fb === x.key}">${esc(x.name)}</button>`).join('')}</div>
     ${poolEditOk() ? '<button type="button" class="ghost pl-imp" data-act="poolImp" title="운영관리 인력 명단 엑셀(.xlsx · .csv)을 넣어 강사를 한꺼번에 추가">인력 명단 불러오기</button><input type="file" id="poolImpFile" accept=".xlsx,.xls,.csv" hidden><button type="button" class="ghost pl-imp2" data-act="docOpen" title="강사서류에 등록된 개인식별번호 · 계좌 · 통장 사본 · 서명을 명단의 빈칸에 채움">강사서류에서 불러오기<b class="dc-n" id="dcNew" role="status"></b></button>' : ''}
-    <input type="search" id="raQ" placeholder="이름·소속·기안 찾기" aria-label="이름·소속·기안 찾기" value="${eAttr(rosQ)}" autocomplete="off"></div>
+    <input type="search" id="raQ" placeholder="이름·소속·기안 찾기" aria-label="이름·소속·기안 찾기" value="${eAttr(ROS.q)}" autocomplete="off"></div>
     <div class="pl-sum"><span class="st-src">${list.length}명 · 빈칸 있음 ${nBlank} · 정보 다름 ${nDiff}</span>${pend.length && poolEditOk() ? `<button type="button" class="ghost" data-act="poolPend">명단에서 고친 정보 반영 (${pend.length}명)</button>` : ''}</div>
-    ${poolEdHtml(all.find(p => p.key === rosSel))}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>활동 사업</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || `<tr><td colspan="8">${all.length ? '조건에 맞는 강사가 없습니다' : '강사가 없습니다 — 수기 입력 기안의 강사 명부에 강사를 넣으면 여기에 모입니다'}</td></tr>`}</tbody></table></div>`;
+    ${poolEdHtml(all.find(p => p.key === ROS.sel))}<div class="escroll"><table class="data ra-t"><thead><tr><th>이름</th><th>개인식별번호</th><th>소속</th><th>연락처</th><th>은행·계좌</th><th>주소</th><th>활동 사업</th><th>상태</th></tr></thead><tbody>${list.map(row).join('') || `<tr><td colspan="8">${all.length ? '조건에 맞는 강사가 없습니다' : '강사가 없습니다 — 수기 입력 기안의 강사 명부에 강사를 넣으면 여기에 모입니다'}</td></tr>`}</tbody></table></div>`;
 }
 function poolEdHtml(sp) {
   if (!sp) return '';
@@ -10421,7 +10417,7 @@ function poolRekey(D, from, to) {
 }
 // 저장: 확인 → 이 PC 명부에 반영 + 고친 값(@edit) · 활동 사업(@adm) 기록 → 동기화
 function poolSave() {
-  const p = poolPeople().find(x => x.key === rosSel);
+  const p = poolPeople().find(x => x.key === ROS.sel);
   if (!p || !poolEditOk()) return;
   const v = {};
   document.querySelectorAll('#paper input[data-rf]').forEach(i => (v[i.dataset.rf] = exactName(i.value)));
@@ -10467,7 +10463,7 @@ function poolSave() {
   }
   if (adm) D['@adm|' + nk] = { ...adm, at };
   POOL.data = D;
-  rosSel = nk;
+  ROS.sel = nk;
   if (ch.length && p.refs.length) {
     saveWork();
     wsetsPersist();
@@ -10694,7 +10690,7 @@ function bkSaved(m) {
 const bankFor = (name, jumin) => rosImgFor('bk', name, jumin);
 // 공용 강사 명단에서 고른 강사
 function bkPoolOpen(file) {
-  const p = poolPeople().find(x => x.key === rosSel);
+  const p = poolPeople().find(x => x.key === ROS.sel);
   if (p) bkDlg(poolRow(p), file);
 }
 onPaper('click', '[data-act="bkEdit"],[data-act="bkPool"]', 'edit', t =>
@@ -10908,7 +10904,7 @@ function pimpApply(btn) {
   setTimeout(() => {
     d.close();
     PIMP = null;
-    rosView = 'all';
+    ROS.view = 'all';
     render();
     showMsg(`인력 명단에서 ${n}명을 공용 강사 명단에 반영했습니다 · 활동 사업 ${bn}`);
   }, 250);
@@ -11428,7 +11424,7 @@ function rosDragOn(dt) {
       if (c.right + 100 > s.right) sc.scrollLeft += c.left - s.left - s.width / 2;
     }
   }
-  return `그 강사의 칸에 놓으세요${T.every(t => /pdf$/.test(t)) && rosView === 'cur' ? ' · 칸 밖에 놓으면 강사 카드(PDF)로 읽습니다' : ''}`;
+  return `그 강사의 칸에 놓으세요${T.every(t => /pdf$/.test(t)) && ROS.view === 'cur' ? ' · 칸 밖에 놓으면 강사 카드(PDF)로 읽습니다' : ''}`;
 }
 function rosDragOver(e) {
   const c = document.body.classList.contains('drag-ros') ? e.target.closest(DROP_CELL) : null;
@@ -12708,9 +12704,6 @@ function guideToCells(ws) {
    (자료 이름이 aisw 인 것은 처음 AISW용으로 만들었기 때문 — 지금은 두 사업 공통)
    16  저장 자료 기본 · 파일 읽기(표의 칸 꺼내기) · 등록   16b 칸 → 신청서 값   16c 신청서 자료 → 화면용 표 · 증빙 줄
    ===================================================================== */
-function bk(k) {
-  return biz === 'nb' ? k : k + '_' + biz;
-} // 사업별로 따로 기억하는 설정 이름(1권역은 예전 이름 그대로)
 function aiswYM() {
   const m = /^(\d{4})-(\d{2})$/.exec(aisw.ym || '');
   if (m) return { y: +m[1], m: +m[2] };
@@ -13694,7 +13687,7 @@ function setBiz(b) {
     clearAutoFname();
   } // 기안(엑셀)은 사업 구분별
   wsetBizSwitch(true);
-  gbOpen = false;
+  GB.open = false;
   const back = draftLastBy[b] && drafts.find(x => x.id === draftLastBy[b] && x.biz === b);
   if (back && !srcHwp) {
     draftCur = '';
@@ -17698,7 +17691,7 @@ $('perfBox').addEventListener('click', () => {
    - 새 버전 알림 띠: 인터넷 주소로 열었을 때 같은 곳의 version.json을 10분마다 · 창으로 돌아올 때 읽어, 더 새 판이면 화면 맨 위에.
      [새로 고침] = 저장 · 동기화가 끝나길 기다렸다가 주소 끝에 ?v=새판을 붙여 엶(브라우저에 남은 예전 파일을 피함)
    ===================================================================== */
-const APP_CHANGES = [{"v":"2026.12.23-4","d":"2026-12-23","items":[{"k":"imp","w":"전체","t":"내부 코드 정리","s":"기안 · 처리 현황 · 지급신청서 읽기 코드를 역할별 파일로 나눴습니다. 화면과 기능은 그대로입니다."}]},{"v":"2026.12.23-3","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"강사서류에서 불러오기","s":"공용 강사 명단의 [강사서류에서 불러오기]를 누르면 강사서류에 등록된 개인식별번호 · 계좌 · 통장 사본 · 서명을 명단의 빈칸에 채웁니다. 계좌가 다르거나 이름만 같은 강사는 고른 뒤에만 넣습니다. PC마다 처음 한 번 강사서류 접근 코드를 넣습니다."},{"k":"new","w":"강사 명부","t":"새 자료 알림","s":"공용 강사 명단을 열면 강사서류에 새로 등록되거나 바뀐 자료가 있는지 확인해 단추에 「새 자료 n명」으로 알려 줍니다. 확인하고 [불러오기]를 눌러야 반영됩니다."},{"k":"new","w":"강사 명부","t":"공용 강사 명단에 통장 사본 · 서명 보관","s":"명단에 넣은 통장 사본과 서명은 그 강사가 든 모든 기안과 개인별 지급신청서에 자동으로 쓰입니다. 기안이 아직 없는 강사도 명단에서 넣을 수 있습니다."}]},{"v":"2026.12.23-2","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"서명 · 통장 사본 칸에 파일 바로 놓기","s":"그림이나 PDF를 그 강사의 서명 또는 통장 사본 칸에 끌어다 놓으면 그 강사의 창이 열립니다. 창에서 확인하고 [저장]을 눌러야 저장됩니다. 강사 카드(PDF)는 지금처럼 칸 밖에 놓으면 됩니다."},{"k":"new","w":"강사 명부","t":"통장 사본 자르기 · 반듯하게 펴기","s":"여백을 자동으로 자르고, 비스듬히 찍은 사진은 점 네 개를 통장 모서리에 맞추면 반듯하게 펴집니다. 이미 넣은 통장 사본도 창을 열어 다시 자를 수 있습니다."},{"k":"new","w":"강사 명부","t":"서명 부분만 고르기 · 바탕 지우기","s":"서명 사진에 다른 글씨나 줄이 있어도 상자로 서명만 고를 수 있습니다. 바탕을 지우는 정도(약하게 · 보통 · 강하게)를 고르고, 「(인)」 자리에 들어간 모습을 보고 저장합니다."},{"k":"fix","w":"강사 명부","t":"창에 파일을 놓은 뒤 남던 안내 덮개","s":"서명 · 통장 사본 창에 파일을 놓으면 「놓으세요」 안내가 화면에 남을 수 있던 것을 고쳤습니다."}]},{"v":"2026.12.23","d":"2026-12-23","items":[{"k":"imp","w":"처리 현황","t":"단추 이름 「사용 현황표 엑셀 저장」","s":"강사료의 [이 달 명세 엑셀 저장]은 센터 사용 현황표 양식으로 저장되므로 이름을 [사용 현황표 엑셀 저장]으로 바꿨습니다. 저장되는 내용은 그대로입니다. 자문료는 화면 명세와 같은 표라서 이름을 그대로 둡니다. 두 단추 모두 누르면 「저장 중…」이 보입니다."},{"k":"imp","w":"내역 검토","t":"「다른 기안 강사료 합산」 안내 문구","s":"여기서 고른 기안만 합쳐진다는 점을 분명히 적었습니다. 고르지 않으면 「고른 기안 없음(이 기안 내용만 표시)」으로 보입니다. 계산과 표시 방식은 그대로입니다."}]},{"v":"2026.12.22-2","d":"2026-12-22","items":[{"k":"imp","w":"화면 구성","t":"표가 첫 화면에 보이게 정리","s":"왼쪽 메뉴를 네 줄로 줄이고, 제목 · 단계 · 기안과 달 · 표 위 한 줄로 모았습니다. 화면마다 그 화면에 필요한 칸만 보이고, 자주 바꾸지 않는 서식은 접어 두었습니다. 좁은 창에서는 메뉴가 위로 낮게 접히고, 넓은 서식은 서식 상자 안에서만 가로로 밀립니다."},{"k":"new","w":"화면 구성","t":"다음 단계 띠","s":"화면 아래에 지금 몇 번째 단계인지, 무엇을 확인하는지, [이전] · [다음] 단추가 나옵니다. [다음]을 누르며 따라가면 한 달 처리가 끝납니다."},{"k":"new","w":"화면 구성","t":"확인할 것 목록","s":"붉은 글 한 줄로 보이던 확인 사항을 「확인할 것 n건」 목록으로 모았습니다. [고치러 가기]를 누르면 고칠 칸으로 갑니다."},{"k":"new","w":"화면 구성","t":"빈 화면 안내 · 사용 방법","s":"자료가 없는 화면에는 먼저 할 일과 바로 가는 단추가 나옵니다. 처음 한 번 화면을 차례로 짚어 주는 「사용 방법」이 뜨고, [건너뛰기]로 닫을 수 있습니다. 왼쪽 아래 「사용 방법」에서 다시 볼 수 있습니다."},{"k":"new","w":"처리 현황","t":"진행 표에서 이어서 하기","s":"아직 안 한 단계에 [이어서 하기] · [하기]가 나오고, 누르면 그 기안 · 그 달 화면으로 갑니다. 「완료 표시」는 그 칸에 마우스를 올리면 나옵니다."},{"k":"new","w":"처리 현황","t":"예정일대로 지출 처리","s":"지출 예정일이 된 미지출 건은 [예정일대로 지출 처리]로 한 번에 지출 완료로 바꿉니다. 저절로 바뀌지는 않고, 누르면 한 번 더 확인합니다."},{"k":"imp","w":"지급 청구","t":"서식 · 제목 · 서명란은 사업 설정 하나로","s":"청구내역 서식, 기본 학급, 지급신청서 제목 · 내용 서식 · 소속 · 서명란을 PC마다 따로 기억하지 않고 사업 설정으로 씁니다. 화면에서 고치면 이번에만 쓰이고, [이 사업 설정으로 저장]을 누르면 모든 PC에 적용됩니다. 예전에 PC에 기억해 둔 값은 어느 쪽을 쓸지 한 번 묻습니다. 서명란은 사업마다 한 번 적어 저장해 주세요."},{"k":"imp","w":"내역 검토","t":"가리기는 꺼진 채로 시작","s":"개인식별번호 · 계좌번호 · 연락처 가리기는 처음에 꺼져 있고, 켜 두면 이 PC에서 기억합니다."},{"k":"imp","w":"자료 등록","t":"달 띠 · 일괄 변경","s":"달은 한 줄 띠에서 고르고 건수가 함께 보입니다. 일괄 변경 줄은 줄을 체크했을 때만 나옵니다. 엑셀을 화면에 끌어다 놓으면 [엑셀에서 수업 가져오기] 창이 열립니다."},{"k":"imp","w":"화면 구성","t":"안 쓰는 기능 정리","s":"파일명 줄, 인쇄 · 통합 PDF 저장, 인쇄 설정(날인란은 남김), 수기 입력 백업 · 복원 단추, 인력 등록의 강사료 직접 입력 표, 사용 현황표 불러오기 · 내보내기를 없앴습니다. 예전 수기 백업 파일은 「데이터 백업·복원」에서 엽니다."},{"k":"fix","w":"화면 구성","t":"키보드 · 글자 크기 · 확인 창","s":"왼쪽 메뉴와 사업 구분을 키보드로 고를 수 있고, 작은 글자와 옅은 글자를 읽기 쉽게 키웠습니다. 보험료 취합 목록에서 파일을 빼거나 비울 때 한 번 더 묻습니다."}]},{"v":"2026.12.22","d":"2026-12-22","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준은 필요경비율만","s":"보험료 기준 표에는 적용 시작과 필요경비율만 보입니다. 고용 · 산재 요율과 구간은 「고용 · 산재 요율도 보기」를 눌러 법이 바뀔 때만 고칩니다."}]},{"v":"2026.12.21-11","d":"2026-12-21","items":[{"k":"new","w":"로그인","t":"PC 자료 잠금","s":"이 PC에 저장된 자료를 로그인 비밀번호로 암호화합니다. 로그인해야 자료가 열리고, 「로그인 상태 유지」를 켜면 그날 자정까지 다시 열어도 자동으로 열립니다. 처음 잠글 때 백업 파일을 먼저 내려받습니다."},{"k":"imp","w":"로그인","t":"다른 직원이 처음 여는 PC","s":"이 PC에서 처음 로그인하는 직원이나 비밀번호가 초기화된 직원은 연결 설정 때 정한 암호 문구를 한 번 넣으면 열립니다."}]},{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
+const APP_CHANGES = [{"v":"2026.12.23-5","d":"2026-12-23","items":[{"k":"imp","w":"전체","t":"내부 코드 정리","s":"화면마다 흩어져 있던 상태 값을 화면별 묶음으로 정리하고, 쓰지 않는 코드를 지웠습니다. 화면과 기능은 그대로입니다."}]},{"v":"2026.12.23-4","d":"2026-12-23","items":[{"k":"imp","w":"전체","t":"내부 코드 정리","s":"기안 · 처리 현황 · 지급신청서 읽기 코드를 역할별 파일로 나눴습니다. 화면과 기능은 그대로입니다."}]},{"v":"2026.12.23-3","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"강사서류에서 불러오기","s":"공용 강사 명단의 [강사서류에서 불러오기]를 누르면 강사서류에 등록된 개인식별번호 · 계좌 · 통장 사본 · 서명을 명단의 빈칸에 채웁니다. 계좌가 다르거나 이름만 같은 강사는 고른 뒤에만 넣습니다. PC마다 처음 한 번 강사서류 접근 코드를 넣습니다."},{"k":"new","w":"강사 명부","t":"새 자료 알림","s":"공용 강사 명단을 열면 강사서류에 새로 등록되거나 바뀐 자료가 있는지 확인해 단추에 「새 자료 n명」으로 알려 줍니다. 확인하고 [불러오기]를 눌러야 반영됩니다."},{"k":"new","w":"강사 명부","t":"공용 강사 명단에 통장 사본 · 서명 보관","s":"명단에 넣은 통장 사본과 서명은 그 강사가 든 모든 기안과 개인별 지급신청서에 자동으로 쓰입니다. 기안이 아직 없는 강사도 명단에서 넣을 수 있습니다."}]},{"v":"2026.12.23-2","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"서명 · 통장 사본 칸에 파일 바로 놓기","s":"그림이나 PDF를 그 강사의 서명 또는 통장 사본 칸에 끌어다 놓으면 그 강사의 창이 열립니다. 창에서 확인하고 [저장]을 눌러야 저장됩니다. 강사 카드(PDF)는 지금처럼 칸 밖에 놓으면 됩니다."},{"k":"new","w":"강사 명부","t":"통장 사본 자르기 · 반듯하게 펴기","s":"여백을 자동으로 자르고, 비스듬히 찍은 사진은 점 네 개를 통장 모서리에 맞추면 반듯하게 펴집니다. 이미 넣은 통장 사본도 창을 열어 다시 자를 수 있습니다."},{"k":"new","w":"강사 명부","t":"서명 부분만 고르기 · 바탕 지우기","s":"서명 사진에 다른 글씨나 줄이 있어도 상자로 서명만 고를 수 있습니다. 바탕을 지우는 정도(약하게 · 보통 · 강하게)를 고르고, 「(인)」 자리에 들어간 모습을 보고 저장합니다."},{"k":"fix","w":"강사 명부","t":"창에 파일을 놓은 뒤 남던 안내 덮개","s":"서명 · 통장 사본 창에 파일을 놓으면 「놓으세요」 안내가 화면에 남을 수 있던 것을 고쳤습니다."}]},{"v":"2026.12.23","d":"2026-12-23","items":[{"k":"imp","w":"처리 현황","t":"단추 이름 「사용 현황표 엑셀 저장」","s":"강사료의 [이 달 명세 엑셀 저장]은 센터 사용 현황표 양식으로 저장되므로 이름을 [사용 현황표 엑셀 저장]으로 바꿨습니다. 저장되는 내용은 그대로입니다. 자문료는 화면 명세와 같은 표라서 이름을 그대로 둡니다. 두 단추 모두 누르면 「저장 중…」이 보입니다."},{"k":"imp","w":"내역 검토","t":"「다른 기안 강사료 합산」 안내 문구","s":"여기서 고른 기안만 합쳐진다는 점을 분명히 적었습니다. 고르지 않으면 「고른 기안 없음(이 기안 내용만 표시)」으로 보입니다. 계산과 표시 방식은 그대로입니다."}]},{"v":"2026.12.22-2","d":"2026-12-22","items":[{"k":"imp","w":"화면 구성","t":"표가 첫 화면에 보이게 정리","s":"왼쪽 메뉴를 네 줄로 줄이고, 제목 · 단계 · 기안과 달 · 표 위 한 줄로 모았습니다. 화면마다 그 화면에 필요한 칸만 보이고, 자주 바꾸지 않는 서식은 접어 두었습니다. 좁은 창에서는 메뉴가 위로 낮게 접히고, 넓은 서식은 서식 상자 안에서만 가로로 밀립니다."},{"k":"new","w":"화면 구성","t":"다음 단계 띠","s":"화면 아래에 지금 몇 번째 단계인지, 무엇을 확인하는지, [이전] · [다음] 단추가 나옵니다. [다음]을 누르며 따라가면 한 달 처리가 끝납니다."},{"k":"new","w":"화면 구성","t":"확인할 것 목록","s":"붉은 글 한 줄로 보이던 확인 사항을 「확인할 것 n건」 목록으로 모았습니다. [고치러 가기]를 누르면 고칠 칸으로 갑니다."},{"k":"new","w":"화면 구성","t":"빈 화면 안내 · 사용 방법","s":"자료가 없는 화면에는 먼저 할 일과 바로 가는 단추가 나옵니다. 처음 한 번 화면을 차례로 짚어 주는 「사용 방법」이 뜨고, [건너뛰기]로 닫을 수 있습니다. 왼쪽 아래 「사용 방법」에서 다시 볼 수 있습니다."},{"k":"new","w":"처리 현황","t":"진행 표에서 이어서 하기","s":"아직 안 한 단계에 [이어서 하기] · [하기]가 나오고, 누르면 그 기안 · 그 달 화면으로 갑니다. 「완료 표시」는 그 칸에 마우스를 올리면 나옵니다."},{"k":"new","w":"처리 현황","t":"예정일대로 지출 처리","s":"지출 예정일이 된 미지출 건은 [예정일대로 지출 처리]로 한 번에 지출 완료로 바꿉니다. 저절로 바뀌지는 않고, 누르면 한 번 더 확인합니다."},{"k":"imp","w":"지급 청구","t":"서식 · 제목 · 서명란은 사업 설정 하나로","s":"청구내역 서식, 기본 학급, 지급신청서 제목 · 내용 서식 · 소속 · 서명란을 PC마다 따로 기억하지 않고 사업 설정으로 씁니다. 화면에서 고치면 이번에만 쓰이고, [이 사업 설정으로 저장]을 누르면 모든 PC에 적용됩니다. 예전에 PC에 기억해 둔 값은 어느 쪽을 쓸지 한 번 묻습니다. 서명란은 사업마다 한 번 적어 저장해 주세요."},{"k":"imp","w":"내역 검토","t":"가리기는 꺼진 채로 시작","s":"개인식별번호 · 계좌번호 · 연락처 가리기는 처음에 꺼져 있고, 켜 두면 이 PC에서 기억합니다."},{"k":"imp","w":"자료 등록","t":"달 띠 · 일괄 변경","s":"달은 한 줄 띠에서 고르고 건수가 함께 보입니다. 일괄 변경 줄은 줄을 체크했을 때만 나옵니다. 엑셀을 화면에 끌어다 놓으면 [엑셀에서 수업 가져오기] 창이 열립니다."},{"k":"imp","w":"화면 구성","t":"안 쓰는 기능 정리","s":"파일명 줄, 인쇄 · 통합 PDF 저장, 인쇄 설정(날인란은 남김), 수기 입력 백업 · 복원 단추, 인력 등록의 강사료 직접 입력 표, 사용 현황표 불러오기 · 내보내기를 없앴습니다. 예전 수기 백업 파일은 「데이터 백업·복원」에서 엽니다."},{"k":"fix","w":"화면 구성","t":"키보드 · 글자 크기 · 확인 창","s":"왼쪽 메뉴와 사업 구분을 키보드로 고를 수 있고, 작은 글자와 옅은 글자를 읽기 쉽게 키웠습니다. 보험료 취합 목록에서 파일을 빼거나 비울 때 한 번 더 묻습니다."}]},{"v":"2026.12.22","d":"2026-12-22","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준은 필요경비율만","s":"보험료 기준 표에는 적용 시작과 필요경비율만 보입니다. 고용 · 산재 요율과 구간은 「고용 · 산재 요율도 보기」를 눌러 법이 바뀔 때만 고칩니다."}]},{"v":"2026.12.21-11","d":"2026-12-21","items":[{"k":"new","w":"로그인","t":"PC 자료 잠금","s":"이 PC에 저장된 자료를 로그인 비밀번호로 암호화합니다. 로그인해야 자료가 열리고, 「로그인 상태 유지」를 켜면 그날 자정까지 다시 열어도 자동으로 열립니다. 처음 잠글 때 백업 파일을 먼저 내려받습니다."},{"k":"imp","w":"로그인","t":"다른 직원이 처음 여는 PC","s":"이 PC에서 처음 로그인하는 직원이나 비밀번호가 초기화된 직원은 연결 설정 때 정한 암호 문구를 한 번 넣으면 열립니다."}]},{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
 const UPD = { hideCard: false, later: '', latest: '', kind: 'all', timer: 0 };
 const UPD_KIND = { new: '새 기능', imp: '개선', fix: '고침' };
 // 판 비교: 2026.12.17-8 < 2026.12.21 < 2026.12.21-2
@@ -18486,8 +18479,9 @@ const payBox = (ga, sp, r, i) => {
 };
 
 /* --- 처리 현황 화면 --- */
-let statYm = '',
-  statOpen = '';
+// 화면 상태: ym 보는 달 · move 「다른 기안으로 옮기기」 중이면 { gk, sel:Set(줄 번호), to } · payDate 기안별로 고른 지출일자(일괄·사람별 체크에 씀)
+//   openG 펼쳐 둔 기안 명세 · kpiOpen 요약 줄에서 펼친 칸('' | amt 청구액 | ded 공제 합계 | net 실지급액) · dedView 공제 통계 보기(이 PC에 기억)
+const STAT = { ym: '', move: null, payDate: {}, openG: new Set(), kpiOpen: '', dedView: lsGet('statDedView', 'month') };
 const ymText = k => `${+k.slice(0, 4)}년 ${+k.slice(5)}월`;
 const atText = iso => {
   if (!iso) return '';
@@ -18539,10 +18533,6 @@ function renderStat() {
     });
 }
 const sumOf = (A, f) => A.reduce((a, y) => a + (f(y) || 0), 0);
-let statTab = 'month';
-var statMove = null; // 처리 현황 「다른 기안으로 옮기기」: { gk, sel:Set(줄 번호) }
-const statPayDate = {}; // 기안별로 고른 지출일자(일괄·사람별 체크에 씀)            // month = 월 현황, year = 연간 이력
-const statOpenG = new Set(); // 펼쳐 둔 기안 명세
 const mdText = iso => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -18550,8 +18540,6 @@ const mdText = iso => {
 };
 const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
 /* --- 세부 공제 통계: 소득세(기타소득세)·지방소득세·산재·고용 합계. 공제 합계 = 네 항목의 합, 실지급액 = 청구액 − 공제 합계 --- */
-var statKpiOpen = ''; // 요약 줄에서 펼친 칸: '' | amt(청구액) | ded(공제 합계) | net(실지급액)
-var statDedView = lsGet('statDedView', 'month');
 function dedSum(rows) {
   const o = { n: new Set(rows.filter(r => hasName(r.name)).map(r => r.name)).size, amt: 0, it: 0, lt: 0, ins1: 0, ins2: 0, net: 0 };
   rows.forEach(r => {
@@ -18602,12 +18590,12 @@ function drawStat(H) {
   const appsK = bizApps().filter(a => !!a.fee === isFee());
   const nowYm = statNowYm();
   const months = [...new Set([nowYm, ...groups.map(g => g.ym), ...appsK.map(a => a.ym)].filter(k => /^\d{4}-\d{2}$/.test(k)))].sort().reverse();
-  if (!statYm) {
+  if (!STAT.ym) {
     // 처음: 지금 작업 중인 달, 그 달에 아무 기록이 없으면 기록이 있는 가장 최근 달
     const has = k => groups.some(g => g.ym === k) || appsK.some(a => a.ym === k);
-    statYm = has(nowYm) ? nowYm : months.find(has) || nowYm;
+    STAT.ym = has(nowYm) ? nowYm : months.find(has) || nowYm;
   }
-  const ym = statYm,
+  const ym = STAT.ym,
     g = H.groups[histKey(biz, part, ym)];
   const apps = appsK.filter(a => a.ym === ym),
     chk = apps.filter(a => a.notes && a.notes.length).length;
@@ -18664,16 +18652,16 @@ function drawStat(H) {
     const sum = `<div class="st-kpi">
       <div><small>등록</small><b>${apps.length}<i>건</i></b>${chk ? `<span class="st-unpaid">확인 필요 ${chk}</span>` : ''}</div>
       <div><small>지급 인원</small><b>${R.length ? new Set(R.map(r => r.name)).size : 0}<i>명</i></b></div>
-      <div class="st-kc${statKpiOpen === 'amt' ? ' on' : ''}" data-kpi="amt" role="button" tabindex="0" title="누르면 청구액 내역"><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
+      <div class="st-kc${STAT.kpiOpen === 'amt' ? ' on' : ''}" data-kpi="amt" role="button" tabindex="0" title="누르면 청구액 내역"><small>청구액</small><b>${fmtN(sumOf(R, r => r.amt))}<i>원</i></b></div>
       ${(() => {
         const o = dedSum(R),
           tx = `세금 ${fmtN(o.it + o.lt)} (소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)})`,
           ins = `보험료 ${fmtN(o.ins1 + o.ins2)} (산재 ${fmtN(o.ins1)} · 고용 ${fmtN(o.ins2)})`;
         const t = isFee() ? `소득세 ${fmtN(o.it)} · 지방세 ${fmtN(o.lt)}` : `${tx} / ${ins}`;
         const sub = isFee() ? esc(t) : `${esc(tx)}<br><span class="st-dins">${esc(ins)}</span>`;
-        return `<div class="st-ded st-kc${statKpiOpen === 'ded' ? ' on' : ''}" data-kpi="ded" role="button" tabindex="0" title="${eAttr(t)} — 누르면 공제 내역"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${sub}</span></div>`;
+        return `<div class="st-ded st-kc${STAT.kpiOpen === 'ded' ? ' on' : ''}" data-kpi="ded" role="button" tabindex="0" title="${eAttr(t)} — 누르면 공제 내역"><small>공제 합계</small><b>${fmtN(o.ded)}<i>원</i></b><span class="st-dsub">${sub}</span></div>`;
       })()}
-      <div class="st-kc${statKpiOpen === 'net' ? ' on' : ''}" data-kpi="net" role="button" tabindex="0" title="누르면 실지급액 내역"><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
+      <div class="st-kc${STAT.kpiOpen === 'net' ? ' on' : ''}" data-kpi="net" role="button" tabindex="0" title="누르면 실지급액 내역"><small>실지급액</small><b>${fmtN(sumOf(R, r => r.net))}<i>원</i></b></div>
       <div><small>미지출 기안</small><b class="${unpaidN ? 'warn' : ''}">${unpaidN}<i>/${gians.filter(k => g && g.specs[k]).length}</i></b></div>
     </div>`;
     // 기안 × 단계
@@ -18728,7 +18716,7 @@ function drawStat(H) {
         : '';
     const insC = !isFee();
     const dedItems =
-      statDedView === 'year'
+      STAT.dedView === 'year'
         ? tms.map(k => ({ label: `${+k.slice(0, 4)}년 ${+k.slice(5)}월`, rows: gOf(k) ? specRowsView(gOf(k)) : [] })).filter(x => x.rows.length)
         : g
           ? specList(g)
@@ -18742,11 +18730,11 @@ function drawStat(H) {
       amt: ['청구액 내역', ['청구액']],
       ded: ['공제 내역', ['소득세', '지방세', '세금 계', '산재', '고용', '보험료 계', '공제 합계']],
       net: ['실지급액 내역', ['실지급액']]
-    }[statKpiOpen];
+    }[STAT.kpiOpen];
     const dedSec = !KT
       ? ''
-      : `<h4 class="st-dh">${KT[0]}<span class="st-sw"><button type="button" data-dedv="month" class="${statDedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${statDedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span><button type="button" class="st-lnk" data-kpi="">닫기 ▴</button></h4>` +
-        dedTableHtml(statDedView === 'year' ? '귀속 연월' : '기안', dedItems, statDedView === 'year' ? `${base}학년도 합계` : '합계', insC, KT[1]);
+      : `<h4 class="st-dh">${KT[0]}<span class="st-sw"><button type="button" data-dedv="month" class="${STAT.dedView === 'year' ? '' : 'on'}">이 달 · 기안별</button><button type="button" data-dedv="year" class="${STAT.dedView === 'year' ? 'on' : ''}">학년도 · 달별</button></span><button type="button" class="st-lnk" data-kpi="">닫기 ▴</button></h4>` +
+        dedTableHtml(STAT.dedView === 'year' ? '귀속 연월' : '기안', dedItems, STAT.dedView === 'year' ? `${base}학년도 합계` : '합계', insC, KT[1]);
     body = `${sum}<h4>진행</h4>${prog}${dedSec}${det ? `<h4>기안별 명세</h4>${det}` : ''}
       ${g ? `<div class="st-act st-act-r">${Object.keys(g.specs).length ? `<button type="button" class="st-lnk" data-specx="1">${statXlsxName()}</button>` : ''}<button type="button" class="st-lnk st-danger" data-delg="1">이 달 기록 삭제</button></div>` : ''}`;
   }
@@ -18757,20 +18745,20 @@ function drawStat(H) {
 async function statMoveGo(btn) {
   const H = await histLoad(),
     part = isFee() ? 'fee' : 'lec',
-    ym = statOpen || statYm,
+    ym = STAT.ym,
     g = H.groups[histKey(biz, part, ym)];
-  const gk = statMove.gk,
+  const gk = STAT.move.gk,
     sp = g && g.specs[gk];
   if (!sp) {
-    statMove = null;
+    STAT.move = null;
     render();
     return;
   }
   const nwEl = document.querySelector('[data-mvnew]');
-  if (nwEl) statMove.nw = nwEl.value;
+  if (nwEl) STAT.move.nw = nwEl.value;
   const selEl = document.querySelector('[data-mvt]');
-  if (selEl && !statMove.to) statMove.to = selEl.value;
-  const to = statMove.to === '__new__' ? String(statMove.nw || '').trim() : statMove.to;
+  if (selEl && !STAT.move.to) STAT.move.to = selEl.value;
+  const to = STAT.move.to === '__new__' ? String(STAT.move.nw || '').trim() : STAT.move.to;
   if (!to) {
     alert('옮길 기안 이름을 고르거나 넣으세요.');
     return;
@@ -18779,7 +18767,7 @@ async function statMoveGo(btn) {
     alert('같은 기안입니다.');
     return;
   }
-  const idx = [...statMove.sel].sort((a, b) => a - b),
+  const idx = [...STAT.move.sel].sort((a, b) => a - b),
     rows = idx.map(i => sp.rows[i]).filter(Boolean);
   if (!rows.length) return;
   if (
@@ -18794,7 +18782,7 @@ async function statMoveGo(btn) {
   let dst = g.specs[to];
   if (!dst) dst = g.specs[to] = { ...meta, rows: [] };
   dst.rows = [...(dst.rows || []), ...rows];
-  sp.rows = sp.rows.filter((r, i) => !statMove.sel.has(i));
+  sp.rows = sp.rows.filter((r, i) => !STAT.move.sel.has(i));
   if (sp.src === 'ledger') {
     // 다음에 사용 현황표를 다시 불러와도 옮긴 기안으로
     H.rowMove = H.rowMove || {};
@@ -18806,8 +18794,8 @@ async function statMoveGo(btn) {
   if (!sp.rows.length) delete g.specs[gk];
   Object.values(g.specs).forEach(x => specPaySync(x));
   await histSave();
-  statOpenG.add(to);
-  statMove = null;
+  STAT.openG.add(to);
+  STAT.move = null;
   render();
   showMsg(`${rows.length}줄을 「${gianLabel(gk)}」에서 「${to}」(으)로 옮겼습니다.`);
 }
@@ -18826,7 +18814,7 @@ function specBlock(gk, sp, fl, KN) {
       nOk = r.length - nUn;
     const pl = specPlan(sp),
       nPl = r.filter(y => rowPlan(sp, y)).length;
-    const ctl = `<span class="st-pay">날짜 <input type="date" aria-label="지출일자" data-bdate="${ga}" value="${eAttr(statPayDate[gk] || (pl && pl.d) || bkDay())}">${planGo(gk, sp)}${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
+    const ctl = `<span class="st-pay">날짜 <input type="date" aria-label="지출일자" data-bdate="${ga}" value="${eAttr(STAT.payDate[gk] || (pl && pl.d) || bkDay())}">${planGo(gk, sp)}${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
     inner += `<div class="st-bar"><span class="st-src">${led ? '사용 현황표 「' + esc(sp.file || '') + '」' : esc(atText(sp.at)) + ' 저장 기준'}</span>${ctl}${isFee() ? '' : `<button type="button" class="st-lnk" data-mvstart="${ga}">줄 옮기기</button>`}<button type="button" class="st-lnk st-danger" data-delspec="${ga}">명세 삭제</button></div>`;
     inner += led
       ? ledgerTable(sp, KN, ga, gk)
@@ -18834,22 +18822,22 @@ function specBlock(gk, sp, fl, KN) {
         r
           .map(
             (y, i) =>
-              `<tr${statMove && statMove.gk === gk && statMove.sel.has(i) ? ' class="st-mvon"' : ''}><td>${statMove && statMove.gk === gk ? `<input type="checkbox" aria-label="${eAttr(y.name)} 옮길 줄로 고르기" data-mvr="${i}"${statMove.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
+              `<tr${STAT.move && STAT.move.gk === gk && STAT.move.sel.has(i) ? ' class="st-mvon"' : ''}><td>${STAT.move && STAT.move.gk === gk ? `<input type="checkbox" aria-label="${eAttr(y.name)} 옮길 줄로 고르기" data-mvr="${i}"${STAT.move.sel.has(i) ? ' checked' : ''}> ` : ''}${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td>${isFee() ? `<td>${esc(y.kind)}</td>` : ''}<td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td><td>${esc(y.bank)}</td><td>${esc(y.acct)}</td>${payBox(ga, sp, y, i)}</tr>`
           )
           .join('') +
         `<tr class="sum"><td colspan="${isFee() ? 3 : 2}">합계 ${r.length}명</td><td class="num">${fmtN(sumOf(r, y => y.amt))}</td><td class="num">${fmtN(sumOf(r, y => y.it))}</td><td class="num">${fmtN(sumOf(r, y => y.lt))}</td>${ins ? `<td class="num">${fmtN(sumOf(r, y => y.ins1))}</td><td class="num">${fmtN(sumOf(r, y => y.ins2))}</td>` : ''}<td class="num">${fmtN(sumOf(r, y => y.net))}</td><td colspan="2"></td><td class="c">${nOk}/${r.length}</td></tr></tbody></table></div>`;
   }
-  if (sp && statMove && statMove.gk === gk) {
-    const M = [...statMove.sel].map(i => r[i]).filter(Boolean),
+  if (sp && STAT.move && STAT.move.gk === gk) {
+    const M = [...STAT.move.sel].map(i => r[i]).filter(Boolean),
       others = [
         ...new Set([
           ...(typeof gianEntries === 'function' ? gianEntries().map(e => e.name) : []),
-          ...Object.keys(((HIST && HIST.groups[histKey(biz, 'lec', statOpen || statYm)]) || {}).specs || {})
+          ...Object.keys(((HIST && HIST.groups[histKey(biz, 'lec', STAT.ym)]) || {}).specs || {})
         ])
       ]
         .filter(k => k && k !== gk)
         .sort((a, b) => a.localeCompare(b, 'ko'));
-    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1" aria-label="옮길 기안">${others.map(k => `<option${k === statMove.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${statMove.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${statMove.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(statMove.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
+    inner += `<div class="st-mvbar"><span>고른 <b>${new Set(M.map(y => y.name)).size}명</b> · ${fmtN(sumOf(M, y => y.amt))}원 →</span><select data-mvt="1" aria-label="옮길 기안">${others.map(k => `<option${k === STAT.move.to ? ' selected' : ''}>${esc(k)}</option>`).join('')}<option value="__new__"${STAT.move.to === '__new__' ? ' selected' : ''}>새 기안 이름…</option></select>${STAT.move.to === '__new__' ? `<input type="text" data-mvnew="1" placeholder="새 기안 이름" value="${eAttr(STAT.move.nw || '')}">` : ''}<span style="flex:1"></span><button type="button" class="ghost" data-mvcancel="1">취소</button><button type="button" data-mvgo="${ga}"${M.length ? '' : ' disabled'}>${new Set(M.map(y => y.name)).size}명 옮기기</button></div>`;
   }
   if (fl.length)
     inner += `<div class="st-files"><b>저장한 파일</b>${fl
@@ -18860,15 +18848,15 @@ function specBlock(gk, sp, fl, KN) {
           `<div class="st-file"><span>${esc(f.kind)}</span><span class="st-fn" title="${eAttr(f.name)}">${esc(f.name)}</span><span class="st-src">${esc(atText(f.at))} · ${kb(f.size)}</span><button type="button" class="st-lnk" data-dl="${f.id}">다운로드</button><button type="button" class="st-lnk st-danger" data-del="${f.id}">삭제</button></div>`
       )
       .join('')}</div>`;
-  return `<details class="st-g" data-gk="${ga}"${statOpenG.has(gk) ? ' open' : ''}><summary><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}<span class="st-src">${sumTxt}${fl.length ? ` · 파일 ${fl.length}` : ''}</span>${stat}</summary><div class="st-gb">${inner || '<div class="st-empty">명세가 없습니다.</div>'}</div></details>`;
+  return `<details class="st-g" data-gk="${ga}"${STAT.openG.has(gk) ? ' open' : ''}><summary><b>${esc(gianLabel(gk))}</b>${led ? ' <span class="st-tag">현황표</span>' : ''}<span class="st-src">${sumTxt}${fl.length ? ` · 파일 ${fl.length}` : ''}</span>${stat}</summary><div class="st-gb">${inner || '<div class="st-empty">명세가 없습니다.</div>'}</div></details>`;
 }
 $('paper').addEventListener(
   'toggle',
   e => {
     const d = e.target;
     if (d.classList && d.classList.contains('st-g')) {
-      if (d.open) statOpenG.add(d.dataset.gk);
-      else statOpenG.delete(d.dataset.gk);
+      if (d.open) STAT.openG.add(d.dataset.gk);
+      else STAT.openG.delete(d.dataset.gk);
     }
   },
   true
@@ -18984,7 +18972,7 @@ const bgUi = { open: true, months: new Set(), form: { g: '', n: '', f: '', t: ''
 
 /* --- 저장 --- */
 const bgPart = () => (isFee() ? 'fee' : 'lec');
-const bgBase = () => syOf(statYm || todayYm());
+const bgBase = () => syOf(STAT.ym || todayYm());
 function bgGet(H, part, base) {
   return (((H.budget || {})[biz] || {})[part] || {})[base] || null;
 }
@@ -19369,21 +19357,20 @@ document.addEventListener(
 $('paper').addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'stYm') {
-    statYm = t.value;
-    statOpen = '';
+    STAT.ym = t.value;
     render();
     return;
   }
   if (mode !== 'stat') return;
-  if (t.dataset.mvr !== undefined && statMove) {
+  if (t.dataset.mvr !== undefined && STAT.move) {
     const i = +t.dataset.mvr;
-    if (t.checked) statMove.sel.add(i);
-    else statMove.sel.delete(i);
+    if (t.checked) STAT.move.sel.add(i);
+    else STAT.move.sel.delete(i);
     render();
     return;
   }
-  if (t.dataset.mvt && statMove) {
-    statMove.to = t.value;
+  if (t.dataset.mvt && STAT.move) {
+    STAT.move.to = t.value;
     render();
     if (t.value === '__new__') {
       const x = document.querySelector('[data-mvnew]');
@@ -19391,18 +19378,18 @@ $('paper').addEventListener('change', async e => {
     }
     return;
   }
-  if (t.dataset.mvnew && statMove) {
-    statMove.nw = t.value;
+  if (t.dataset.mvnew && STAT.move) {
+    STAT.move.nw = t.value;
     return;
   }
   if (t.dataset.bdate !== undefined) {
-    statPayDate[t.dataset.bdate] = t.value;
+    STAT.payDate[t.dataset.bdate] = t.value;
     return;
   }
   if (t.dataset.rowkind !== undefined) {
     // 대표 지출일과 다른 날 지출한 사람: 재지급 / 정상(추가 지급)
     const H = await histLoad(),
-      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', statOpen || statYm)];
+      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', STAT.ym)];
     const sp = og && og.specs[t.dataset.rowkind],
       r = sp && sp.rows[+t.dataset.ri];
     if (!r) return;
@@ -19419,7 +19406,7 @@ $('paper').addEventListener('change', async e => {
   }
   if (t.dataset.rowpay !== undefined) {
     const H = await histLoad(),
-      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', statOpen || statYm)];
+      og = H.groups[histKey(biz, isFee() ? 'fee' : 'lec', STAT.ym)];
     const gk = t.dataset.rowpay,
       sp = og && og.specs[gk],
       r = sp && sp.rows[+t.dataset.ri];
@@ -19427,7 +19414,7 @@ $('paper').addEventListener('change', async e => {
     specPaySync(sp);
     const pl0 = rowPlan(sp, r);
     r.paid = t.checked;
-    r.payDate = t.checked ? pl0 || statPayDate[gk] || bkDay() : '';
+    r.payDate = t.checked ? pl0 || STAT.payDate[gk] || bkDay() : '';
     specPaySync(sp);
     await histSave();
     render();
@@ -19435,23 +19422,23 @@ $('paper').addEventListener('change', async e => {
 });
 onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   if (t.dataset.kpi !== undefined) {
-    statKpiOpen = !t.dataset.kpi || statKpiOpen === t.dataset.kpi ? '' : t.dataset.kpi;
+    STAT.kpiOpen = !t.dataset.kpi || STAT.kpiOpen === t.dataset.kpi ? '' : t.dataset.kpi;
     render();
     return;
   }
   if (t.dataset.mvg !== undefined) {
-    statMove = { gk: t.dataset.mvg, sel: new Set(t.dataset.mvi.split(',').filter(Boolean).map(Number)), to: (statMove && statMove.to) || '' };
-    statOpenG.add(t.dataset.mvg);
+    STAT.move = { gk: t.dataset.mvg, sel: new Set(t.dataset.mvi.split(',').filter(Boolean).map(Number)), to: (STAT.move && STAT.move.to) || '' };
+    STAT.openG.add(t.dataset.mvg);
     render();
     return;
   }
   if (t.dataset.mvstart !== undefined) {
-    statMove = { gk: t.dataset.mvstart, sel: new Set(), to: '' };
+    STAT.move = { gk: t.dataset.mvstart, sel: new Set(), to: '' };
     render();
     return;
   }
   if (t.dataset.mvcancel) {
-    statMove = null;
+    STAT.move = null;
     render();
     return;
   }
@@ -19459,25 +19446,20 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     statMoveGo(t);
     return;
   }
-  if (t.dataset.tab) {
-    statTab = t.dataset.tab;
-    render();
-    return;
-  }
   if (t.dataset.dedv) {
-    statDedView = t.dataset.dedv;
-    lsSet('statDedView', statDedView);
+    STAT.dedView = t.dataset.dedv;
+    lsSet('statDedView', STAT.dedView);
     render();
     return;
   }
   if (t.dataset.sm) {
-    statYm = t.dataset.sm;
+    STAT.ym = t.dataset.sm;
     render();
     return;
   }
   if (t.dataset.smy) {
-    const y = +statYm.slice(0, 4) + +t.dataset.smy;
-    statYm = `${y}-${statYm.slice(5)}`;
+    const y = +STAT.ym.slice(0, 4) + +t.dataset.smy;
+    STAT.ym = `${y}-${STAT.ym.slice(5)}`;
     render();
     return;
   }
@@ -19487,7 +19469,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
   }
   const H = await histLoad(),
     part = isFee() ? 'fee' : 'lec',
-    openYm = statOpen || statYm,
+    openYm = STAT.ym,
     og = H.groups[histKey(biz, part, openYm)];
   if (t.dataset.do) {
     statDo(t.dataset.dg || '', t.dataset.do);
@@ -19498,9 +19480,9 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     const gk = t.dataset.dg || '',
       st = t.dataset.ds,
       nm = (statSteps().find(x => x[0] === t.dataset.ds) || [])[1] || '',
-      g0 = H.groups[histKey(biz, part, statYm)];
+      g0 = H.groups[histKey(biz, part, STAT.ym)];
     if (!g0) return;
-    const lab = `${ymText(statYm)} 「${gianLabel(gk)}」 · ${nm}`,
+    const lab = `${ymText(STAT.ym)} 「${gianLabel(gk)}」 · ${nm}`,
       off = !!t.dataset.dv;
     if (
       !confirm(
@@ -19532,9 +19514,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     return;
   }
   if (t.dataset.open) {
-    statYm = t.dataset.open;
-    statOpen = '';
-    statTab = 'month';
+    STAT.ym = t.dataset.open;
     render();
     return;
   }
@@ -19548,7 +19528,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     const un = sp.rows.filter(r => !rowPaid(sp, r));
     if (t.dataset.planall !== undefined) {
       const pl = specPlan(sp),
-        d = statPayDate[gk] || (pl && pl.d) || bkDay();
+        d = STAT.payDate[gk] || (pl && pl.d) || bkDay();
       if (!confirm(`${gianLabel(gk)}: 미지출 ${un.length}명의 지출 예정일을 ${dText(d)}(으)로 지정할까요?\n(지출 처리는 하지 않습니다)`)) return;
       busyBtn(t);
       un.forEach(r => {
@@ -19603,7 +19583,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     specPaySync(sp);
     if (t.dataset.payall !== undefined) {
       const pl = specPlan(sp),
-        d = statPayDate[gk] || (pl && pl.d) || bkDay(),
+        d = STAT.payDate[gk] || (pl && pl.d) || bkDay(),
         n = sp.rows.filter(r => !r.paid).length;
       if (!confirm(`${gianLabel(gk)}: 미지출 ${n}명을 ${dText(d)} 지출로 표시할까요?`)) return;
       busyBtn(t);
@@ -19665,7 +19645,6 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
       return;
     for (const f of og.files) await idb.del('hf:' + f.id).catch(() => {});
     delete H.groups[histKey(biz, part, openYm)];
-    statOpen = '';
     await histSave();
     render();
     return;
@@ -19768,10 +19747,10 @@ async function feeSpecSave(g) {
 
 // 「진행」 표의 [하기] · [이어서 하기]: 그 기안 · 그 달 자료를 열고 그 단계 화면으로. 자료가 이 PC에 없으면(기록만 있는 달) 왜 못 여는지 알림
 async function statDo(gk, step) {
-  const ym = statYm,
+  const ym = STAT.ym,
     name = (statSteps().find(x => x[0] === step) || [])[1] || '',
     go = () => {
-      rvRec = null;
+      RV.rec = null;
       rvMode(step);
       showMsg(`「${gianLabel(gk)}」 ${ymText(ym)} · ${name} 화면입니다.`);
     };
@@ -19834,7 +19813,7 @@ function ledgerTable(sp, KN, ga, gk) {
     g.rows.push(y);
   });
   const cols = 9 + (ins ? 2 : 0);
-  const mv = statMove && gk !== undefined && statMove.gk === gk ? statMove : null;
+  const mv = STAT.move && gk !== undefined && STAT.move.gk === gk ? STAT.move : null;
   const line = (y, i) =>
     `<tr${mv && mv.sel.has(r.indexOf(y)) ? ' class="st-mvon"' : ''}><td>${mv ? `<input type="checkbox" data-mvr="${r.indexOf(y)}"${mv.sel.has(r.indexOf(y)) ? ' checked' : ''}> ` : ''}${i + 1}</td><td>${esc(y.name)}${jointHtml(y)}</td><td>${esc(String(y.jumin).slice(0, 6))}</td><td>${esc(y.kind)}</td><td title="${eAttr(y.detail)}">${esc(y.prog)}</td><td class="num">${fmtN(y.amt)}</td><td class="num">${fmtN(y.it)}</td><td class="num">${fmtN(y.lt)}</td>${ins ? `<td class="num">${fmtN(y.ins1)}${mixHtml(y)}</td><td class="num">${fmtN(y.ins2)}</td>` : ''}<td class="num">${fmtN(y.net)}</td>${payBox(ga, sp, y, r.indexOf(y))}</tr>`;
   const sumRow = (A, label) =>
@@ -20311,13 +20290,12 @@ idb
    ===================================================================== */
 /* --- 보험료: 다른 기안 강사료 합산 (취합 파일이 없을 때). 같은 달 다른 기안을 고르면, 이 기안 강사 중 그 기안에도 있는 사람은 강사료를 합해 보여 줌. 보험료 집계는 합산 후 원단위 절삭(insOf), 처리 현황 명세는 기안별(specView) ---
    다른 기안 금액: 수기 기안 그 달 수업 → 없으면 처리 현황 기록 → 없으면 그 달 엑셀 기안 파일(보험료 산출 양식·강사 정보 청구액) */
-var insXSel = lsJson('insXSel');
-var insXCache = {},
-  insXBusy = '';
+// 상태: sel 고른 기안(이 PC에 기억) · cache 읽어 둔 다른 기안 자료 · busy 읽는 중인 묶음 · lastMode 마지막으로 그린 화면 · open 목록 펼침
+const INSX = { sel: lsJson('insXSel'), cache: {}, busy: '', lastMode: '', open: false };
 function insXKey() {
   try {
     const { y, m } = curYM(),
-      ym = rvRecOn() ? rvRec.ym : `${y}-${pad2(m)}`;
+      ym = rvRecOn() ? RV.rec.ym : `${y}-${pad2(m)}`;
     return `${biz}|${ym}|${gianCurName() || ''}`;
   } catch (e) {
     return '';
@@ -20397,18 +20375,18 @@ async function insGianLoad(b, ym, nm) {
     return { name: nm, src: '', amt, extra, les: [] };
   }
 }
-// 같은 달 다른 기안들을 읽어 insXCache[key]에(「다른 기안 강사료 합산」 목록과 보험료 집계 묶음이 함께 씀)
+// 같은 달 다른 기안들을 읽어 INSX.cache[key]에(「다른 기안 강사료 합산」 목록과 보험료 집계 묶음이 함께 씀)
 async function insXLoad(key) {
-  if (insXCache[key] || insXBusy === key) return;
-  insXBusy = key;
+  if (INSX.cache[key] || INSX.busy === key) return;
+  INSX.busy = key;
   const [b, ym, cur] = key.split('|'),
     out = [];
   for (const nm of await insGianNames(b, ym, cur)) {
     const g = await insGianLoad(b, ym, nm);
     if (g.amt.size) out.push({ ...g, byKey: insByKey(g.amt) });
   }
-  insXCache[key] = out;
-  insXBusy = '';
+  INSX.cache[key] = out;
+  INSX.busy = '';
   render(); // 지급 청구 화면도 합산 금액으로 다시 그림
 }
 // 같은 사람 열쇠(sameName) → 금액(한 기안 안에서 겉보기 같은 이름은 더함)
@@ -20421,8 +20399,8 @@ function insByKey(amt) {
 function insXApply(people, gname) {
   if (!insXAvail()) return;
   const key = insXKey(),
-    sel = insXSel[key] || [],
-    list = insXCache[key];
+    sel = INSX.sel[key] || [],
+    list = INSX.cache[key];
   if (!sel.length || !list) return;
   people.forEach(p => {
     const k = sameName(p.name);
@@ -20437,8 +20415,6 @@ function insXApply(people, gname) {
       });
   });
 }
-var insXLastMode = '',
-  insXOpen = false; // 목록 펼침
 const insXModes = ['info', 'days', 'ins', 'acq']; // 목록이 보이는 화면: 강사 인적사항·월별 출강 내역·보험료 집계·취득신고
 // 목록 안내(ⓘ)
 const insXTip = `<span class="hint tip" tabindex="0">고른 기안과 같은 강사는 한 달 합산 지급<i class="ti">i</i><span class="tipbody"><b>여기서 고른 기안만 합칩니다.</b> 고르지 않으면 모든 화면과 저장 파일에 이 기안 내용만 나옵니다.<br>기안을 고르면 그 기안에도 있는 같은 강사의 한 달 치를 합쳐 한 번에 지급합니다(보험료를 합산 금액으로 계산해야 10원 단위 차이가 나지 않음). 고르면 상대 기안에도 같이 골라지고, 풀면 같이 풀립니다. 각 기안의 수업·금액은 고치지 않습니다.<br><b>강사 인적사항</b>: 같은 강사의 청구액·취득신고 = 한 달 합산(줄 아래 기안별 금액). 대량청구·지급신청서·인력 등록도 합산 금액.<br><b>지급</b>: 먼저 지급 청구를 저장한 기안에서 합산 지급, 나중 기안의 지급 파일에서는 그 강사가 빠집니다(증빙은 합산 그대로). 처리 현황에는 기안별 몫으로 나눠 기록(공제 합 = 실제 공제). 상대 기안에 따로 지급한 기록이 있으면 합치지 않습니다.<br><b>월별 출강 내역·취득신고</b>: 고른 기안의 같은 강사 수업을 목록 안(그 강사 줄 아래)에 넣고 합계에 포함.<br><b>보험료 집계</b>: 합산 후 원단위 절삭 + 이름 아래 기안별 세부내역. <b>개인별 현황표</b>: 고른 기안 강사까지 모두.<br>이름은 띄어쓰기·보이지 않는 글자 차이를 무시하고 비교합니다. 「보험료 제외」로 표시한 기안은 목록에 나오지 않습니다.</span></span>`;
@@ -20448,8 +20424,8 @@ function insXDraw() {
   if (!el) return;
   if (!printing) {
     // 이 화면들에 들어올 때마다 다른 기안 자료를 새로 읽음(지급 청구 등이 안에서 인적사항을 그릴 때(printing)는 그대로)
-    if (insXModes.includes(mode) && !insXModes.includes(insXLastMode)) insXCache = {};
-    insXLastMode = mode;
+    if (insXModes.includes(mode) && !insXModes.includes(INSX.lastMode)) INSX.cache = {};
+    INSX.lastMode = mode;
   }
   const show = insXModes.includes(mode) && !printing && insXAvail();
   el.hidden = !show;
@@ -20458,12 +20434,12 @@ function insXDraw() {
     return;
   }
   const key = insXKey(),
-    list = insXCache[key],
-    sel = insXSel[key] || [],
+    list = INSX.cache[key],
+    sel = INSX.sel[key] || [],
     [, ym] = key.split('|');
-  // 한 줄 요약(제목 · 안내 · 고른 기안) + [고르기]를 누르면 목록이 펼쳐짐(insXOpen — 화면을 다시 열면 접힘)
+  // 한 줄 요약(제목 · 안내 · 고른 기안) + [고르기]를 누르면 목록이 펼쳐짐(INSX.open — 화면을 다시 열면 접힘)
   const head = (note, pick) =>
-    `<div class="ix-h"><b>다른 기안 강사료 합산</b>${pick ? insXTip : ''}<span class="ix-sum" title="${eAttr(String(note).replace(/<[^>]+>/g, ''))}">${note}</span>${pick ? `<button type="button" class="ghost sm ix-tg" data-ixopen="1" aria-expanded="${insXOpen}" aria-controls="ixList">${insXOpen ? '접기' : '고르기'}</button>` : ''}</div>`;
+    `<div class="ix-h"><b>다른 기안 강사료 합산</b>${pick ? insXTip : ''}<span class="ix-sum" title="${eAttr(String(note).replace(/<[^>]+>/g, ''))}">${note}</span>${pick ? `<button type="button" class="ghost sm ix-tg" data-ixopen="1" aria-expanded="${INSX.open}" aria-controls="ixList">${INSX.open ? '접기' : '고르기'}</button>` : ''}</div>`;
   if (!list) {
     el.innerHTML = head('같은 달 다른 기안을 찾는 중…');
     insXLoad(key);
@@ -20488,7 +20464,7 @@ function insXDraw() {
         : `<b class="ix-ov">${on.length}개 선택</b> ${esc(on.map(o => o.name).join(', '))}`;
   el.innerHTML =
     head(`${ymText(ym)} · ${state}`, true) +
-    `<div class="ix-l" id="ixList"${insXOpen ? '' : ' hidden'}>${list
+    `<div class="ix-l" id="ixList"${INSX.open ? '' : ' hidden'}>${list
       .map(o => {
         const ov = [...o.byKey.keys()].filter(k => mine.has(k)).length;
         return `<label><input type="checkbox" data-ix="${eAttr(o.name)}"${sel.includes(o.name) ? ' checked' : ''}>${esc(o.name)}<span class="ix-src">강사 ${o.amt.size}명</span>${ov ? `<span class="ix-ov">겹치는 강사 ${ov}명</span>` : ''}<span class="ix-src">${esc(o.src)}</span></label>`;
@@ -20501,17 +20477,17 @@ function insXDraw() {
 function insXSetSel(names) {
   const key = insXKey(),
     [b, ym, cur] = key.split('|'),
-    old = insXSel[key] || [];
+    old = INSX.sel[key] || [];
   const mate = (g, on) => {
     const k = `${b}|${ym}|${g}`,
-      s = new Set(insXSel[k] || []);
+      s = new Set(INSX.sel[k] || []);
     on ? s.add(cur) : s.delete(cur);
-    insXSel[k] = [...s];
+    INSX.sel[k] = [...s];
   };
   names.filter(g => !old.includes(g)).forEach(g => mate(g, true));
   old.filter(g => !names.includes(g)).forEach(g => mate(g, false));
-  insXSel[key] = names;
-  lsSet('insXSel', JSON.stringify(insXSel));
+  INSX.sel[key] = names;
+  lsSet('insXSel', JSON.stringify(INSX.sel));
   render();
   const n = insXPicked().length,
     merged = n ? (getInsGroups().groups || []).flatMap(g => g.people).filter(p => p.from.length > 1).length : 0;
@@ -20524,7 +20500,7 @@ function insXSetSel(names) {
 $('insX').addEventListener('change', e => {
   const x = e.target.closest('[data-ix]');
   if (!x) return;
-  const cur = new Set(insXSel[insXKey()] || []);
+  const cur = new Set(INSX.sel[insXKey()] || []);
   if (
     !x.checked &&
     !confirm(
@@ -20540,7 +20516,7 @@ $('insX').addEventListener('change', e => {
 });
 $('insX').addEventListener('click', e => {
   if (e.target.closest('[data-ixopen]')) {
-    insXOpen = !insXOpen;
+    INSX.open = !INSX.open;
     insXDraw();
     const tg = $('insX').querySelector('[data-ixopen]');
     if (tg) tg.focus();
@@ -20548,7 +20524,7 @@ $('insX').addEventListener('click', e => {
   }
   const btn = e.target.closest('[data-ixall]');
   if (!btn) return;
-  const list = insXCache[insXKey()] || [];
+  const list = INSX.cache[insXKey()] || [];
   if (btn.dataset.ixall === '1') return insXSetSel(list.map(o => o.name));
   const n = insXPicked().length;
   if (!n) return;
@@ -20557,8 +20533,8 @@ $('insX').addEventListener('click', e => {
 });
 /* =====================================================================
    강사 인적사항·월별 출강 내역: 고른 다른 기안에 같은 강사가 있으면 지출증빙용으로 덧붙임
-   - 고르는 곳: 「다른 기안 강사료 합산」 목록(insXDraw, 보험료 집계와 같은 선택 insXSel)
-   - 다른 기안 자료: insXCache ← insGianLoad(금액 amt · 수업 줄 les). 같은 사람은 sameName으로 비교
+   - 고르는 곳: 「다른 기안 강사료 합산」 목록(insXDraw, 보험료 집계와 같은 선택 INSX.sel)
+   - 다른 기안 자료: INSX.cache ← insGianLoad(금액 amt · 수업 줄 les). 같은 사람은 sameName으로 비교
    - 선택은 두 기안이 서로(한쪽에서 고르거나 풀면 다른 쪽도). 각 기안의 수업·금액은 고치지 않고 보여 주고 저장할 때만 합산
    - 함께 지급(12-16): 같은 달 여러 기안에 나온 강사는 한 달 치를 합쳐 한 번에 지급(보험료가 합산 금액 기준이어야 해서)
      인적사항 청구액·취득신고 = 한 달 합산(→ 대량청구·지급신청서·인력 등록도 합산), 줄 아래 기안별 금액
@@ -20903,8 +20879,8 @@ function xgPaidBy(k) {
 async function xgReady() {
   if (!insXAvail()) return;
   const key = insXKey();
-  if (!(insXSel[key] || []).length) return;
-  for (let i = 0; i < 100 && !insXCache[key]; i++) {
+  if (!(INSX.sel[key] || []).length) return;
+  for (let i = 0; i < 100 && !INSX.cache[key]; i++) {
     insXLoad(key);
     await new Promise(r => setTimeout(r, 50));
   }
@@ -21017,10 +20993,8 @@ function jointHtml(y) {
    ===================================================================== */
 const GIAN_MODES = ['info', 'days', 'ins', 'acq', 'pay', 'app', 'reg'];
 // 기안 선택 상자: 엑셀 기안(drafts)과 수기 기안(wsets)을 이름으로 묶어 하나의 목록으로 (검색 · 최근 순 · 보관)
-var gbOpen = false,
-  gbQ = '',
-  gbArch = false,
-  gbMenu = '';
+// 화면 상태: open 목록 열림 · q 목록에서 찾는 글 · arch 보관한 기안 펼침 · menu 줄 메뉴를 연 기안
+const GB = { open: false, q: '', arch: false, menu: '' };
 function gianEntries() {
   const m = new Map();
   const get = n => {
@@ -21087,7 +21061,7 @@ function barPatch(bar, html) {
   if (live.id === 'gsQ') {
     const old = bar.querySelector('.gs-dd'),
       nw = t.querySelector('.gs-dd');
-    if (!old || !nw || !gbOpen) return false;
+    if (!old || !nw || !GB.open) return false;
     [...old.children].forEach(c => {
       if (c !== live) c.remove();
     });
@@ -21102,7 +21076,7 @@ function barPatch(bar, html) {
     const dd = nw.querySelector('.sr-dd');
     if (dd) old.appendChild(dd);
     const gd = bar.querySelector('.gs-dd');
-    if (gd && !gbOpen) gd.remove();
+    if (gd && !GB.open) gd.remove();
   }
   return true;
 }
@@ -21123,7 +21097,7 @@ function draftBar() {
     : `${curSrc}${mode === 'edit' && wsetNow() ? ` · ${+work.ym.slice(5)}월 입력 중` : ce && ce.meta ? ' · ' + ce.meta : ''}`;
   const act = all.filter(e => !e.archived),
     arch = all.filter(e => e.archived);
-  const q = gbQ.trim().toLowerCase(),
+  const q = GB.q.trim().toLowerCase(),
     hit = e => !q || e.name.toLowerCase().includes(q);
   const row = e => {
     const on = e.name === cur,
@@ -21134,7 +21108,7 @@ function draftBar() {
         ? `<span class="gs-src"><button type="button" data-gsrc="ex">엑셀</button><button type="button" data-gsrc="man">수기</button></span>`
         : '') +
       `<span class="gs-m">${esc(e.meta)}</span><button type="button" class="gs-dot" data-gmenu="${eAttr(e.name)}" aria-label="기안 메뉴">⋯</button>` +
-      (gbMenu === e.name
+      (GB.menu === e.name
         ? `<span class="gs-pop"><button type="button" data-gact="ren">이름 고치기</button><button type="button" data-gact="per">운영 기간</button><button type="button" data-gact="arch">${e.archived ? '보관 해제' : '보관'}</button><button type="button" data-gact="del" class="gs-del">삭제</button></span>`
         : '') +
       `</div>`
@@ -21143,31 +21117,31 @@ function draftBar() {
   const list = act.filter(hit),
     alist = arch.filter(hit);
   const html = `<span class="gb-l">기안</span>
-    <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${gbOpen}" title="${eAttr((cur || '선택 안 함') + (curState ? ' — ' + curState : ''))}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
+    <div class="gs"><button type="button" class="gs-btn" id="gsBtn" aria-expanded="${GB.open}" title="${eAttr((cur || '선택 안 함') + (curState ? ' — ' + curState : ''))}"><b>${esc(cur || '선택 안 함')}</b><span class="gs-st">${esc(curState)}</span><span class="gs-car">▾</span></button>
     ${
-      gbOpen
-        ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기…" aria-label="기안 이름 찾기" value="${eAttr(gbQ)}" autocomplete="off">
+      GB.open
+        ? `<div class="gs-dd"><input type="search" id="gsQ" placeholder="기안 이름 찾기…" aria-label="기안 이름 찾기" value="${eAttr(GB.q)}" autocomplete="off">
       <div class="gs-cap">사용 중 · 최근 순</div>${list.map(row).join('') || '<div class="gs-empty">기안이 없습니다</div>'}
-      ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${gbArch || q ? '▴' : '▾'}</button>${gbArch || q ? alist.map(row).join('') : ''}` : ''}
+      ${arch.length ? `<button type="button" class="gs-ah" id="gsArch">보관한 기안 ${arch.length}개 ${GB.arch || q ? '▴' : '▾'}</button>${GB.arch || q ? alist.map(row).join('') : ''}` : ''}
 </div>`
         : ''
     }</div>
     <span class="gs-cnt">사용 중 ${act.length}${arch.length ? ` · 보관 ${arch.length}` : ''}</span>
     <span class="hint tip" tabindex="0"><i class="ti">i</i><span class="tipbody">기안마다 자료와 검토 내용이 따로 보관됩니다. 엑셀로 불러온 기안과 수기 입력 기안은 <b>이름이 같으면 하나</b>로 묶여 「엑셀·수기」로 보이고, 줄의 [엑셀]/[수기]로 어느 자료로 볼지 고릅니다(수기 입력 화면에서는 수기 자료).<br>⋯ 메뉴: 이름 고치기(엑셀·수기 함께), 보관(끝난 기안을 목록 아래로 접어 둠, 지우지 않음), 삭제(파일·명단·수업이 지워짐, 처리 현황 기록은 남음).</span></span>
     <button type="button" class="ghost gadd" id="${mode === 'edit' ? 'wAdd' : 'gianAdd'}" title="${mode === 'edit' ? '새 수기 입력 기안' : '강사료 엑셀 파일로 기안 추가'}">기안 추가</button>
-    <span class="sr-sp"></span><div class="sr"><input type="search" id="srQ" placeholder="강사·학교·기관 검색" value="${eAttr(srQ)}" autocomplete="off" aria-label="강사·학교·기관 검색">${srOpen && srQ.trim() ? srDrop() : ''}</div>`;
+    <span class="sr-sp"></span><div class="sr"><input type="search" id="srQ" placeholder="강사·학교·기관 검색" value="${eAttr(SR.q)}" autocomplete="off" aria-label="강사·학교·기관 검색">${SR.open && SR.q.trim() ? srDrop() : ''}</div>`;
   if (barPatch(bar, html)) return; // 검색칸에 입력 중이면 칸은 두고 목록만 바꿈 (칸을 다시 만들면 한글 조합이 끊겨 자모가 따로 들어감)
   bar.innerHTML = html;
-  if (srOpen && !gbOpen) {
+  if (SR.open && !GB.open) {
     const si = $('srQ');
     if (si && document.activeElement !== si) {
       si.focus();
       si.setSelectionRange(si.value.length, si.value.length);
     }
   }
-  if (gbOpen) {
+  if (GB.open) {
     const qi = $('gsQ');
-    if (qi && document.activeElement !== qi && !gbMenu) {
+    if (qi && document.activeElement !== qi && !GB.menu) {
       qi.focus();
       qi.setSelectionRange(qi.value.length, qi.value.length);
     }
@@ -21176,9 +21150,9 @@ function draftBar() {
 function gianOpenEntry(name, src) {
   const e = gianEntries().find(x => x.name === name);
   if (!e) return;
-  gbOpen = false;
-  gbMenu = '';
-  gbQ = '';
+  GB.open = false;
+  GB.menu = '';
+  GB.q = '';
   let use = src || (mode === 'edit' ? 'man' : e.ex && e.man ? ((e.ex.at || '') >= (e.man.at || '') ? 'ex' : 'man') : e.ex ? 'ex' : 'man');
   if (use === 'man' && !e.man) {
     // 수기 입력 화면에서 엑셀만 있는 기안 → 같은 이름의 빈 수기 기안을 만듦
@@ -21277,16 +21251,16 @@ async function gianRename(name) {
   }
   draftsPersist();
   wsetsPersist();
-  gbMenu = '';
+  GB.menu = '';
   let n = 0;
   try {
     n = await histRenameGian(name, nv);
   } catch (er) {
     console.error(er);
   }
-  if (statOpenG.has(name)) {
-    statOpenG.delete(name);
-    statOpenG.add(nv);
+  if (STAT.openG.has(name)) {
+    STAT.openG.delete(name);
+    STAT.openG.add(nv);
   }
   render();
   showMsg(`기안 이름을 「${name}」 → 「${nv}」(으)로 바꿨습니다` + (n ? ` · 처리 현황 기록 ${n}건도 함께 바꿈` : ''));
@@ -21304,7 +21278,7 @@ function gianArchive(name) {
   if (e.man) e.man.archived = to;
   draftsPersist();
   wsetsPersist();
-  gbMenu = '';
+  GB.menu = '';
   draftBar();
 }
 function gianDelete(name) {
@@ -21334,7 +21308,7 @@ function gianDelete(name) {
       }
     });
   if (e.man) wsetDelete(e.man.id, true);
-  gbMenu = '';
+  GB.menu = '';
   render();
 }
 
@@ -21345,20 +21319,20 @@ $('gianBar').addEventListener('click', e => {
   if (!x) return;
   if (x.id === 'gsQ') return;
   if (x.id === 'wAdd') {
-    gbOpen = false;
+    GB.open = false;
     wsetAdd();
     return;
   }
   if (x.id === 'gianAdd') {
-    gbOpen = false;
+    GB.open = false;
     draftBar();
     $('file').click();
     return;
   }
   if (x.id === 'gsBtn') {
-    gbOpen = !gbOpen;
-    gbMenu = '';
-    if (gbOpen && !HIST)
+    GB.open = !GB.open;
+    GB.menu = '';
+    if (GB.open && !HIST)
       histLoad()
         .then(() => draftBar())
         .catch(() => {});
@@ -21366,13 +21340,13 @@ $('gianBar').addEventListener('click', e => {
     return;
   }
   if (x.id === 'gsArch') {
-    gbArch = !gbArch;
+    GB.arch = !GB.arch;
     draftBar();
     return;
   }
   const rowName = x.closest('.gs-row') && x.closest('.gs-row').dataset.gname;
   if (x.dataset.gmenu !== undefined) {
-    gbMenu = gbMenu === x.dataset.gmenu ? '' : x.dataset.gmenu;
+    GB.menu = GB.menu === x.dataset.gmenu ? '' : x.dataset.gmenu;
     draftBar();
     return;
   }
@@ -21380,8 +21354,8 @@ $('gianBar').addEventListener('click', e => {
     const a = x.dataset.gact;
     if (a === 'ren') gianRename(rowName);
     else if (a === 'per') {
-      gbOpen = false;
-      gbMenu = '';
+      GB.open = false;
+      GB.menu = '';
       draftBar();
       gianPeriodOpen(rowName);
     } else if (a === 'arch') gianArchive(rowName);
@@ -21396,7 +21370,7 @@ $('gianBar').addEventListener('click', e => {
 });
 $('gianBar').addEventListener('input', e => {
   if (e.target.id === 'gsQ') {
-    gbQ = e.target.value;
+    GB.q = e.target.value;
     const pos = e.target.selectionStart;
     draftBar();
     const qi = $('gsQ');
@@ -21409,7 +21383,7 @@ $('gianBar').addEventListener('input', e => {
 $('gianBar').addEventListener('keydown', e => {
   if (e.target.id !== 'gsQ') return;
   if (e.key === 'Escape') {
-    gbOpen = false;
+    GB.open = false;
     draftBar();
   }
   if (e.key === 'Enter') {
@@ -21422,7 +21396,8 @@ $('gianBar').addEventListener('keydown', e => {
    ===================================================================== */
 /* --- 내역 검토 월별: 지금 기안의 학년도 12달 띠. 달을 누르면 아래 4개 탭이 그 달 내역으로 ---
    수기 기안 = 그 달 수업(work.ym), 엑셀 기안 = 같은 이름으로 불러온 그 달 파일(파일 이름의 ○월), 기록만 있는 달 = 처리 현황 그 달 */
-var rvYearOff = 0;
+// 화면 상태: yearOff 보는 학년도(0 = 지금 달의 학년도, ±1씩 옮김) · rec 처리 현황 기록만 있는 달을 보는 중이면 그 기록(아래 설명)
+const RV = { yearOff: 0, rec: null };
 function rvMonthOfDraft(d) {
   const m = /(\d{1,2})\s*월/.exec(d.fname || '');
   return m ? +m[1] : 0;
@@ -21461,9 +21436,9 @@ function rvDraw() {
     return;
   }
   const { y, m } = curYM(),
-    cur = rvRecOn() ? rvRec.ym : `${y}-${pad2(m)}`,
+    cur = rvRecOn() ? RV.rec.ym : `${y}-${pad2(m)}`,
     today = todayYm();
-  const base = syOf(cur) + (rvYearOff || 0),
+  const base = syOf(cur) + (RV.yearOff || 0),
     months = syMonths(base);
   const cellOf = k => {
     const { les, ex, sp } = rvData(name, k),
@@ -21499,13 +21474,12 @@ function rvDraw() {
   tlCenter(el);
 }
 /* --- 처리 현황 기록만 있는 달: 내역 검토에 머물며 보여 줌 ---
-   rvRec = { key(사업|기안), name, ym }. 보험료 집계는 기록의 청구액으로 계산(getInsGroups가 이 자료를 씀 → 화면·엑셀 저장 같음),
+   RV.rec = { key(사업|기안), name, ym }. 보험료 집계는 기록의 청구액으로 계산(getInsGroups가 이 자료를 씀 → 화면·엑셀 저장 같음),
    다른 탭은 「수업 목록이 없습니다」 안내. 내역 검토가 아닌 화면으로 가면 풀림(render) */
-var rvRec = null;
-const rvRecOn = () => !!(rvRec && rvRec.key === `${biz}|${gianCurName()}`);
+const rvRecOn = () => !!(RV.rec && RV.rec.key === `${biz}|${gianCurName()}`);
 function rvRecSpec() {
-  const g = HIST && HIST.groups[histKey(biz, 'lec', rvRec.ym)];
-  return (g && g.specs && g.specs[rvRec.name]) || null;
+  const g = HIST && HIST.groups[histKey(biz, 'lec', RV.rec.ym)];
+  return (g && g.specs && g.specs[RV.rec.name]) || null;
 }
 // 보험료 집계용 묶음(다른 기안 합산 전): 기록의 청구액(같은 이름은 합침), 기록에 보험료가 있으면 rec로 비교
 function rvRecGroup() {
@@ -21516,7 +21490,7 @@ function rvRecGroup() {
   rows.forEach(r => {
     const k = exactName(r.name);
     if (!k || !+r.amt) return;
-    const o = m.get(k) || { name: r.name, amt: 0, from: [rvRec.name], rec: hasIns ? { i: 0, g: 0 } : null };
+    const o = m.get(k) || { name: r.name, amt: 0, from: [RV.rec.name], rec: hasIns ? { i: 0, g: 0 } : null };
     o.amt += +r.amt || 0;
     if (o.rec) {
       o.rec.i += +r.ins1 || 0;
@@ -21524,11 +21498,11 @@ function rvRecGroup() {
     }
     m.set(k, o);
   });
-  return { name: rvRec.name, src: '처리 현황 기록', people: [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
+  return { name: RV.rec.name, src: '처리 현황 기록', people: [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'ko')) };
 }
 const RV_TAB = { info: '강사 정보', days: '월별 수업 일수', ins: '보험료 집계', acq: '취득신고' };
 function rvRecRender() {
-  const where = `「${esc(rvRec.name)}」 ${ymText(rvRec.ym)}`;
+  const where = `「${esc(RV.rec.name)}」 ${ymText(RV.rec.ym)}`;
   const btns = (ins = false) =>
     `${ins ? '<button type="button" data-rvact="ins">보험료 집계 보기</button>' : ''}<button type="button" class="ghost" data-rvact="les">수업 입력하기</button><button type="button" class="ghost" data-rvact="stat">처리 현황에서 보기</button>`;
   if (mode === 'ins') {
@@ -21542,12 +21516,15 @@ function rvRecRender() {
         'afterbegin',
         `<div class="rv-rec"><b>수업 목록이 없습니다</b><span>${where}은 수업 입력·엑셀 파일 없이 처리 현황 기록만 있어, 기록의 청구액으로 보험료를 계산했습니다.${nDiff ? ` <em>기록 보험료와 계산이 다른 강사 ${nDiff}명</em>` : ''}</span>${btns()}</div>`
       );
-    showMsg(`${ymText(rvRec.ym)} 수업 목록이 없어 처리 현황 기록으로 계산했습니다${nDiff ? ` · 기록 보험료와 다른 강사 ${nDiff}명` : ''}`, '#B54708');
+    showMsg(
+      `${ymText(RV.rec.ym)} 수업 목록이 없어 처리 현황 기록으로 계산했습니다${nDiff ? ` · 기록 보험료와 다른 강사 ${nDiff}명` : ''}`,
+      '#B54708'
+    );
     return;
   }
   $('paper').innerHTML =
     `<div class="rv-rec rv-rec-big"><b>수업 목록이 없습니다</b><span>${where}은 처리 현황 기록만 있어 「${RV_TAB[mode] || '이 탭'}」에서 보여 줄 수업·파일이 없습니다.</span>${btns(true)}</div>`;
-  showMsg(`${ymText(rvRec.ym)} 수업 목록이 없습니다 — 보험료 집계는 처리 현황 기록으로 볼 수 있습니다`, '#B54708');
+  showMsg(`${ymText(RV.rec.ym)} 수업 목록이 없습니다 — 보험료 집계는 처리 현황 기록으로 볼 수 있습니다`, '#B54708');
 }
 // 화면 이동 도움: 메뉴 바꾸기 · 처리 현황 · 수기 입력 그 달
 function rvMode(m) {
@@ -21558,15 +21535,15 @@ function rvMode(m) {
   }
 }
 function rvToStat(name, k) {
-  rvRec = null;
-  statYm = k;
-  statOpenG.add(name);
+  RV.rec = null;
+  STAT.ym = k;
+  STAT.openG.add(name);
   rvMode('stat');
   render();
   showMsg(`「${name}」 ${ymText(k)} 처리 현황 기록을 펼쳤습니다.`);
 }
 function rvToLessons(name, k) {
-  rvRec = null;
+  RV.rec = null;
   editView = 'les';
   lsSet('editView', editView);
   rvMode('edit');
@@ -21574,13 +21551,13 @@ function rvToLessons(name, k) {
   work.ym = k;
   selLes.clear();
   saveWork();
-  rvYearOff = 0;
+  RV.yearOff = 0;
   render();
   showMsg(`「${name}」 ${ymText(k)} 수기 입력 화면을 열었습니다. 수업을 넣은 뒤 「내역 검토」로 돌아오면 그 달 내역이 나옵니다.`);
 }
 onPaper('click', '[data-rvact]', b => {
   if (!rvRecOn()) return;
-  const { name, ym } = rvRec,
+  const { name, ym } = RV.rec,
     a = b.dataset.rvact;
   if (a === 'stat') rvToStat(name, ym);
   else if (a === 'les') rvToLessons(name, ym);
@@ -21595,8 +21572,8 @@ async function rvGo(k) {
     real = `${y}-${pad2(m)}`;
   if (!name) return;
   if (rvRecOn()) {
-    if (k === rvRec.ym) return;
-    rvRec = null;
+    if (k === RV.rec.ym) return;
+    RV.rec = null;
     if (k === real) return render(); // 기록 달 → 원래 검토하던 달로
   } else if (k === real) return;
   const { w, les, ex, sp } = rvData(name, k);
@@ -21607,13 +21584,13 @@ async function rvGo(k) {
     selLes.clear();
     saveWork();
     maybeApplyInternal();
-    rvYearOff = 0;
+    RV.yearOff = 0;
     render();
     showMsg(`「${name}」 ${ymText(k)} 수업으로 검토합니다.`);
   };
   if (srcInternal && les.length) return toMan();
   if (ex) {
-    rvYearOff = 0;
+    RV.yearOff = 0;
     await draftOpen(ex.id);
     render();
     showMsg(`「${name}」 ${ymText(k)} 엑셀 파일(${ex.fname})로 검토합니다.`);
@@ -21622,7 +21599,7 @@ async function rvGo(k) {
   if (les.length) return toMan();
   if (sp) {
     // 처리 현황 기록만 있는 달: 넘어가지 않고 이 자리에서
-    rvRec = { key: `${biz}|${name}`, name, ym: k };
+    RV.rec = { key: `${biz}|${name}`, name, ym: k };
     render();
     return;
   }
@@ -21638,7 +21615,7 @@ $('rvMonths').addEventListener('click', e => {
     return;
   }
   if (b.dataset.rvy) {
-    rvYearOff += +b.dataset.rvy;
+    RV.yearOff += +b.dataset.rvy;
     rvMonths();
     return;
   }
@@ -21649,8 +21626,8 @@ $('rvMonths').addEventListener('click', e => {
    ===================================================================== */
 // 강사·학교·기관 검색 (기안 상자 줄 오른쪽): 지금 사업 구분의 모든 수기 기안(명부·달별 수업)과 처리 현황 기록(강사료)을 찾아
 // 강사 / 학교·기관(수업의 학교명, 기안 이름)으로 나눠 보여 주고, 누르면 그 기안의 명부·그 달 수업(기록만 있으면 처리 현황)으로 이동
-var srQ = '',
-  srOpen = false;
+// 화면 상태: q 찾는 글 · open 결과 목록 열림
+const SR = { q: '', open: false };
 function srIndex() {
   const P = new Map(),
     S = new Map(),
@@ -21729,7 +21706,7 @@ function srMonths(yms) {
   return run && ms.length > 2 ? `${+ms[0].slice(5)}~${+ms[ms.length - 1].slice(5)}월` : ms.map(k => +k.slice(5)).join('·') + '월';
 }
 function srFind() {
-  const q = srQ.trim().toLowerCase();
+  const q = SR.q.trim().toLowerCase();
   if (!q) return { P: [], S: [] };
   const { P, S } = srIndex();
   const sum = o => {
@@ -21767,7 +21744,7 @@ function srDrop() {
   const pm = o => [srMonths(o.yms), o.amt ? fmtN(o.amt) + '원' : o.yms.length ? '' : '명부만'].filter(Boolean).join(' · ');
   const sm = o => [srMonths(o.yms), o.cnt ? `수업 ${o.cnt}건` : ''].filter(Boolean).join(' · ') || '기안';
   const more = n => (n > MAX ? `<div class="sr-more">외 ${n - MAX}개 — 검색어를 더 넣어 보세요</div>` : '');
-  if (!P.length && !S.length) return `<div class="sr-dd"><div class="sr-empty">「${esc(srQ.trim())}」을(를) 찾지 못했습니다</div></div>`;
+  if (!P.length && !S.length) return `<div class="sr-dd"><div class="sr-empty">「${esc(SR.q.trim())}」을(를) 찾지 못했습니다</div></div>`;
   return (
     `<div class="sr-dd">${
       P.length
@@ -21795,8 +21772,8 @@ function srMark(kind, key) {
   }, 80);
 }
 function srGo(k, key, gian) {
-  srOpen = false;
-  gbOpen = false;
+  SR.open = false;
+  GB.open = false;
   const { P, S } = srIndex(),
     o = (k === 'p' ? P : S).get(key),
     gg = o && o.g.get(gian);
@@ -21815,7 +21792,7 @@ function srGo(k, key, gian) {
     const view = k === 'p' ? 'ros' : 'les';
     editView = view;
     lsSet('editView', editView);
-    if (k === 'p') rosView = 'cur';
+    if (k === 'p') ROS.view = 'cur';
     if (mode !== 'edit') {
       const r = document.querySelector('#modes input[value="edit"]');
       if (r) {
@@ -21842,8 +21819,8 @@ function srGo(k, key, gian) {
   // 처리 현황 기록에만 있으면 그 달 처리 현황에서 기안 명세를 펼침
   const hy = ymsOf.length ? ymsOf[ymsOf.length - 1] : '';
   if (hy) {
-    statYm = hy;
-    statOpenG.add(gian);
+    STAT.ym = hy;
+    STAT.openG.add(gian);
   }
   const r = document.querySelector('#modes input[value="stat"]');
   if (r) {
@@ -21855,9 +21832,9 @@ function srGo(k, key, gian) {
 }
 $('gianBar').addEventListener('input', e => {
   if (e.target.id !== 'srQ') return;
-  srQ = e.target.value;
-  srOpen = true;
-  gbOpen = false;
+  SR.q = e.target.value;
+  SR.open = true;
+  GB.open = false;
   const pos = e.target.selectionStart;
   draftBar();
   const si = $('srQ');
@@ -21871,11 +21848,11 @@ $('gianBar').addEventListener('focusin', e => {
   if (!HIST)
     histLoad()
       .then(() => {
-        if (srOpen) draftBar();
+        if (SR.open) draftBar();
       })
       .catch(() => {});
-  if (srQ.trim() && !srOpen) {
-    srOpen = true;
+  if (SR.q.trim() && !SR.open) {
+    SR.open = true;
     const box = e.target.parentElement;
     box.querySelectorAll('.sr-dd').forEach(x => x.remove());
     box.insertAdjacentHTML('beforeend', srDrop());
@@ -21884,7 +21861,7 @@ $('gianBar').addEventListener('focusin', e => {
 $('gianBar').addEventListener('keydown', e => {
   if (e.target.id !== 'srQ') return;
   if (e.key === 'Escape') {
-    srOpen = false;
+    SR.open = false;
     draftBar();
   }
   if (e.key === 'Enter') {
@@ -21895,8 +21872,8 @@ $('gianBar').addEventListener('keydown', e => {
 $('gianBar').addEventListener('click', e => {
   const x = e.target.closest('.sr-g,.sr-row');
   if (!x) {
-    if (srOpen && !e.target.closest('.sr')) {
-      srOpen = false;
+    if (SR.open && !e.target.closest('.sr')) {
+      SR.open = false;
       draftBar();
     }
     return;
@@ -21905,15 +21882,15 @@ $('gianBar').addEventListener('click', e => {
 });
 // 바깥을 누르면 닫기: 검색 목록 → 기안 목록(22c) 순서로 등록(이 순서를 바꾸지 않음)
 document.addEventListener('click', e => {
-  if (srOpen && !e.target.closest('#gianBar .sr')) {
-    srOpen = false;
+  if (SR.open && !e.target.closest('#gianBar .sr')) {
+    SR.open = false;
     draftBar();
   }
 });
 document.addEventListener('click', e => {
-  if (gbOpen && !e.target.closest('#gianBar')) {
-    gbOpen = false;
-    gbMenu = '';
+  if (GB.open && !e.target.closest('#gianBar')) {
+    GB.open = false;
+    GB.menu = '';
     draftBar();
   }
 });
@@ -22408,7 +22385,7 @@ function chkShow(row, inp) {
 // 강사 명부에서 그 사람 줄로(수기 입력 자료)
 function chkToRoster(name) {
   editView = 'ros';
-  rosView = 'cur';
+  ROS.view = 'cur';
   lsSet('editView', editView);
   if (mode === 'edit') {
     modeChrome('edit');
