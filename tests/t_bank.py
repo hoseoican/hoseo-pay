@@ -23,7 +23,7 @@ try:
     j = pg.evaluate("work.roster.findIndex(x=>x.name==='홍길동')")
     pg.evaluate(f"()=>document.querySelector('[data-act=bkEdit][data-i=\"{j}\"]').click()"); pg.wait_for_selector('#tmDlg.bkd[open]')
     pg.set_input_files('#bsFile', img); pg.wait_for_timeout(800)
-    pg.click('#bsR'); pg.wait_for_timeout(300)
+    pg.click('[data-cr="full"]'); pg.click('[data-cr="right"]'); pg.wait_for_timeout(300)
     pg.click('#bsOk'); pg.wait_for_timeout(800)
     print('확인 창:', dlg[-1].replace('\n', ' / ')); assert '기안 2곳' in dlg[-1]
     s = pg.evaluate("""[work.roster.find(x=>x.name==='홍길동').bk.slice(0,15), work.roster.find(x=>x.name==='홍길동').bkW, work.roster.find(x=>x.name==='홍길동').bkH,

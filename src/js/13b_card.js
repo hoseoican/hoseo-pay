@@ -226,7 +226,8 @@ async function cardPreview(page) {
   return c.toDataURL('image/jpeg', 0.82);
 }
 // 흰 배경 → 투명, 잉크만 남기고 여백 자르기 (세로 최대 240px)
-function sigClean(c) {
+// hi: 바탕 지우기 정도(서명 창, 13c) — 그늘진 종이도 고르게 보고, 바탕 대비 밝기가 hi보다 밝으면 투명
+function sigClean(c, hi) {
   const x = c.getContext('2d', { willReadFrequently: true }),
     W = c.width,
     H = c.height,
@@ -236,11 +237,14 @@ function sigClean(c) {
     y0 = H,
     x1 = -1,
     y1 = -1;
+  const bg = hi ? paperLight(D, W, H) : null,
+    top = hi || 235;
   for (let y = 0; y < H; y++)
     for (let xx = 0; xx < W; xx++) {
       const j = (y * W + xx) * 4,
-        lum = 0.299 * D[j] + 0.587 * D[j + 1] + 0.114 * D[j + 2],
-        a = Math.max(0, Math.min(255, Math.round(((235 - lum) * 255) / 150))) * (D[j + 3] / 255);
+        raw = 0.299 * D[j] + 0.587 * D[j + 1] + 0.114 * D[j + 2],
+        lum = bg ? Math.min(255, (raw * 255) / bg(xx, y)) : raw,
+        a = Math.max(0, Math.min(255, Math.round(((top - lum) * 255) / (top - 85)))) * (D[j + 3] / 255);
       D[j + 3] = a;
       if (a > 40) {
         if (xx < x0) x0 = xx;
@@ -659,27 +663,10 @@ function cardDlg() {
 }
 // 서명 사진·그림 파일 → 흰 바탕 지우고 여백 자르기
 async function sigFromImage(file) {
-  const url = URL.createObjectURL(file);
   try {
-    const im = await new Promise((res, rej) => {
-      const i = new Image();
-      i.onload = () => res(i);
-      i.onerror = rej;
-      i.src = url;
-    });
-    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)),
-      c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(im.naturalWidth * k));
-    c.height = Math.max(1, Math.round(im.naturalHeight * k));
-    const x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = '#fff';
-    x.fillRect(0, 0, c.width, c.height);
-    x.drawImage(im, 0, 0, c.width, c.height);
-    return sigClean(c);
+    return sigClean(await imgCanvasOf(file, 1600));
   } catch (e) {
     return null;
-  } finally {
-    URL.revokeObjectURL(url);
   }
 }
 async function cardApply(d) {

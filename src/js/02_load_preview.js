@@ -33,6 +33,10 @@ function loadFile(f) {
 function loadFiles(list) {
   const files = Array.from(list || []);
   if (!files.length) return;
+  if (files.every(isImgFile)) {
+    showMsg('그림은 자료 등록 › 강사 명부에서 그 강사의 서명 또는 통장 사본 칸에 놓아 주세요.', '#B42318');
+    return;
+  }
   // 강사 카드(PDF) → 강사 명부
   if (files.every(f => /\.pdf$/i.test(f.name))) {
     cardImport(files);
@@ -94,32 +98,46 @@ function dropHint() {
 
 let dragDepth = 0;
 const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+// 서명 · 통장 사본 창이 열려 있으면 창 어디에 놓아도 그 창으로(d.takeFile — 13c · 13e)
+const dropDlg = () => {
+  const d = $('tmDlg');
+  return d && d.open && d.takeFile ? d : null;
+};
+function dragOff() {
+  dragDepth = 0;
+  $('overlay').className = '';
+  $('drop').classList.remove('over');
+  rosDragOff();
+}
 window.addEventListener('dragenter', e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   dragDepth++;
-  $('overlayText').textContent = dropHint();
-  $('overlay').classList.add('on');
+  if (dropDlg()) return;
+  const cellText = rosDragOn(e.dataTransfer); // 강사 명부: 그림 · PDF는 서명 · 통장 사본 칸에 바로(13g)
+  $('overlayText').textContent = cellText || dropHint();
+  $('overlay').className = cellText ? 'on slim' : 'on';
   $('drop').classList.add('over');
 });
 window.addEventListener('dragover', e => {
-  if (hasFiles(e)) e.preventDefault();
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  rosDragOver(e);
 });
 window.addEventListener('dragleave', e => {
   if (!hasFiles(e)) return;
   dragDepth = Math.max(0, dragDepth - 1);
-  if (!dragDepth) {
-    $('overlay').classList.remove('on');
-    $('drop').classList.remove('over');
-  }
+  if (!dragDepth) dragOff();
 });
 window.addEventListener('drop', e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
-  dragDepth = 0;
-  $('overlay').classList.remove('on');
-  $('drop').classList.remove('over');
-  loadFiles(e.dataTransfer.files);
+  const files = [...e.dataTransfer.files],
+    cell = dropCell,
+    d = dropDlg();
+  dragOff();
+  if (d) d.takeFile(files[0]);
+  else if (!rosDrop(cell, files)) loadFiles(files);
 });
 
 $('sheet').addEventListener('change', () => {
