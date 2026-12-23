@@ -7,6 +7,7 @@
        hs|사업|구분|연월|기안  그 달 한 기안의 명세(spec)·직접 완료 표시(done)·보험료 제외(noIns)
        ht|이름|사업        처리 현황의 사업별 설정(alias·period·budget·rowMove), ht|이름 = 그 밖
        tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
+       pp|사업|사람키     공용 강사 명단의 조각(13d) · pp|@img|사람키 = 그 강사의 통장 사본 · 서명(13h)
        bz|list            사업 설정표(00b) — 사업 구분 '@cfg' = 모든 직원이 읽고 관리자만 씀(19a)
        sg|사업|해시        강사 명부의 서명 그림 하나(기안에는 'sg:해시'만 남김 — 강사가 많은 기안도 한 행에 들어가게, 같은 서명은 한 번만).
                           내용이 같으면 이름도 같아 바뀌는 일이 없으므로 표시 rev = 'sg2', 지우거나 미리 받지 않고 기안을 받을 때 필요한 것만 꺼냄(dbsSigFill)
@@ -22,10 +23,10 @@
 const DBS = { askAt: 0, reload: () => location.reload(), max: 6e6, sigMin: 1000 };
 const dbsIsSig = key => key.slice(0, 3) === 'sg|';
 const DBS_SIG_REV = 'sg2'; // 그림 단위의 고정 표시(예전 'sg'는 사업 구분을 바로잡아 다시 올림)
-const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList|bizOv|insStd|tutorPool)$/.test(k) || /^dbuf:/.test(k);
+const dbsWatch = k => /^(workSets|drafts|payHist|payTemplate|hwpOutTpl|bizList|bizOv|insStd|tutorPool|poolImg)$/.test(k) || /^dbuf:/.test(k);
 const dbsId = async key => dbHex(await crypto.subtle.sign('HMAC', DB.mac, dbTE.encode('st|' + key)));
 const dbsRev = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-const dbsHash = async o => dbSha(dbStable(o));
+const dbsHash = async o => (o && o.ver && (o.bk || o.sig) ? 'v' + o.ver : dbSha(dbStable(o))); // 강사 그림(13h)은 내용 대신 표시로 견줌
 
 /* --- 내용 ↔ JSON (파일 내용·날짜를 글자로) --- */
 async function dbsPack(v) {
@@ -123,6 +124,9 @@ async function dbsLocal() {
   // 공용 강사 명단(13d): 사람 · 사업마다 한 단위
   const tp = await get('tutorPool');
   for (const [k, v] of Object.entries(tp && typeof tp === 'object' ? tp : {})) await put('pp|' + k, v);
+  // 공용 강사 명단의 통장 사본 · 서명(13h): 강사마다 한 단위
+  const pi = await get('poolImg');
+  for (const [k, v] of Object.entries(pi && typeof pi === 'object' ? pi : {})) await put('pp|@img|' + k, v);
   // 양식
   const pt = await get('payTemplate');
   if (pt && pt.buf) await put('tp|pay', pt);
@@ -180,6 +184,7 @@ function dbsLabel(key, o) {
     const k = key.split('|')[1];
     return k === 'list' ? '사업 설정표' : k === 'ins' ? '보험료 기준' : `사업 설정(${bizOk(k) ? bizCfg(k).name : k})`;
   }
+  if (kind === 'pp' && key.startsWith('pp|@img|')) return `강사 통장 사본 · 서명 「${(o && o.name) || ''}」`;
   if (kind === 'pp') return key.split('|')[1] === '@adm' ? '공용 강사 명단(활동 사업)' : `공용 강사 명단 「${(o && o.name) || ''}」`;
   if (kind === 'ht')
     return (
@@ -313,6 +318,7 @@ async function dbsApply(list) {
     bufs = [];
   let bzList = null,
     pool = null,
+    pimg = null,
     ov = null,
     insStd = null;
   let pt;
@@ -366,6 +372,10 @@ async function dbsApply(list) {
       const g = grp(dbsGk(key)),
         gian = dbsGian(key);
       ['spec', 'done', 'noIns'].forEach(f => setOrDel(g, f === 'spec' ? 'specs' : f, gian, v ? v[f] : null));
+    } else if (key.startsWith('pp|@img|')) {
+      pimg = pimg || { ...((await get('poolImg')) || {}) };
+      if (v) pimg[key.slice(8)] = v;
+      else delete pimg[key.slice(8)];
     } else if (kind === 'pp') {
       pool = pool || { ...((await get('tutorPool')) || {}) };
       if (v) pool[id] = v;
@@ -413,6 +423,10 @@ async function dbsApply(list) {
   if (pool) {
     await idb.set('tutorPool', pool, true);
     POOL.data = pool;
+  }
+  if (pimg) {
+    await idb.set('poolImg', pimg, true);
+    PIMG.data = pimg;
   }
   if (bzList) {
     await idb.set('bizList', bzList, true);

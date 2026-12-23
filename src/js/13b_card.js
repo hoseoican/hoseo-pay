@@ -770,6 +770,6 @@ function rosImgFor(f, name, jumin) {
   if (hit) return at(hit);
   const byName = [...new Set(rs.filter(r => exactName(dn(r.name)) === nm && (!jkey(r.jumin) || !j || jkey(r.jumin) === j)))];
   const urls = [...new Set(byName.map(r => r[f]))];
-  return urls.length === 1 ? at(byName[0]) : null;
+  return urls.length === 1 ? at(byName[0]) : urls.length ? null : poolImgOf(f, name, jumin); // 명부에 없으면 공용 강사 명단의 그림(13h)
 }
 const sigFor = (name, jumin) => rosImgFor('sig', name, jumin);

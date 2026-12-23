@@ -20,18 +20,22 @@ const sigMD = s => {
   const m = String(s).match(/^\d{4}-(\d{2})-(\d{2})/);
   return m ? `${+m[1]}월 ${+m[2]}일` : '';
 };
-// file: 명부 칸에 놓은 파일(13g rosDrop)
-function sigDlg(i, file) {
-  const r = work.roster[i];
+// i = 지금 기안 명부의 줄 번호, 또는 공용 강사 명단의 줄(13h poolRow — 이때는 명단에 저장). file: 칸에 놓은 파일(13g rosDrop)
+function sigDlg(i, file, poolKey) {
+  const r = typeof i === 'object' ? i : work.roster[i];
   if (!r) return;
+  const now = rosImg(r, 'sig'),
+    home = poolKey || poolImgHome(r, 'sig'), // 공용 강사 명단에 둘 사람키('' = 명부 줄에)
+    all = home ? '\n공용 강사 명단의 서명이라 이 강사가 든 모든 기안에 적용됩니다.' : '';
   const pen = Math.min(2, Math.max(0, +lsGet('sigPen') || 1));
   sigSt = { i, mode: 'draw', strokes: [], pen, lv: 1, crop: null, out: null };
   const d = dlgGet('tmDlg', 'tidy sigd');
-  const src = r.sigSrc === 'draw' ? '직접 그림' : r.sigSrc === 'file' ? '그림 파일' : r.card ? '강사 카드' : '';
-  const when = r.sigAt || (r.card && r.card.date) || '';
+  const by = now ? now.src : '',
+    src = by === 'draw' ? '직접 그림' : by === 'file' ? '그림 파일' : by === 'docs' ? '강사서류' : r.sig && r.card ? '강사 카드' : '';
+  const when = (now && now.at) || (r.sig && r.card && r.card.date) || '';
   d.setAttribute('aria-labelledby', 'sgTitle');
   d.innerHTML = `<h3 id="sgTitle">서명 <small>${esc(dn(r.name))}</small></h3>
-    <div class="sg-now">${r.sig ? `<span>지금 서명</span><img src="${r.sig}" alt="지금 서명"><small>${esc([src, when ? sigMD(when) : ''].filter(Boolean).join(' · '))}</small>` : '<span>지금 서명 없음</span>'}</div>
+    <div class="sg-now">${now ? `<span>지금 서명</span><img src="${now.url}" alt="지금 서명"><small>${esc([src, when ? sigMD(when) : ''].filter(Boolean).join(' · '))}</small>` : '<span>지금 서명 없음</span>'}</div>
     <div class="sg-seg" role="group" aria-label="서명 넣는 방법"><button type="button" data-sgm="draw" class="on">마우스로 그리기</button><button type="button" data-sgm="file">그림 파일 넣기</button></div>
     <div class="sg-draw">
       <div class="sg-pad"><canvas id="sgCv"></canvas><div class="sg-line"></div><span class="sg-ph">여기에 서명하세요 (마우스·터치·펜)</span></div>
@@ -47,7 +51,7 @@ function sigDlg(i, file) {
           <b>「(인)」 자리에 들어간 모습</b><div class="cr-out sg-in"><span>${esc(dn(r.name))}</span><span class="sg-inp">(인)<img id="sgInImg" alt=""></span></div></div></div>
       <p class="bk-msg" id="sgMsg" role="status" aria-live="polite"></p>
     </div>
-    <div class="td-act sg-act"><button type="button" class="ghost" id="sgPick" hidden>파일 고르기</button>${r.sig ? '<button type="button" class="ghost danger" id="sgDel">서명 지우기</button>' : ''}<span style="flex:1"></span><button type="button" class="ghost" id="sgNo">취소</button><button type="button" id="sgOk">저장</button></div>`;
+    <div class="td-act sg-act"><button type="button" class="ghost" id="sgPick" hidden>파일 고르기</button>${now ? '<button type="button" class="ghost danger" id="sgDel">서명 지우기</button>' : ''}<span style="flex:1"></span><button type="button" class="ghost" id="sgNo">취소</button><button type="button" id="sgOk">저장</button></div>`;
   const cv = d.querySelector('#sgCv'),
     ph = d.querySelector('.sg-ph');
   // 화면 크기 × 기기 배율로 선명하게
@@ -137,8 +141,8 @@ function sigDlg(i, file) {
     d.classList.toggle('wide', m === 'file');
     if (m === 'draw') return fit();
     // 이미 저장된 서명도 다시 다듬을 수 있게
-    if (r.sig && !sigSt.crop.on && !file)
-      imgLoad(r.sig)
+    if (now && !sigSt.crop.on && !file)
+      imgLoad(now.url)
         .then(im => sigSt && q('#sgCrop') && !sigSt.crop.on && show(imgToCanvas(im, 1600), false))
         .catch(() => {});
   };
@@ -190,8 +194,9 @@ function sigDlg(i, file) {
   const del = d.querySelector('#sgDel');
   if (del)
     del.onclick = () => {
-      if (!confirm(`${dn(r.name)} 강사의 서명을 지울까요? 개인별 지급신청서에 서명이 들어가지 않습니다.`)) return;
-      ['sig', 'sigW', 'sigH', 'sigSrc', 'sigAt'].forEach(k => delete r[k]);
+      if (!confirm(`${dn(r.name)} 강사의 서명을 지울까요? 개인별 지급신청서에 서명이 들어가지 않습니다.${all}`)) return;
+      (home ? bkRows(r) : [r]).forEach(x => ['sig', 'sigW', 'sigH', 'sigSrc', 'sigAt'].forEach(k => delete x[k]));
+      if (home) poolImgPut([{ key: home, name: exactName(dn(r.name)), f: 'sig', v: null }]);
       saveWork();
       close();
       render();
@@ -208,14 +213,16 @@ function sigDlg(i, file) {
       return isDraw
         ? alert('서명을 그려 주세요.')
         : msg('상자 안에서 서명을 찾지 못했습니다. 상자를 옮기거나 바탕 지우기를 「약하게」로 바꿔 보세요.', true);
-    if (r.sig && !confirm(`${dn(r.name)} 강사의 지금 서명을 새 서명으로 바꿀까요?`)) return;
+    if (now && !confirm(`${dn(r.name)} 강사의 지금 서명을 새 서명으로 바꿀까요?${all}`)) return;
     busyBtn(ok, '저장 중…');
     await new Promise(z => setTimeout(z, 30));
-    r.sig = s.url;
-    r.sigW = s.w;
-    r.sigH = s.h;
-    r.sigSrc = sigSt.mode;
-    r.sigAt = sigYmd(new Date());
+    const at = sigYmd(new Date()),
+      own = { sig: s.url, sigW: s.w, sigH: s.h, sigSrc: sigSt.mode, sigAt: at };
+    if (home) {
+      bkRows(r).forEach(x => x.sig && Object.assign(x, own));
+      await poolImgPut([{ key: home, name: exactName(dn(r.name)), f: 'sig', v: { ...s, at, src: sigSt.mode } }]);
+      wsetsPersist();
+    } else Object.assign(r, own);
     saveWork();
     close();
     render();
@@ -272,4 +279,9 @@ function sigFromStrokes(strokes) {
   sigPaint(x, strokes, W, H, W / 560);
   return sigClean(c);
 }
-onPaper('click', '[data-act="sigEdit"]', 'edit', t => sigDlg(+t.dataset.i));
+// 공용 강사 명단에서 고른 강사
+function sigPoolOpen(file) {
+  const p = poolPeople().find(x => x.key === rosSel);
+  if (p) sigDlg(poolRow(p), file, poolImgHome(poolRow(p), 'sig') || p.key);
+}
+onPaper('click', '[data-act="sigEdit"],[data-act="sigPool"]', 'edit', t => (t.dataset.act === 'sigEdit' ? sigDlg(+t.dataset.i) : sigPoolOpen()));

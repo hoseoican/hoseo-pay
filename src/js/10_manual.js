@@ -358,8 +358,9 @@ function renderEdit() {
     <td><button type="button" data-act="delLes" data-i="${i}">삭제</button></td></tr>`
   ).join('');
   const rosRows = work.roster
+    .map(r => [r, rosImg(r, 'sig'), rosImg(r, 'bk')]) // 줄에 넣은 그림, 없으면 공용 강사 명단의 그림(13h)
     .map(
-      (r, j) => `<tr${selRos.has(r) ? ' class="bon"' : ''}>${ck('ros', j, r)}
+      ([r, sg, bk], j) => `<tr${selRos.has(r) ? ' class="bon"' : ''}>${ck('ros', j, r)}
     <td style="text-align:center">${j + 1}</td>
     <td>${inp('ros', j, 'name', r.name, { w: 80 })}</td>
     <td>${inp('ros', j, 'jumin', r.jumin, { w: 120, cls: 'secret', ph: '13자리' })}</td>
@@ -368,8 +369,8 @@ function renderEdit() {
     <td>${inp('ros', j, 'bank', r.bank, { w: 90, list: 'bankNames2' })}</td>
     <td>${inp('ros', j, 'acct', r.acct, { w: 150, cls: 'secret' })}</td>
     <td>${inp('ros', j, 'addr', r.addr, { w: 300 })}</td>
-    <td class="ros-sigc"><button type="button" class="ros-sigb${r.sig ? '' : ' none'}" data-act="sigEdit" data-i="${j}" data-drop="${r.sig ? '놓으면 바꿈' : '놓기'}" data-dropon="${eAttr(dn(r.name))} 서명" title="${eAttr(r.sig ? '서명 고치기(그리기·그림 파일·지우기)' : '서명 넣기(마우스로 그리기·그림 파일)')}">${r.sig ? `<img src="${r.sig}" alt="${eAttr(dn(r.name))} 서명">` : '서명 넣기'}</button></td>
-    <td class="ros-sigc"><button type="button" class="ros-sigb ros-bkb${r.bk ? '' : ' none'}" data-act="bkEdit" data-i="${j}" data-drop="${r.bk ? '놓으면 바꿈' : '놓기'}" data-dropon="${eAttr(dn(r.name))} 통장" title="${eAttr(r.bk ? '통장 사본 보기 · 바꾸기 · 지우기' : '통장 사본 넣기(그림 · PDF)')}">${r.bk ? '넣음 · 보기' : '넣기'}</button></td>
+    <td class="ros-sigc"><button type="button" class="ros-sigb${sg ? '' : ' none'}" data-act="sigEdit" data-i="${j}" data-drop="${sg ? '놓으면 바꿈' : '놓기'}" data-dropon="${eAttr(dn(r.name))} 서명" title="${eAttr(sg ? (sg.pool ? '공용 강사 명단의 서명 · ' : '') + '서명 고치기(그리기·그림 파일·지우기)' : '서명 넣기(마우스로 그리기·그림 파일)')}">${sg ? `<img src="${sg.url}" alt="${eAttr(dn(r.name))} 서명">` : '서명 넣기'}</button></td>
+    <td class="ros-sigc"><button type="button" class="ros-sigb ros-bkb${bk ? '' : ' none'}" data-act="bkEdit" data-i="${j}" data-drop="${bk ? '놓으면 바꿈' : '놓기'}" data-dropon="${eAttr(dn(r.name))} 통장" title="${eAttr(bk ? (bk.pool ? '공용 강사 명단의 통장 사본 · ' : '') + '통장 사본 보기 · 바꾸기 · 지우기' : '통장 사본 넣기(그림 · PDF)')}">${bk ? '넣음 · 보기' : '넣기'}</button></td>
     <td class="calc" id="r-claim-${j}"></td>
     <td><button type="button" data-act="delRos" data-i="${j}">삭제</button></td></tr>`
     )

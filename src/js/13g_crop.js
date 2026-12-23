@@ -486,7 +486,7 @@ function cropBox(host, { free, find, onChange }) {
 }
 
 /* ---------- 강사 명부 칸에 파일 바로 놓기 (끌어다 놓기 자체는 02) ---------- */
-const DROP_CELL = '#eRos [data-act="sigEdit"], #eRos [data-act="bkEdit"], #eRos [data-act="bkPool"]';
+const DROP_CELL = '#eRos [data-act="sigEdit"], #eRos [data-act="bkEdit"], #eRos [data-act="bkPool"], #eRos [data-act="sigPool"]';
 let dropCell = null,
   dropBack = null; // 끄는 동안 옆으로 민 표를 되돌릴 자리
 // 끌고 온 것이 모두 그림 · PDF이고 놓을 칸이 있으면 칸을 드러냄 → 화면 위 안내 글(없으면 '')
@@ -531,6 +531,7 @@ function rosDrop(cell, files) {
   const { act, i } = cell.dataset;
   if (act === 'sigEdit') sigDlg(+i, files[0]);
   else if (act === 'bkEdit') bkDlg(work.roster[+i], files[0]);
+  else if (act === 'sigPool') sigPoolOpen(files[0]);
   else bkPoolOpen(files[0]);
   return true;
 }

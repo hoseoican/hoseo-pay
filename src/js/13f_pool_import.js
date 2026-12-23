@@ -146,7 +146,7 @@ async function poolImpFile(f) {
       <span class="st-src">불러온 강사는 공용 강사 명단(전체)에 들어가고, 이 사업이 활동 사업으로 표시됩니다</span></div>
     <div class="pi-sum" id="piSum"></div>
     <div class="pi-wrap" tabindex="0" role="region" aria-label="불러올 강사"><table class="pi-t"><colgroup><col style="width:44px"><col style="width:14%"><col style="width:11%"><col><col style="width:30%"></colgroup><thead><tr><th><input type="checkbox" id="piAll" aria-label="모두 고르기"></th><th>이름</th><th>구분</th><th>내용</th><th>처리</th></tr></thead><tbody id="piBody"></tbody></table></div>
-    <div class="td-act"><span class="st-src">개인식별번호 · 계좌 · 통장 사본 · 서명은 불러온 뒤 명단에서 직접 넣어요</span><span style="flex:1"></span><button type="button" class="ghost" id="piNo">취소</button><button type="button" id="piOk">반영</button></div>`;
+    <div class="td-act"><span class="st-src">통장 사본 · 서명은 이어서 [강사서류에서 불러오기]로 채우세요</span><span style="flex:1"></span><button type="button" class="ghost" id="piNo">취소</button><button type="button" id="piOk">반영</button></div>`;
   const q = s => d.querySelector(s);
   q('#piBiz').onchange = () => {
     PIMP.b = q('#piBiz').value;

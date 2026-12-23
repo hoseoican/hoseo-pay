@@ -2,7 +2,7 @@
    데이터 백업·복원 (IndexedDB 전체 + 이 프로그램의 설정)
    ===================================================================== */
 function bkSkip(k) {
-  return /^(dbSynced|bkDir|lk:sec)$/.test(k);
+  return /^(dbSynced|bkDir|lk:sec|docsLink)$/.test(k);
 } // 백업·자동 저장 대상에서 뺄 IndexedDB 키
 function bkLsKey(k) {
   // 이 프로그램의 설정 키(같은 주소의 다른 프로그램 설정은 건드리지 않음)
