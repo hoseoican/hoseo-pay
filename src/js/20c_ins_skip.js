@@ -4,7 +4,7 @@
    - insOn() 하나로 판단 → 일괄등록 표·저장 파일·인력 등록·처리 현황 기록이 모두 따라감
    - 같은 달 다른 기안의 보험료 합산(보험료 집계 「합산」·처리 현황 명세)에서도 이 기안 금액은 뺌
    ===================================================================== */
-const insBiz = () => bizCfg().ins; // 사업 자체가 산재·고용보험 공제 대상인가 (사업 설정표 00b — AISW는 아님)
+const insBiz = () => bizCfg().ins; // 사업 자체가 산재·고용보험 공제 대상인가 (사업 설정표 00b — AISW는 아님, 연수 · 강의 모양은 늘 아님)
 function insSkipOf(b, ym, gk) {
   const g = HIST && HIST.groups && HIST.groups[histKey(b, 'lec', ym)];
   return !!(g && g.noIns && g.noIns[gk || '']);
@@ -57,6 +57,9 @@ function insSkipSync() {
     box.checked = on;
     box.closest('label').hidden = !insBiz() || isFee();
   }
+  const none = !revOk('ins'); // 연수 · 강의 모양(00b): 하지 않는 단계는 통합 저장에서 고르는 칸도 숨김
+  ['allIns', 'allAcq'].forEach(id => ($(id).closest('label').hidden = none));
+  $('allInsNote').hidden = none;
   if (on === insSkipSeen) return;
   const first = insSkipSeen === null;
   insSkipSeen = on;

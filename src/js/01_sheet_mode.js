@@ -8,14 +8,14 @@ const findInfoHeader = rows =>
 const findDaysHeader = rows =>
   rows.findIndex(r => {
     const t = T(r);
-    return t.includes('연번') && t.includes('프로그램') && t.includes('일자');
+    return t.includes('연번') && lesIdx(t, 'prog') >= 0 && t.includes('일자'); // 프로그램 · 연수 프로그램명(00b 수업 자료 모양)
   });
 const findHeader = (rows, m) => (m === 'days' ? findDaysHeader(rows) : findInfoHeader(rows));
 const sheetRows = name => XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: '' });
-// 수업일수 시트에서 (주)강사 이름 열: '주강사'가 없으면 연번 바로 다음 열 (보조강사 전용 파일)
+// 수업일수 시트에서 (주)강사 이름 열: '주강사'(연수 · 강의 모양은 '강사')가 없으면 연번 바로 다음 열 (보조강사 전용 파일)
 const mainNameIdx = head => {
   const iTot = head.findIndex(c => String(c).startsWith('총액')),
-    i = head.indexOf('주강사');
+    i = lesIdx(head, 'main');
   if (i >= 0 && (iTot < 0 || i < iTot)) return i; // 오른쪽 요약 칸의 '주강사'는 제외
   return head.indexOf('연번') >= 0 ? head.indexOf('연번') + 1 : -1;
 };
@@ -181,7 +181,7 @@ $('closeFile').addEventListener('click', e => {
 });
 // 왼쪽 메뉴를 눌렀을 때 갈 화면: 그 메뉴에서 마지막에 보던 단계(없으면 첫 단계)
 function navTarget(r) {
-  if (r.closest('#navReview')) return lastReview;
+  if (r.closest('#navReview')) return revOk(lastReview) ? lastReview : 'info'; // 이 사업에서 하지 않는 단계(23 revOk)면 첫 단계로
   if (r.closest('#navPay')) return lastPay;
   if (r.closest('#navReg') && !isFee() && (lastReg !== 'hwp' || !bizWayOk('hwp')) && bizWayOk(lastReg === 'hwp' ? 'edit' : lastReg)) return lastReg;
   return r.value;
@@ -379,7 +379,7 @@ function loadNote() {
     $('note').value = noteMemo[sn];
     return;
   }
-  $('note').value = srcHwp && bizApp() ? '' : NOTE_DEFAULT; // AISW 한글 신청서 자료는 안내 문구 없이 시작
+  $('note').value = (srcHwp && bizApp()) || isTrain() ? '' : NOTE_DEFAULT; // AISW 한글 신청서 자료 · 연수 · 강의 모양은 안내 문구 없이 시작
 }
 
 // 왼쪽 메뉴를 키보드로: Tab으로 옮겨 Enter · Space(마우스로 누른 것과 같은 화면으로)

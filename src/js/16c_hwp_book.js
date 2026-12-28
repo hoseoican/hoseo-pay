@@ -100,7 +100,8 @@ function buildAiswWb() {
   info.push(['합계', '', '', '', '', '', fmtN(sum), fmtN(sum)]);
 
   // 같은 학교·프로그램·일자의 주강사와 보조강사를 한 줄로
-  const days = [['연번', '주강사', '학교명', '프로그램', '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']];
+  const W = lesW(); // 강사 · 장소 · 프로그램 칸 이름은 사업의 수업 자료 모양(00b)대로
+  const days = [['연번', W.main, W.place, W.prog, '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']];
   const units = apps.flatMap(a => (a.segs && a.segs.length ? a.segs.map((s, k) => ({ ...s, name: a.name, id: a.id + '#' + k, _app: a })) : [a]));
   const sorted = [...units].sort(
     (a, b) =>

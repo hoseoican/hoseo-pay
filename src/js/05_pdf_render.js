@@ -126,9 +126,12 @@ const DEF = {
   '검증': 12,
   '수업일수': 14,
   '주강사': 18,
+  '강사': 18,
   '보조강사': 20,
   '학교명': 45,
+  '장소': 45,
   '프로그램': 62,
+  '연수 프로그램명': 62,
   '일자': 22,
   '시간': 26,
   '금액': 18,
@@ -252,8 +255,9 @@ function renderSheet(paper, msg, mg, fsz) {
   if (mode === 'info') {
     let end = head.indexOf('서류제출');
     end = end >= 0 ? end : 11;
-    const EXCLUDE = ['수업일', '서류제출'];
-    for (let k = 0; k <= end; k++) if (!EXCLUDE.includes(head[k])) keep.push(k);
+    const EXCLUDE = ['수업일', '서류제출'],
+      noAcq = !revOk('acq'); // 연수 · 강의 모양(00b)은 취득신고를 하지 않아 취득신고 금액 칸도 뺌
+    for (let k = 0; k <= end; k++) if (!EXCLUDE.includes(head[k]) && !(noAcq && /^취득신고/.test(head[k]))) keep.push(k);
     cols = keep.map(k => head[k]);
     for (let i = hi + 1; i < rows.length; i++) {
       const r = rows[i],
@@ -376,7 +380,13 @@ function renderSheet(paper, msg, mg, fsz) {
       return -1;
     };
     const mainEndC = pos[mainEnd];
-    parts.push({ label: '주강사', iName: mainNameIdx(cols), iAmt: findIn('금액', 0, mainEndC), iCha: findIn('차수', 0, mainEndC), iTot: mainEndC });
+    parts.push({
+      label: lesW().main,
+      iName: mainNameIdx(cols),
+      iAmt: findIn('금액', 0, mainEndC),
+      iCha: findIn('차수', 0, mainEndC),
+      iTot: mainEndC
+    });
     if (hasSub) {
       subStart = pos[iSub];
       parts.push({
@@ -441,7 +451,7 @@ function renderSheet(paper, msg, mg, fsz) {
     .filter(Boolean);
   const filtering = keywords.length > 0;
   if (filtering) {
-    const nameIdx = cols.map((c, i) => (/^(강사명|주강사|보조강사)$/.test(c) ? i : -1)).filter(i => i >= 0);
+    const nameIdx = cols.map((c, i) => (/^(강사명|보조강사)$/.test(c) || lesHead(c, 'main') ? i : -1)).filter(i => i >= 0); // 강사명 · 주강사(연수 · 강의는 강사) · 보조강사 칸
     for (let i = data.length - 1; i >= 0; i--) {
       const hit = nameIdx.some(k => {
         const nm = String(data[i][k]).replace(/\s/g, '');

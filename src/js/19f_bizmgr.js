@@ -5,12 +5,12 @@
    - 저장하면 IndexedDB 'bizList' → 서버 동기화(19b 'bz|list', 관리자만 씀) → 다른 PC는 받아서 화면을 다시 엶
    - 지우기는 없음(지급 기록은 증빙이라 남김) — 종료하면 사업 구분 줄의 「종료된 사업」에 접힘, 새 입력은 그대로 할 수 있으나 목록에서 숨김
    ===================================================================== */
-const BM = { sel: '', draft: null };
+const BM = { sel: '', draft: null, insWas: false }; // insWas: 연수 · 강의로 바꾸며 잠그기 전의 보험 공제 체크
 const bmRole = () => (!DB.me ? 'admin' : DB.me.role); // 로그인하지 않은 PC(시험)는 이 PC 설정만 → 관리자처럼
 const bmAdmin = () => bmRole() === 'admin';
 const bmCanEdit = () => bmRole() !== 'viewer';
 const bmList = () => (bmAdmin() ? BIZ : BIZ.filter(x => dbCan(x.key)));
-const BM_ADMIN_ONLY = ['bm_group', 'bm_name', 'bm_full', 'bm_logo', 'bm_app'];
+const BM_ADMIN_ONLY = ['bm_group', 'bm_name', 'bm_full', 'bm_logo', 'bm_app', 'bm_kind'];
 const bmWhen = t => (t ? new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const BM_WAYS = { xls: '엑셀 불러오기', man: '수기 입력', app: '지급신청서 등록' };
 const bmWays = x =>
@@ -28,7 +28,7 @@ function bmDraw() {
     ? `진행 ${L.filter(x => x.on).length} · 종료 ${L.filter(x => !x.on).length}`
     : `내 담당 사업 ${L.length}개 · 사업 추가 · 종료는 관리자에게 요청`;
   $('bmBody').innerHTML = L.map(
-    x => `<tr data-k="${escA(x.key)}" class="${x.key === BM.sel ? 'sel' : ''}"><th scope="row"><button type="button" class="linkbtn" data-bm="pick">${esc(x.name)}</button><small>${esc(x.group || '')}</small></th>
+    x => `<tr data-k="${escA(x.key)}" class="${x.key === BM.sel ? 'sel' : ''}"><th scope="row"><button type="button" class="linkbtn" data-bm="pick">${esc(x.name)}</button><small>${esc(x.group || '')}${x.kind === 'train' ? ' · 연수 · 강의' : ''}</small></th>
 <td>${esc(bmWays(x))}</td><td>${x.ins ? '공제' : '안 함'}</td><td><span class="st-s ${x.on ? 'ok' : 'off'}">${x.on ? '진행 중' : '종료'}</span></td></tr>`
   ).join('');
   $('bmEdit').hidden = !BM.draft;
@@ -43,12 +43,29 @@ function bmFormFill(d) {
   $('bm_ins').checked = !!d.ins;
   $('bm_mark').value = d.mark || 'O';
   $('bm_logo').value = d.logo || 'nb';
+  $('bm_kind').value = LES_KIND[d.kind] ? d.kind : 'class';
+  $('bm_unit').value = +d.unit ? Number(d.unit).toLocaleString('ko-KR') : '';
   $('bmOnBtn').textContent = d.on ? '사업 종료' : '다시 진행';
   $('bmOnBtn').hidden = !!d._new || !bmAdmin();
   BM_ADMIN_ONLY.forEach(id => ($(id).disabled = !bmAdmin()));
   $('bmLock').hidden = bmAdmin();
   $('bmWho').textContent = d._at ? `마지막 수정: ${d._by || '알 수 없음'} · ${bmWhen(d._at)}` : '';
   $('bmCopyRow').hidden = !d._new;
+  BM.insWas = false;
+  $('bm_ins').disabled = false;
+  bmKindSync();
+}
+// 수업 자료 모양(00b LES_KIND)에 따라 칸을 맞춤: 연수 · 강의면 기본 단가 칸 · 안내가 보이고, 보험 공제는 끈 채로 잠김
+function bmKindSync() {
+  const tr = $('bm_kind').value === 'train',
+    ins = $('bm_ins');
+  $('bmUnitRow').hidden = $('bmKindNote').hidden = !tr;
+  $('bm_unit').placeholder = '비우면 ' + LES_KIND.train.unit.toLocaleString('ko-KR');
+  if (tr && !ins.disabled) BM.insWas = ins.checked; // 잠그기 전 값 — 학교 수업으로 되돌리면 돌려놓음
+  if (!tr && ins.disabled) ins.checked = !!BM.insWas;
+  if (tr) ins.checked = false;
+  ins.disabled = tr;
+  $('bm_acqHead').closest('.fld').hidden = tr; // 취득신고를 하지 않으므로 그 제목 칸도 숨김(적어 둔 값은 그대로 둠)
 }
 function bmFormRead() {
   const d = { ...BM.draft, ways: {} };
@@ -58,6 +75,9 @@ function bmFormRead() {
   d.ins = $('bm_ins').checked;
   d.mark = $('bm_mark').value;
   d.logo = $('bm_logo').value;
+  d.kind = $('bm_kind').value;
+  d.unit = $('bm_unit').value.replace(/[^\d]/g, '');
+  if (d.kind === 'train') d.ins = false; // 연수 · 강의 모양은 보험 공제를 하지 않음
   return d;
 }
 async function bmOpen() {
@@ -114,11 +134,7 @@ async function bmSave(next, ask) {
     BM.draft = JSON.parse(JSON.stringify(bizCfg(clean.key)));
     bizSelDraw();
     syncBizUI();
-    if (clean.key === biz) {
-      loadBizFields();
-      updateDropText();
-      render();
-    }
+    if (clean.key === biz) bmApplyNow();
     bmDraw();
     bmMsg('저장했습니다.' + (dbOn() ? ' 다른 PC에도 동기화됩니다.' : ''));
   } catch (e) {
@@ -128,6 +144,14 @@ async function bmSave(next, ask) {
   $('bmSave').textContent = '저장';
 }
 const bmBy = () => (DB.me && DB.me.name) || '이 PC';
+// 지금 보는 사업의 설정을 저장한 뒤: 수기 자료로 만든 표를 새 설정(낱말 · 기본 단가)으로 다시 만들고 화면을 다시 그림
+function bmApplyNow() {
+  loadBizFields();
+  if (srcInternal) maybeApplyInternal();
+  revFix();
+  updateDropText();
+  render();
+}
 // 담당자: 자기 사업의 담당자 칸만 저장
 async function bmSaveMine(next) {
   if (!dbCan(next.key)) return bmMsg('접근할 수 있는 사업이 아닙니다.', true);
@@ -140,11 +164,7 @@ async function bmSaveMine(next) {
     await bizSetOv(next.key, { ...bizMinePick(next), by: bmBy(), at: Date.now() });
     BM.draft = JSON.parse(JSON.stringify(bizCfg(next.key)));
     syncBizUI();
-    if (next.key === biz) {
-      loadBizFields();
-      updateDropText();
-      render();
-    }
+    if (next.key === biz) bmApplyNow();
     bmDraw();
     bmMsg('저장했습니다.' + (dbOn() ? ' 다른 PC에도 동기화됩니다.' : ''));
   } catch (e) {
@@ -267,6 +287,11 @@ $('biSave').addEventListener('click', async () => {
   $('biSave').textContent = '저장';
 });
 $('bmAdd').addEventListener('click', bmAdd);
+$('bm_kind').addEventListener('change', bmKindSync);
+$('bm_unit').addEventListener('change', e => {
+  const n = +e.target.value.replace(/[^\d]/g, ''); // 적고 나면 천 단위 쉼표로
+  e.target.value = n ? n.toLocaleString('ko-KR') : '';
+});
 $('bmBody').addEventListener('click', e => {
   const b = e.target.closest('[data-bm=pick]');
   if (b) bmPick(b.closest('tr').dataset.k);

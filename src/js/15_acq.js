@@ -50,8 +50,8 @@ function buildAcq() {
   const g = (r, k) => (k >= 0 ? exactName(r[k]) : '');
   const M = {
     n: mainNameIdx(head),
-    school: fin('학교명', 0, mainEnd),
-    program: fin('프로그램', 0, mainEnd),
+    school: lesIdx(head, 'place', 0, mainEnd),
+    program: lesIdx(head, 'prog', 0, mainEnd),
     dates: fin('일자', 0, mainEnd),
     time: fin('시간', 0, mainEnd),
     amt: fin('금액', 0, mainEnd),

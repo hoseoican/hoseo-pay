@@ -174,7 +174,7 @@ function nextSeq() {
   if (isFee()) return ['hwp', 'pay', 'app', 'reg', 'stat'];
   const reg =
     mode === 'hwp' || srcHwp ? ['hwp'] : mode === 'edit' || srcInternal || !wb ? (w.man ? ['edit:les', 'edit:ros'] : w.app ? ['hwp'] : []) : []; // 엑셀로 불러온 기안은 내역 검토부터
-  const rev = ['info', 'days', ...(insSkipNow() ? [] : [...(insBiz() ? ['ins'] : []), 'acq'])];
+  const rev = ['info', 'days', ...(insSkipNow() ? [] : [...(insBiz() ? ['ins'] : []), 'acq'])].filter(revOk);
   return [...reg, ...rev, 'pay', 'app', 'reg', 'stat'];
 }
 const nextCur = () => (mode === 'edit' ? (editView === 'ros' ? 'edit:ros' : 'edit:les') : mode);

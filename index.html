@@ -85,6 +85,10 @@
   table.m-edit input { width: 100%; padding: 3px 4px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 3px; }
   table.m-edit input:focus { border-color: #2563eb; outline: none; background: #eff6ff; }
   table.m-edit input.stale { background: #fef08a; border-color: #ca8a04; }
+  /* 연수 · 강의 모양(보조강사 칸이 없는 수업 표, 10 renderEdit): 장소 · 프로그램 칸 너비 — 화면이 넓으면 그만큼 넓게, 좁으면 학교 수업과 같게(표가 옆으로 밀리지 않게) */
+  table.m-edit input.w-place { width: 130px; } table.m-edit input.w-prog { width: 210px; }
+  @media (min-width: 1360px) { table.m-edit input.w-place { width: 170px; } table.m-edit input.w-prog { width: 260px; } }
+  @media (min-width: 1600px) { table.m-edit input.w-place { width: 220px; } table.m-edit input.w-prog { width: 340px; } }
   table.m-edit.sec input.secret:not(:focus) { -webkit-text-security: disc; }
   table.m-edit button { padding: 2px 7px; font-size: 12px; background: #dc2626; }
   table.m-edit td.ros-sigc { white-space: nowrap; text-align: center; min-width: 70px; }
@@ -960,6 +964,11 @@
   .bm-tabs { margin: 0 0 0 4px; } .bm-lock { margin: 0; padding: 8px 10px; background: #F7F3F3; border-radius: 8px; font-size: 12.5px; color: #5A4E4F; }
   .bm-f input:disabled, .bm-f select:disabled { background: #F3F1F1; color: #5A4E4F; cursor: not-allowed; }
   .bm-who { font-size: 12px; color: #5A4E4F; align-self: center; }
+  /* 수업 자료 모양(00b LES_KIND): 「연수 · 강의」를 고르면 기본 단가 칸과 안내가 나타남 — 툭 튀어나오지 않게 투명도만 살짝(움직임 없음) */
+  .bm-opts label:has(input:disabled) { color: #6B5F60; cursor: not-allowed; } /* 잠긴 칸(연수 · 강의의 보험 공제)은 글자도 흐리게 */
+  .acdlg .bm-kindnote { margin: 0; font-size: 12.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+  #bmUnitRow, .bm-kindnote { transition: opacity .16s cubic-bezier(.23, 1, .32, 1); }
+  @starting-style { #bmUnitRow, .bm-kindnote { opacity: 0; } }
   table.bi-t input { width: 100%; min-width: 70px; padding: 5px 6px; font-size: 13px; } table.bi-t input.bi-y { min-width: 130px; } table.bi-t th, table.bi-t td { padding: 4px 4px; }
   #biMsg { min-height: 1.2em; } table.bi-t [data-bidel] { white-space: nowrap; } table.bi-t { width: auto; min-width: 0; } table.bi-t input[inputmode] { width: 120px; } table.bi-t input.bi-y { width: 170px; min-width: 170px; box-sizing: border-box; } table.bi-t tr > :first-child { min-width: 180px; } .bi-sum { margin: 8px 0 0; font-size: 12.5px; color: #5A4E4F; } .bi-sum:empty { display: none; }
   .bm-act .dg { margin-left: auto; color: #A1160C; border-color: #E9B8B4; }
@@ -1623,7 +1632,7 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
             <label><input type="checkbox" id="allDays" checked> 월별 출강 내역</label>
             <label><input type="checkbox" id="allIns" checked> 보험료 산출</label>
             <label><input type="checkbox" id="allAcq" checked> 취득신고</label>
-            <p class="pop-note">고른 항목을 시트별로 한 파일에 저장합니다. 성명 조회는 적용되지 않고 전체가 저장되며, 표에서 체크를 끈 줄은 빠집니다. 보험료 산출은 「보험료 집계」에 넣은 취합 파일이 있으면 그 파일로 만듭니다.</p>
+            <p class="pop-note">고른 항목을 시트별로 한 파일에 저장합니다. 성명 조회는 적용되지 않고 전체가 저장되며, 표에서 체크를 끈 줄은 빠집니다. <span id="allInsNote">보험료 산출은 「보험료 집계」에 넣은 취합 파일이 있으면 그 파일로 만듭니다.</span></p>
           </div>
         </details>
       </div>
@@ -1899,10 +1908,13 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
   <div class="st-wrap" tabindex="0" role="region" aria-label="사업 목록"><table class="st-t bm-t"><thead><tr><th scope="col">사업</th><th scope="col">처리 방식</th><th scope="col">보험료</th><th scope="col">상태</th></tr></thead><tbody id="bmBody"></tbody></table></div>
   <div id="bmMsg" class="acmsg" role="status"></div>
   <form id="bmForm" class="bm-edit" novalidate><div id="bmEdit" hidden><fieldset class="bm-f"><legend id="bmEditTitle">사업</legend>
-    <p class="wide bm-lock" id="bmLock" hidden>묶음 · 이름 · 정식 명칭 · 로고 · 「주로 지급신청서로 받음」은 관리자만 바꿉니다. 나머지는 이 사업 담당자가 바꿀 수 있습니다.</p>
+    <p class="wide bm-lock" id="bmLock" hidden>묶음 · 이름 · 정식 명칭 · 로고 · 수업 자료 모양 · 「주로 지급신청서로 받음」은 관리자만 바꿉니다. 나머지는 이 사업 담당자가 바꿀 수 있습니다.</p>
     <div class="fld wide" id="bmCopyRow" hidden><label for="bmCopy">설정을 복사할 사업</label><select id="bmCopy"></select></div>
     <div class="fld"><label for="bm_group">묶음</label><input type="text" id="bm_group" autocomplete="off" spellcheck="false" placeholder="예: 초등돌봄·교육"></div><div class="fld"><label for="bm_name">이름(사업 구분 줄)</label><input type="text" id="bm_name" autocomplete="off" spellcheck="false" placeholder="예: 방학집중형"></div><div class="fld wide"><label for="bm_full">정식 명칭</label><input type="text" id="bm_full" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="bm_word">파일 · 제목에 쓰는 짧은 이름</label><input type="text" id="bm_word" autocomplete="off" spellcheck="false" placeholder="예: 초등돌봄·교육"></div><div class="fld wide"><label for="bm_appLec">지급신청서 제목(강사료)</label><input type="text" id="bm_appLec" autocomplete="off" spellcheck="false" placeholder="{연도} = 귀속 연도"></div><div class="fld wide"><label for="bm_appFee">지급신청서 제목(자문료)</label><input type="text" id="bm_appFee" autocomplete="off" spellcheck="false"></div><div class="fld wide"><label for="bm_payFmt">대량청구 청구내역 서식(강사료)</label><input type="text" id="bm_payFmt" autocomplete="off" spellcheck="false" placeholder="{지출일} {월} {이름} {학급} {연도}"></div><div class="fld wide"><label for="bm_payFeeFmt">대량청구 청구내역 서식(자문료)</label><input type="text" id="bm_payFeeFmt" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="bm_acqHead">집행현황(취득신고) 제목 앞말</label><input type="text" id="bm_acqHead" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="bm_org">지급신청서 소속 기본값</label><input type="text" id="bm_org" autocomplete="off" spellcheck="false" placeholder="예: 프리랜서"></div><div class="fld"><label for="bm_payClass">대량청구 기본 학급</label><input type="text" id="bm_payClass" autocomplete="off" spellcheck="false" placeholder="예: 초등학교"></div><div class="fld wide"><label for="bm_appFmt">지급신청서 내용 서식</label><input type="text" id="bm_appFmt" autocomplete="off" spellcheck="false" placeholder="{월} = 월, {구분} = 주강사/보조강사"></div><div class="fld wide"><label for="bm_boss">지급신청서 서명란</label><input type="text" id="bm_boss" autocomplete="off" spellcheck="false" placeholder="예: 사업책임자 : 홍길동 (인 또는 서명)"></div>
     <fieldset class="st-nb wide"><legend>처리 방식</legend><label><input type="checkbox" id="bmw_xls">엑셀 불러오기</label><label><input type="checkbox" id="bmw_man">수기 입력</label><label><input type="checkbox" id="bmw_app">지급신청서 등록</label></fieldset>
+    <div class="fld"><label for="bm_kind">수업 자료 모양</label><select id="bm_kind"><option value="class">학교 수업 (학교명 · 주강사)</option><option value="train">연수 · 강의 (장소 · 강사)</option></select></div>
+    <div class="fld" id="bmUnitRow" hidden><label for="bm_unit">기본 단가(원)</label><input type="text" id="bm_unit" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="비우면 10,000" aria-describedby="bmKindNote"></div>
+    <p class="wide dbnote bm-kindnote" id="bmKindNote" hidden>연수 · 강의: 수업 표와 월별 출강 내역이 「강사 · 장소 · 연수 프로그램명」으로 나오고 보조강사 칸이 없습니다. 산재 · 고용보험은 공제하지 않고, 내역 검토는 강사 인적사항 · 월별 출강 내역만 합니다. 단가를 비운 수업은 기본 단가로 계산합니다.</p>
     <div class="st-nb wide bm-opts"><label><input type="checkbox" id="bm_ins">산재 · 고용보험 공제</label><label><input type="checkbox" id="bm_app">강사료 자료를 주로 지급신청서로 받음</label></div>
     <div class="fld"><label for="bm_mark">지급신청서 비고 확인 표시</label><select id="bm_mark"><option value="O">O</option><option value="○">○</option></select></div>
     <div class="fld"><label for="bm_logo">화면 위 로고</label><select id="bm_logo"><option value="nb">앵커늘봄총괄센터</option><option value="aisw">AI·SW교육센터</option></select></div>
@@ -1944,7 +1956,7 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
 
 <script>
 // 버전: 고칠 때마다 날짜(와 같은 날 여러 번이면 -2, -3)를 바꿔 주세요
-const APP_VERSION = '2026.12.23-5';
+const APP_VERSION = '2026.12.28';
 // 상태 줄(#msg)에 알림: color 를 비우면 기본색, 예) showMsg('저장했습니다'), showMsg('※ 확인하세요', '#b45309')
 function showMsg(text, color = '') {
   const m = $('msg');
@@ -2151,6 +2163,8 @@ const BIZ_BASE = {
     ways: { xls: true, man: true, app: true },
     app: false, // 강사료 자료를 주로 한글 지급신청서로 받는가(지급신청서 자료를 먼저 적용)
     ins: true, // 산재 · 고용보험 공제
+    kind: 'class', // 수업 자료 모양: class 학교 수업 / train 연수 · 강의(아래 LES_KIND)
+    unit: '', // 연수 · 강의의 기본 단가(원) — 빈칸이면 LES_KIND.train.unit
     mark: 'O', // 지급신청서 비고 확인 표시
     appLec: '(2차년도)앵커 늘봄학교 고도화 방과후강사 인건비 지급 신청서', // 사업명 「앵커 늘봄학교 고도화」는 고유명사
     appFee: '(2차년도)앵커 늘봄학교 고도화 자문료 지급 신청서',
@@ -2175,6 +2189,8 @@ const BIZ_BASE = {
     ways: { xls: true, man: true, app: true },
     app: true,
     ins: false,
+    kind: 'class',
+    unit: '',
     mark: '○',
     appLec: '{연도}년 디지털새싹 강사 인건비 지급 신청서',
     appFee: '{연도}년 디지털새싹 자문료 지급 신청서',
@@ -2209,23 +2225,40 @@ function bizNorm(list) {
   return out.sort((a, b) => (a.order || 0) - (b.order || 0));
 }
 // 담당자도 고치는 칸(자기 사업만) — 사업마다 따로 저장(IndexedDB 'bizOv', 동기화 19b 'bz|사업' = 그 사업 담당자가 씀)
-// 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
-const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'appFmt', 'boss', 'payClass', 'ways', 'ins', 'mark'];
+// 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 수업 자료 모양 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
+const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'appFmt', 'boss', 'payClass', 'ways', 'ins', 'mark', 'unit'];
 let BIZ_LIST = bizNorm(lsJson('bizListC')),
   BIZ_OV = lsJson('bizOvC') || {};
 function bizApplyOv(list) {
   return list.map(x => {
     const o = BIZ_OV[x.key];
-    if (!o) return x;
-    const y = { ...x, _by: o.by || '', _at: o.at || 0 };
-    BIZ_MINE.forEach(f => {
-      if (o[f] !== undefined) y[f] = f === 'ways' ? { ...x.ways, ...o.ways } : o[f];
-    });
-    return y;
+    let y = x;
+    if (o) {
+      y = { ...x, _by: o.by || '', _at: o.at || 0 };
+      BIZ_MINE.forEach(f => {
+        if (o[f] !== undefined) y[f] = f === 'ways' ? { ...x.ways, ...o.ways } : o[f];
+      });
+    }
+    return y.kind === 'train' && y.ins ? { ...y, ins: false } : y; // 연수 · 강의 모양(아래 LES_KIND)은 보험 공제를 하지 않음 — 담당자 칸에 예전 값이 남아 있어도
   });
 }
 let BIZ = bizApplyOv(BIZ_LIST);
 const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ[0];
+/* 수업 자료 모양(사업 설정 kind): 수업 자료를 무엇으로 부르고 어떤 칸을 쓰는가
+   - class 학교 수업: 주강사 · 학교명 · 프로그램 + 보조강사 칸, 내역 검토에 보험료 집계 · 취득신고
+   - train 연수 · 강의: 강사 · 장소 · 연수 프로그램명, 보조강사 칸 없음, 보험 공제 없음(내역 검토는 인적사항 · 출강 내역만), 기본 단가는 사업 설정(unit)
+   낱말은 이 두 벌만 씁니다 — 「월별 수업 일수」 시트를 머리글로 찾는 곳(01 findDaysHeader · 11 가져오기 · 15 · 18 · 22b)이 lesHead · lesIdx로 두 벌을 모두 알아봄 */
+const LES_KIND = {
+  class: { label: '학교 수업', main: '주강사', place: '학교명', prog: '프로그램', sub: true },
+  train: { label: '연수 · 강의', main: '강사', place: '장소', prog: '연수 프로그램명', sub: false, unit: 10000 }
+};
+const lesKind = (b = biz) => (LES_KIND[bizCfg(b).kind] ? bizCfg(b).kind : 'class');
+const lesW = (b = biz) => LES_KIND[lesKind(b)];
+const isTrain = (b = biz) => lesKind(b) === 'train';
+const trainUnit = (b = biz) => +String(bizCfg(b).unit ?? '').replace(/[^\d]/g, '') || LES_KIND.train.unit; // 연수 · 강의 기본 단가
+// 머리글 칸 c가 그 뜻(main 강사 · place 장소 · prog 프로그램)인가 — 두 벌 가운데 어느 낱말이든
+const lesHead = (c, f) => Object.values(LES_KIND).some(w => w[f] === String(c ?? '').trim());
+const lesIdx = (head, f, a = 0, b = head.length - 1) => head.findIndex((c, k) => k >= a && k <= b && lesHead(c, f));
 const bizApp = (b = biz) => !!bizCfg(b).app; // 강사료 자료를 주로 지급신청서로(예전 biz === 'aisw' 자리)
 const bizText = t => String(t || '').replace(/\{연도\}/g, typeof aiswYM === 'function' ? aiswYM().y : new Date().getFullYear());
 const bizOk = b => BIZ.some(x => x.key === b);
@@ -2283,14 +2316,14 @@ const findInfoHeader = rows =>
 const findDaysHeader = rows =>
   rows.findIndex(r => {
     const t = T(r);
-    return t.includes('연번') && t.includes('프로그램') && t.includes('일자');
+    return t.includes('연번') && lesIdx(t, 'prog') >= 0 && t.includes('일자'); // 프로그램 · 연수 프로그램명(00b 수업 자료 모양)
   });
 const findHeader = (rows, m) => (m === 'days' ? findDaysHeader(rows) : findInfoHeader(rows));
 const sheetRows = name => XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: '' });
-// 수업일수 시트에서 (주)강사 이름 열: '주강사'가 없으면 연번 바로 다음 열 (보조강사 전용 파일)
+// 수업일수 시트에서 (주)강사 이름 열: '주강사'(연수 · 강의 모양은 '강사')가 없으면 연번 바로 다음 열 (보조강사 전용 파일)
 const mainNameIdx = head => {
   const iTot = head.findIndex(c => String(c).startsWith('총액')),
-    i = head.indexOf('주강사');
+    i = lesIdx(head, 'main');
   if (i >= 0 && (iTot < 0 || i < iTot)) return i; // 오른쪽 요약 칸의 '주강사'는 제외
   return head.indexOf('연번') >= 0 ? head.indexOf('연번') + 1 : -1;
 };
@@ -2456,7 +2489,7 @@ $('closeFile').addEventListener('click', e => {
 });
 // 왼쪽 메뉴를 눌렀을 때 갈 화면: 그 메뉴에서 마지막에 보던 단계(없으면 첫 단계)
 function navTarget(r) {
-  if (r.closest('#navReview')) return lastReview;
+  if (r.closest('#navReview')) return revOk(lastReview) ? lastReview : 'info'; // 이 사업에서 하지 않는 단계(23 revOk)면 첫 단계로
   if (r.closest('#navPay')) return lastPay;
   if (r.closest('#navReg') && !isFee() && (lastReg !== 'hwp' || !bizWayOk('hwp')) && bizWayOk(lastReg === 'hwp' ? 'edit' : lastReg)) return lastReg;
   return r.value;
@@ -2654,7 +2687,7 @@ function loadNote() {
     $('note').value = noteMemo[sn];
     return;
   }
-  $('note').value = srcHwp && bizApp() ? '' : NOTE_DEFAULT; // AISW 한글 신청서 자료는 안내 문구 없이 시작
+  $('note').value = (srcHwp && bizApp()) || isTrain() ? '' : NOTE_DEFAULT; // AISW 한글 신청서 자료 · 연수 · 강의 모양은 안내 문구 없이 시작
 }
 
 // 왼쪽 메뉴를 키보드로: Tab으로 옮겨 Enter · Space(마우스로 누른 것과 같은 화면으로)
@@ -2891,7 +2924,7 @@ $('paper').addEventListener('change', e => {
       els.map(el => el.dataset.n || ''),
       t.checked
     );
-    linkMsg = n ? ` · 월별 출강 내역에서 같은 강사(주강사) ${n}행도 함께 ${t.checked ? '다시 선택' : '해제'}했습니다` : '';
+    linkMsg = n ? ` · 월별 출강 내역에서 같은 강사${isTrain() ? '' : '(주강사)'} ${n}행도 함께 ${t.checked ? '다시 선택' : '해제'}했습니다` : '';
   }
   render();
   linkMsg = '';
@@ -3443,9 +3476,12 @@ const DEF = {
   '검증': 12,
   '수업일수': 14,
   '주강사': 18,
+  '강사': 18,
   '보조강사': 20,
   '학교명': 45,
+  '장소': 45,
   '프로그램': 62,
+  '연수 프로그램명': 62,
   '일자': 22,
   '시간': 26,
   '금액': 18,
@@ -3569,8 +3605,9 @@ function renderSheet(paper, msg, mg, fsz) {
   if (mode === 'info') {
     let end = head.indexOf('서류제출');
     end = end >= 0 ? end : 11;
-    const EXCLUDE = ['수업일', '서류제출'];
-    for (let k = 0; k <= end; k++) if (!EXCLUDE.includes(head[k])) keep.push(k);
+    const EXCLUDE = ['수업일', '서류제출'],
+      noAcq = !revOk('acq'); // 연수 · 강의 모양(00b)은 취득신고를 하지 않아 취득신고 금액 칸도 뺌
+    for (let k = 0; k <= end; k++) if (!EXCLUDE.includes(head[k]) && !(noAcq && /^취득신고/.test(head[k]))) keep.push(k);
     cols = keep.map(k => head[k]);
     for (let i = hi + 1; i < rows.length; i++) {
       const r = rows[i],
@@ -3693,7 +3730,13 @@ function renderSheet(paper, msg, mg, fsz) {
       return -1;
     };
     const mainEndC = pos[mainEnd];
-    parts.push({ label: '주강사', iName: mainNameIdx(cols), iAmt: findIn('금액', 0, mainEndC), iCha: findIn('차수', 0, mainEndC), iTot: mainEndC });
+    parts.push({
+      label: lesW().main,
+      iName: mainNameIdx(cols),
+      iAmt: findIn('금액', 0, mainEndC),
+      iCha: findIn('차수', 0, mainEndC),
+      iTot: mainEndC
+    });
     if (hasSub) {
       subStart = pos[iSub];
       parts.push({
@@ -3758,7 +3801,7 @@ function renderSheet(paper, msg, mg, fsz) {
     .filter(Boolean);
   const filtering = keywords.length > 0;
   if (filtering) {
-    const nameIdx = cols.map((c, i) => (/^(강사명|주강사|보조강사)$/.test(c) ? i : -1)).filter(i => i >= 0);
+    const nameIdx = cols.map((c, i) => (/^(강사명|보조강사)$/.test(c) || lesHead(c, 'main') ? i : -1)).filter(i => i >= 0); // 강사명 · 주강사(연수 · 강의는 강사) · 보조강사 칸
     for (let i = data.length - 1; i >= 0; i--) {
       const hit = nameIdx.some(k => {
         const nm = String(data[i][k]).replace(/\s/g, '');
@@ -6220,7 +6263,7 @@ function appSegments() {
     const iNm = mainNameIdx(head);
     const parts = [
       {
-        label: iNm >= 0 && head[iNm] ? head[iNm] : '주강사',
+        label: iNm >= 0 && head[iNm] ? head[iNm] : lesW().main,
         iN: iNm,
         iA: findIn('금액', 0, mainEnd),
         iC: findIn('차수', 0, mainEnd),
@@ -6358,7 +6401,7 @@ function buildAppRows() {
       .filter(l => l.unit && l.hrs)
       .map(l => {
         const nd = dateList(l.dates).length || 1;
-        return { amt: l.unit, per: l.hrs / nd, days: nd, label: l.role === '보조강사' ? '보조강사' : '주강사' };
+        return { amt: l.unit, per: l.hrs / nd, days: nd, label: l.role === '보조강사' ? '보조강사' : lesW().main };
       });
   const month = $('appMonth').value.trim(),
     fmt = bfGet('appFmt') || APP_DEF.fmt,
@@ -6386,7 +6429,7 @@ function buildAppRows() {
       const segSum = parts.reduce((a, o) => a + Math.round(o.amt * o.per * o.days), 0);
       if (!parts.length) notes.push('월별 수업 일수에서 수업을 찾지 못함');
       else if (segSum !== amt) notes.push(`산출근거 합계 ${segSum.toLocaleString('ko-KR')}원 ≠ 지급금액`);
-      const kind = [...labels].sort((a, b) => (a === '보조강사') - (b === '보조강사')).join('·') || '주강사';
+      const kind = [...labels].sort((a, b) => (a === '보조강사') - (b === '보조강사')).join('·') || lesW().main;
       // 주강사·보조강사 둘 다면 「(구분)」을 2번째 줄로
       let content = fmt.replace(/\{월\}/g, month).replace(/\{구분\}/g, kind);
       if (labels.size > 1) content = content.replace(/\s*\(/, '\n(');
@@ -7136,9 +7179,12 @@ const hasName = v => {
 // 수업 줄이 있는가: 주강사나 보조강사 중 한 명이라도(보조강사만 있는 줄 — 주강사가 다른 대학 소속인 행사 등)
 const lesHas = L => !!L && (hasName(L.name) || hasName(L.sName));
 // 기본 단가: 금액 칸을 비우면 주강사 40,000 / 보조강사 20,000 (강사 열이 '보조강사'인 사업은 20,000)
+// 연수 · 강의 모양(00b LES_KIND)은 사업 설정의 기본 단가(trainUnit — 기본 10,000)
 const DEF_MAIN = 40000,
   DEF_SUB = 20000;
-const defMainAmt = () => (work.mainLabel === '보조강사' ? DEF_SUB : DEF_MAIN);
+const defMainAmt = () => (isTrain() ? trainUnit() : work.mainLabel === '보조강사' ? DEF_SUB : DEF_MAIN);
+// 강사 칸 이름: 학교 수업은 기안의 강사 구분(주강사 · 보조강사), 연수 · 강의는 「강사」
+const mainWord = () => (isTrain() ? lesW().main : work.mainLabel || '주강사');
 const amtOf = L => toNum(L.amt) || defMainAmt();
 const sAmtOf = L => toNum(L.sAmt) || DEF_SUB;
 const amtShow = v => (toNum(v) ? toNum(v).toLocaleString('ko-KR') : '');
@@ -7155,6 +7201,8 @@ function lesCalc(L) {
   return { per, cha, tot, hasSub, sDates, sTime, sPer, sCha, sTot };
 }
 const hasLessons = () => curLessons().some(lesHas);
+// 수업 표에 보조강사 칸을 보일지: 학교 수업은 늘, 연수 · 강의 모양은 숨김 — 다만 이미 보조강사가 적힌 수업이 있으면 보임(보이지 않는 값이 합계에 들어가지 않게)
+const lesSubOn = (L = curLessons()) => lesW().sub || L.some(x => hasName(x.sName));
 let saveTimer = null;
 function saveWork() {
   clearTimeout(saveTimer);
@@ -7280,10 +7328,17 @@ function buildInternalWb() {
   });
   info.push(['합계', '', '', '', '', '', fmtN(sum), fmtN(sum)]);
 
-  const ML = work.mainLabel || '주강사';
+  const ML = mainWord(),
+    W = lesW();
   const days = [
-    ['', '', '', '초등학생의 수업은 실제 수업시간이 1시간 미만(최소 40분)이므로, 수업 준비 및 정리 시간을 포함하여 수업시간을 1시간으로 산정'],
-    ['연번', ML, '학교명', '프로그램', '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']
+    // 첫 줄 = 안내 문구 자리(초등 수업시간 산정). 연수 · 강의 모양은 비워 둠(줄 수는 같게)
+    [
+      '',
+      '',
+      '',
+      isTrain() ? '' : '초등학생의 수업은 실제 수업시간이 1시간 미만(최소 40분)이므로, 수업 준비 및 정리 시간을 포함하여 수업시간을 1시간으로 산정'
+    ],
+    ['연번', ML, W.place, W.prog, '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']
   ];
   let cha = 0,
     tot = 0,
@@ -7407,16 +7462,19 @@ function renderEdit() {
     { y, m } = ymParts();
   paper.style.width = 'calc(100% - 32px)'; // 입력 화면은 창 너비 전체 사용
   $('eMain').value = work.mainLabel || '주강사';
+  $('eMain').closest('label').hidden = isTrain(); // 연수 · 강의 모양은 강사 구분(주강사 · 보조강사)이 없음
   if (document.activeElement !== $('eProj')) $('eProj').value = work.proj || '';
   $('eApply').style.display = wb && !srcInternal ? '' : 'none';
   $('eWipeRos').hidden = editView !== 'ros'; // 일자 초기화 · 수업 삭제는 타임라인 아래 「그 달 작업 상자」에(12)
   const L = curLessons(),
-    ML = work.mainLabel || '주강사';
+    ML = mainWord(),
+    W = lesW(),
+    subOn = lesSubOn(L);
   // 칸 이름(화면 낭독 · 음성 입력용): 「3번 줄 일자」
   const FLD = {
     name: '이름',
-    school: '학교명',
-    program: '프로그램',
+    school: W.place,
+    program: W.prog,
     dates: '일자',
     time: '시간',
     amt: '단가',
@@ -7433,25 +7491,29 @@ function renderEdit() {
     addr: '주소'
   };
   const inp = (t, i, f, v, o = {}) =>
-    `<input data-t="${t}" data-i="${i}" data-f="${f}" aria-label="${i + 1}번 줄 ${FLD[f] || f}" title="${eAttr(v ?? '')}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''} style="width:${o.w || 80}px" autocomplete="off">`;
+    `<input data-t="${t}" data-i="${i}" data-f="${f}" aria-label="${i + 1}번 줄 ${FLD[f] || f}" title="${eAttr(v ?? '')}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''}${o.w === 0 ? '' : ` style="width:${o.w || 80}px"`} autocomplete="off">`;
   const ck = (t, i, r) =>
     `<td class="bsel"><input type="checkbox" class="bsel" data-bs="${t}" data-i="${i}" aria-label="${i + 1}번 줄 선택"${(t === 'les' ? selLes : selRos).has(r) ? ' checked' : ''}></td>`;
   const lesRows = L.map(
     (r, i) => `<tr${selLes.has(r) ? ' class="bon"' : ''}>${ck('les', i, r)}
     <td style="text-align:center">${i + 1}</td>
     <td>${inp('les', i, 'name', r.name, { list: 'rosNames', w: 76 })}<div class="warn" id="c-warn-${i}"></div></td>
-    <td>${inp('les', i, 'school', r.school, { w: 130 })}</td>
-    <td>${inp('les', i, 'program', r.program, { w: 210 })}</td>
+    <td>${inp('les', i, 'school', r.school, subOn ? { w: 130 } : { w: 0, cls: 'w-place' })}</td>
+    <td>${inp('les', i, 'program', r.program, subOn ? { w: 210 } : { w: 0, cls: 'w-prog' })}</td>
     <td>${inp('les', i, 'dates', r.dates, { w: 110, ph: '7,14,21', cls: r.stale ? 'stale' : '' })}</td>
     <td>${inp('les', i, 'time', r.time, { w: 96, ph: '14:00~16:00' })}</td>
     <td>${inp('les', i, 'amt', amtShow(r.amt), { w: 66, ph: fmtN(defMainAmt()) })}</td>
     <td>${inp('les', i, 'per', r.per, { w: 36 })}</td>
     <td class="calc" id="c-cha-${i}"></td><td class="calc" id="c-tot-${i}"></td>
-    <td>${inp('les', i, 'sName', r.sName, { list: 'rosNames', w: 76 })}<div class="warn" id="c-swarn-${i}"></div></td>
+    ${
+      subOn
+        ? `<td>${inp('les', i, 'sName', r.sName, { list: 'rosNames', w: 76 })}<div class="warn" id="c-swarn-${i}"></div></td>
     <td>${inp('les', i, 'sDates', r.sDates, { w: 100, ph: '같으면 비움', cls: r.stale && r.sDates ? 'stale' : '' })}</td>
     <td>${inp('les', i, 'sTime', r.sTime, { w: 96, ph: '같으면 비움' })}</td>
     <td>${inp('les', i, 'sAmt', amtShow(r.sAmt), { w: 66, ph: fmtN(DEF_SUB) })}</td>
-    <td class="calc" id="c-stot-${i}"></td>
+    <td class="calc" id="c-stot-${i}"></td>`
+        : ''
+    }
     <td><button type="button" data-act="delLes" data-i="${i}">삭제</button></td></tr>`
   ).join('');
   const rosRows = work.roster
@@ -7479,14 +7541,14 @@ function renderEdit() {
     <div id="eLes"${editView === 'ros' ? ' hidden' : ''}>
     <div id="tlBox"></div>
     <div class="eh-line"><h3 class="eh">① ${y}년 ${m}월 수업 (${L.length}건)</h3>
-    <span class="hint tip" tabindex="0">일자는 쉼표로 구분 (예: 7,14,21) · <b>노란 칸</b>은 공휴일·휴강 확인<i class="ti">i</i><span class="tipbody">일자는 쉼표로 구분합니다(예: 7,14,21). 차수 = 일자 개수 × 일일 차수(비우면 시간에서 계산: 2시간 수업 → 2), 총액 = 단가 × 차수. 단가를 비우면 기본값(${esc(ML)} ${fmtN(defMainAmt())}원, 보조강사 ${fmtN(DEF_SUB)}원)으로 계산합니다. 노란 칸은 지난달에서 복사해 요일에 맞춰 바꾼 일자이니 공휴일·휴강을 확인하세요.</span></span>
+    <span class="hint tip" tabindex="0">일자는 쉼표로 구분 (예: 7,14,21) · <b>노란 칸</b>은 공휴일·휴강 확인<i class="ti">i</i><span class="tipbody">일자는 쉼표로 구분합니다(예: 7,14,21). 차수 = 일자 개수 × 일일 차수(비우면 시간에서 계산: 2시간 수업 → 2), 총액 = 단가 × 차수. 단가를 비우면 ${isTrain() ? `사업 관리에서 정한 기본 단가(${fmtN(defMainAmt())}원)로` : `기본값(${esc(ML)} ${fmtN(defMainAmt())}원, 보조강사 ${fmtN(DEF_SUB)}원)으로`} 계산합니다. 노란 칸은 지난달에서 복사해 요일에 맞춰 바꾼 일자이니 공휴일·휴강을 확인하세요.</span></span>
     <span class="eh-drop">엑셀 파일을 이 화면에 끌어다 놓으면 수업을 가져옵니다 · 줄 왼쪽을 체크하면 일괄 변경</span>
-    ${bulkBar('les', ML)}</div>
+    ${bulkBar('les', ML, subOn)}</div>
     <div class="escroll"><table class="data m-edit"><thead><tr>
-      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="les" title="전체 선택" aria-label="수업 전체 선택"></th><th>연번</th><th>${esc(ML)}</th><th>학교명</th><th>프로그램</th><th>일자</th><th>시간</th><th>단가(원)</th><th>일일<br>차수</th><th>차수</th><th>총액(원)</th>
-      <th class="sub">보조강사</th><th class="sub">보조 일자</th><th class="sub">보조 시간</th><th class="sub">단가(원)</th><th class="sub">보조 총액(원)</th><th></th></tr></thead>
+      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="les" title="전체 선택" aria-label="수업 전체 선택"></th><th>연번</th><th>${esc(ML)}</th><th>${esc(W.place)}</th><th>${esc(W.prog)}</th><th>일자</th><th>시간</th><th>단가(원)</th><th>일일<br>차수</th><th>차수</th><th>총액(원)</th>
+      ${subOn ? '<th class="sub">보조강사</th><th class="sub">보조 일자</th><th class="sub">보조 시간</th><th class="sub">단가(원)</th><th class="sub">보조 총액(원)</th>' : ''}<th></th></tr></thead>
       <tbody>${lesRows}</tbody>
-      <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
+      <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td>${subOn ? '<td colspan="4"></td><td class="calc" id="c-ssum"></td>' : ''}<td></td></tr></tfoot>
     </table><div class="eadd"><button type="button" data-act="addLes">수업 추가</button></div></div>
     </div><div id="eRos"${editView === 'ros' ? '' : ' hidden'}>
     <div class="ra-seg"><button type="button" data-rosv="cur" class="${ROS.view === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${ROS.view === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
@@ -7516,18 +7578,22 @@ function renderEdit() {
 const selLes = new Set(),
   selRos = new Set(); // 선택한 행(행 객체 그대로 기억)
 const BULK_COLS = {
-  les: ml => [
+  les: (ml, subOn = true) => [
     ['name', ml || '주강사'],
-    ['school', '학교명'],
-    ['program', '프로그램'],
+    ['school', lesW().place],
+    ['program', lesW().prog],
     ['dates', '일자'],
     ['time', '시간'],
     ['amt', '단가(원)'],
     ['per', '일일차수'],
-    ['sName', '보조강사'],
-    ['sDates', '보조 일자'],
-    ['sTime', '보조 시간'],
-    ['sAmt', '보조 단가(원)']
+    ...(subOn
+      ? [
+          ['sName', '보조강사'],
+          ['sDates', '보조 일자'],
+          ['sTime', '보조 시간'],
+          ['sAmt', '보조 단가(원)']
+        ]
+      : [])
   ],
   ros: () => [
     ['org', '소속'],
@@ -7536,9 +7602,9 @@ const BULK_COLS = {
     ['addr', '주소']
   ]
 };
-function bulkBar(t, ml) {
+function bulkBar(t, ml, subOn) {
   return `<div class="bulkbar" data-bulk="${t}" role="group" aria-label="고른 줄 일괄 변경" hidden><b>선택 <span class="bcnt">0</span>건</b>
-    <select class="bcol" aria-label="바꿀 열">${BULK_COLS[t](ml)
+    <select class="bcol" aria-label="바꿀 열">${BULK_COLS[t](ml, subOn)
       .map(([f, l]) => `<option value="${f}">${esc(l)}</option>`)
       .join('')}</select>
     <input type="text" class="bval" aria-label="넣을 값" autocomplete="off">
@@ -7972,20 +8038,21 @@ function lesImpParse(wbk) {
     let H = null;
     R.forEach(r => {
       const t = T(r);
-      if (t.includes('연번') && t.includes('프로그램') && t.includes('일자')) {
-        // 머리글(한 시트에 여러 번 나와도 됨)
+      if (t.includes('연번') && lesIdx(t, 'prog') >= 0 && t.includes('일자')) {
+        // 머리글(한 시트에 여러 번 나와도 됨). 강사 · 장소 · 프로그램 칸은 두 모양의 낱말을 모두 알아봄(00b lesIdx)
         const first = (k, from = 0) => t.findIndex((c, i) => i >= from && c === k);
-        const iNo = first('연번'),
-          iMain = t.indexOf('주강사') >= 0 ? t.indexOf('주강사') : iNo + 1,
+        const iM0 = lesIdx(t, 'main'),
+          iNo = first('연번'),
+          iMain = iM0 >= 0 ? iM0 : iNo + 1,
           iTot = first('총액');
         const iSub = t.findIndex((c, i) => i > iTot && /보조\s*강사/.test(c));
-        const lab = t.indexOf('주강사') >= 0 ? '주강사' : /보조\s*강사/.test(t[iMain] || '') ? '보조강사' : '주강사'; // 주강사 열이 없고 첫 이름 열이 「보조강사」면 보조강사 파일
+        const lab = iM0 >= 0 ? '주강사' : /보조\s*강사/.test(t[iMain] || '') ? '보조강사' : '주강사'; // 주강사 열이 없고 첫 이름 열이 「보조강사」면 보조강사 파일
         H = {
           lab,
           iNo,
           iMain,
-          iSch: first('학교명'),
-          iProg: first('프로그램'),
+          iSch: lesIdx(t, 'place'),
+          iProg: lesIdx(t, 'prog'),
           iD: first('일자'),
           iT: first('시간'),
           iA: first('금액'),
@@ -8100,7 +8167,18 @@ function lesImpOpen(fname, buf) {
       const I = by.get(k);
       return `${+k.slice(5)}월 ${I.length}건 · <span data-tt="${k}">${fmtN(I.reduce((a, i) => a + totOf(rows[i]), 0))}</span>원${have(k) ? ` <em>기존 ${have(k)}건</em>` : ''}`;
     };
-    const inp = (i, f, w) => `<input data-li="${i}" data-f="${f}" value="${eAttr(rows[i].L[f] ?? '')}" style="width:${w}px">`;
+    // 칸 이름(화면 낭독용): 「2번 줄 장소」 — 표 머리글과 같은 낱말
+    const LBL = {
+      name: isTrain() ? lesW().main : st.lab,
+      school: lesW().place,
+      program: lesW().prog,
+      dates: '일자',
+      time: '시간',
+      amt: '단가',
+      per: '차시'
+    };
+    const inp = (i, f, w, no) =>
+      `<input data-li="${i}" data-f="${f}" value="${eAttr(rows[i].L[f] ?? '')}" style="width:${w}px" aria-label="${no}번 줄 ${eAttr(LBL[f])}" autocomplete="off">`;
     const bad = i => {
       const x = rows[i],
         c = lesCalc(x.L);
@@ -8108,20 +8186,20 @@ function lesImpOpen(fname, buf) {
     }; // 주강사 총액 ↔ 엑셀 총액, 보조강사 총액 ↔ 엑셀 보조 총액
     d.innerHTML = `<h3>엑셀에서 수업 가져오기</h3>
       <p class="td-sub">${esc(fname)} → 기안 「${esc(tlName())}」 · <button type="button" class="st-lnk" data-sy="-1">‹</button> ${st.sy}학년도 <button type="button" class="st-lnk" data-sy="1">›</button></p>
-      <div class="li-lab"><span>이 파일의 강사 구분</span><select id="liLab"><option${st.lab === '주강사' ? ' selected' : ''}>주강사</option><option${st.lab === '보조강사' ? ' selected' : ''}>보조강사</option></select>
+      <div class="li-lab"${isTrain() ? ' hidden' : ''}><span>이 파일의 강사 구분</span><select id="liLab"><option${st.lab === '주강사' ? ' selected' : ''}>주강사</option><option${st.lab === '보조강사' ? ' selected' : ''}>보조강사</option></select>
         <span class="st-src">${nSub ? '머리글이 「보조강사」라 보조강사로 넣습니다' : '머리글 기준 주강사'} · 기안 「${esc(tlName())}」의 강사 구분이 이것으로 정해집니다${otherHas && (work.mainLabel || '주강사') !== st.lab ? ` <b style="color:#b45309">(다른 달 수업도 ${st.lab}로 바뀜)</b>` : ''}</span></div>
       <div class="li-tabs">${ks.map(k => `<button type="button" data-lt="${k}" class="${k === st.tab ? 'on' : ''}">${tabTxt(k)}</button>`).join('')}</div>
-      <div class="li-tbl"><table><thead><tr><th>${esc(st.lab)}</th><th>학교명</th><th>프로그램</th><th>일자</th><th>시간</th><th class="num">단가</th><th class="num">차시</th><th class="num">총액</th></tr></thead><tbody>
+      <div class="li-tbl"><table><thead><tr><th>${esc(isTrain() ? lesW().main : st.lab)}</th><th>${esc(lesW().place)}</th><th>${esc(lesW().prog)}</th><th>일자</th><th>시간</th><th class="num">단가</th><th class="num">차시</th><th class="num">총액</th></tr></thead><tbody>
         ${by
           .get(st.tab)
           .map(
-            i =>
-              `<tr class="${bad(i) ? 'bad' : ''}"><td>${inp(i, 'name', 64)}${rows[i].L.sName ? `<div class="li-sub" title="같은 줄의 보조강사 · 일자 ${eAttr(rows[i].L.sDates || '')} · 시간 ${eAttr(rows[i].L.sTime || '')}">보조 ${esc(rows[i].L.sName)}</div>` : ''}</td><td>${inp(i, 'school', 110)}</td><td>${inp(i, 'program', 150)}</td><td>${inp(i, 'dates', 90)}</td><td>${inp(i, 'time', 92)}</td><td>${inp(i, 'amt', 64)}</td><td>${inp(i, 'per', 30)}</td><td class="num" data-rt="${i}" title="${rows[i].xTot ? '엑셀 총액 ' + fmtN(rows[i].xTot + (rows[i].xSTot || 0)) + (rows[i].xSTot ? ` (보조 ${fmtN(rows[i].xSTot)} 포함)` : '') : ''}">${fmtN(totOf(rows[i]))}</td></tr>`
+            (i, n) =>
+              `<tr class="${bad(i) ? 'bad' : ''}"><td>${inp(i, 'name', 64, n + 1)}${rows[i].L.sName ? `<div class="li-sub" title="같은 줄의 보조강사 · 일자 ${eAttr(rows[i].L.sDates || '')} · 시간 ${eAttr(rows[i].L.sTime || '')}">보조 ${esc(rows[i].L.sName)}</div>` : ''}</td><td>${inp(i, 'school', 110, n + 1)}</td><td>${inp(i, 'program', 150, n + 1)}</td><td>${inp(i, 'dates', 90, n + 1)}</td><td>${inp(i, 'time', 92, n + 1)}</td><td>${inp(i, 'amt', 64, n + 1)}</td><td>${inp(i, 'per', 30, n + 1)}</td><td class="num" data-rt="${i}" title="${rows[i].xTot ? '엑셀 총액 ' + fmtN(rows[i].xTot + (rows[i].xSTot || 0)) + (rows[i].xSTot ? ` (보조 ${fmtN(rows[i].xSTot)} 포함)` : '') : ''}">${fmtN(totOf(rows[i]))}</td></tr>`
           )
           .join('')}
       </tbody></table></div>
       <div class="td-sub" style="margin:8px 0;display:flex;flex-direction:column;gap:6px;color:var(--ink)">
-        ${noMonth ? `<span>달 표시가 없는 줄 ${noMonth}건 → <select id="liM">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map(M => `<option value="${M}"${M === st.defM ? ' selected' : ''}>${M}월</option>`).join('')}</select> 에 넣음</span>` : ''}
+        ${noMonth ? `<span>달 표시가 없는 줄 ${noMonth}건 → <select id="liM" aria-label="달 표시가 없는 줄을 넣을 달">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map(M => `<option value="${M}"${M === st.defM ? ' selected' : ''}>${M}월</option>`).join('')}</select> 에 넣음</span>` : ''}
         <span>강사 명부: ${newR ? `새로 ${newR}명 추가 · ` : ''}이미 있는 사람은 빈 칸(개인식별번호·계좌 등)만 채움${ros.size ? '' : ' (「강사 정보」 시트 없음 — 이름만 추가)'} · 빨간 줄 = 엑셀 총액과 다름</span>
         ${ks.some(k => have(k)) ? `<span>이미 수업이 있는 달 <label><input type="radio" name="liHow" value="add"${st.how === 'add' ? ' checked' : ''}> 이어 붙이기</label> <label><input type="radio" name="liHow" value="rep"${st.how === 'rep' ? ' checked' : ''}> 바꾸기</label></span>` : ''}</div>
       <div class="td-act"><span style="flex:1"></span><button type="button" class="ghost" id="tmNo">닫기</button><button type="button" id="tmOk">${ks.length}개월 가져오기</button></div>`;
@@ -8182,6 +8260,7 @@ function lesImpOpen(fname, buf) {
         return;
       if (
         otherHas &&
+        !isTrain() &&
         (work.mainLabel || '주강사') !== st.lab &&
         !confirm(`기안 「${tlName()}」의 강사 구분을 「${st.lab}」(으)로 바꿉니다. 다른 달 수업도 ${st.lab}로 표시됩니다. 계속할까요?`)
       )
@@ -8198,7 +8277,7 @@ function lesImpOpen(fname, buf) {
         const keep = rep ? [] : (work.lessons[k] || []).filter(x => Object.values(x).some(v => String(v ?? '').trim()));
         work.lessons[k] = [...keep, ...add];
       });
-      work.mainLabel = st.lab;
+      if (!isTrain()) work.mainLabel = st.lab; // 연수 · 강의 모양은 강사 구분이 없음
       let nNew = 0,
         nFill = 0;
       const names = [...new Set(rows.flatMap(x => [x.L.name, x.L.sName].filter(hasName)))];
@@ -8234,7 +8313,7 @@ function lesImpOpen(fname, buf) {
       d.close();
       render();
       showMsg(
-        `엑셀에서 ${ks.map(k => +k.slice(5) + '월').join('·')} 수업 ${rows.length}건을 ${st.lab}로 넣었습니다 · 명부 새로 ${nNew}명${nFill ? `, 빈 칸 채움 ${nFill}명` : ''}` +
+        `엑셀에서 ${ks.map(k => +k.slice(5) + '월').join('·')} 수업 ${rows.length}건을 ${isTrain() ? '' : st.lab + '로 '}넣었습니다 · 명부 새로 ${nNew}명${nFill ? `, 빈 칸 채움 ${nFill}명` : ''}` +
           (nBad ? ` · ※ 엑셀 총액과 계산 금액이 다른 줄 ${nBad}건 — 일자·차시를 확인하세요` : ' · 금액이 엑셀 총액과 같습니다'),
         nBad ? '#b45309' : ''
       );
@@ -12382,8 +12461,8 @@ function buildAcq() {
   const g = (r, k) => (k >= 0 ? exactName(r[k]) : '');
   const M = {
     n: mainNameIdx(head),
-    school: fin('학교명', 0, mainEnd),
-    program: fin('프로그램', 0, mainEnd),
+    school: lesIdx(head, 'place', 0, mainEnd),
+    program: lesIdx(head, 'prog', 0, mainEnd),
     dates: fin('일자', 0, mainEnd),
     time: fin('시간', 0, mainEnd),
     amt: fin('금액', 0, mainEnd),
@@ -13453,7 +13532,8 @@ function buildAiswWb() {
   info.push(['합계', '', '', '', '', '', fmtN(sum), fmtN(sum)]);
 
   // 같은 학교·프로그램·일자의 주강사와 보조강사를 한 줄로
-  const days = [['연번', '주강사', '학교명', '프로그램', '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']];
+  const W = lesW(); // 강사 · 장소 · 프로그램 칸 이름은 사업의 수업 자료 모양(00b)대로
+  const days = [['연번', W.main, W.place, W.prog, '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']];
   const units = apps.flatMap(a => (a.segs && a.segs.length ? a.segs.map((s, k) => ({ ...s, name: a.name, id: a.id + '#' + k, _app: a })) : [a]));
   const sorted = [...units].sort(
     (a, b) =>
@@ -13692,6 +13772,7 @@ function setBiz(b) {
   if (back && !srcHwp) {
     draftCur = '';
     draftOpen(back.id);
+    revFix();
     return;
   } // 돌아오면 그 사업에서 열던 엑셀 기안을 다시
   if (bizApp()) {
@@ -13707,6 +13788,7 @@ function setBiz(b) {
     loadNote();
   }
   bizWayFix();
+  revFix();
   updateDropText();
   render();
   if (!wb && (mode === 'info' || mode === 'days')) {
@@ -14529,7 +14611,7 @@ function appWhenPlace() {
       return -1;
     };
     const iPl = findIn(/학교|장소/, 0, mainEnd),
-      iPg = findIn(/^프로그램/, 0, mainEnd);
+      iPg = findIn(/^(연수\s*)?프로그램/, 0, mainEnd); // 프로그램… · 연수 프로그램명(00b 수업 자료 모양)
     const parts = [{ iN: mainNameIdx(head), iD: findIn(/^일자$/, 0, mainEnd), iT: findIn(/^시간$/, 0, mainEnd) }];
     if (iSub > 0 && subEnd > iSub) parts.push({ iN: iSub, iD: findIn(/^일자$/, iSub, subEnd), iT: findIn(/^시간$/, iSub, subEnd) });
     for (let i = hi + 1; i < rows.length; i++) {
@@ -17691,7 +17773,7 @@ $('perfBox').addEventListener('click', () => {
    - 새 버전 알림 띠: 인터넷 주소로 열었을 때 같은 곳의 version.json을 10분마다 · 창으로 돌아올 때 읽어, 더 새 판이면 화면 맨 위에.
      [새로 고침] = 저장 · 동기화가 끝나길 기다렸다가 주소 끝에 ?v=새판을 붙여 엶(브라우저에 남은 예전 파일을 피함)
    ===================================================================== */
-const APP_CHANGES = [{"v":"2026.12.23-5","d":"2026-12-23","items":[{"k":"imp","w":"전체","t":"내부 코드 정리","s":"화면마다 흩어져 있던 상태 값을 화면별 묶음으로 정리하고, 쓰지 않는 코드를 지웠습니다. 화면과 기능은 그대로입니다."}]},{"v":"2026.12.23-4","d":"2026-12-23","items":[{"k":"imp","w":"전체","t":"내부 코드 정리","s":"기안 · 처리 현황 · 지급신청서 읽기 코드를 역할별 파일로 나눴습니다. 화면과 기능은 그대로입니다."}]},{"v":"2026.12.23-3","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"강사서류에서 불러오기","s":"공용 강사 명단의 [강사서류에서 불러오기]를 누르면 강사서류에 등록된 개인식별번호 · 계좌 · 통장 사본 · 서명을 명단의 빈칸에 채웁니다. 계좌가 다르거나 이름만 같은 강사는 고른 뒤에만 넣습니다. PC마다 처음 한 번 강사서류 접근 코드를 넣습니다."},{"k":"new","w":"강사 명부","t":"새 자료 알림","s":"공용 강사 명단을 열면 강사서류에 새로 등록되거나 바뀐 자료가 있는지 확인해 단추에 「새 자료 n명」으로 알려 줍니다. 확인하고 [불러오기]를 눌러야 반영됩니다."},{"k":"new","w":"강사 명부","t":"공용 강사 명단에 통장 사본 · 서명 보관","s":"명단에 넣은 통장 사본과 서명은 그 강사가 든 모든 기안과 개인별 지급신청서에 자동으로 쓰입니다. 기안이 아직 없는 강사도 명단에서 넣을 수 있습니다."}]},{"v":"2026.12.23-2","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"서명 · 통장 사본 칸에 파일 바로 놓기","s":"그림이나 PDF를 그 강사의 서명 또는 통장 사본 칸에 끌어다 놓으면 그 강사의 창이 열립니다. 창에서 확인하고 [저장]을 눌러야 저장됩니다. 강사 카드(PDF)는 지금처럼 칸 밖에 놓으면 됩니다."},{"k":"new","w":"강사 명부","t":"통장 사본 자르기 · 반듯하게 펴기","s":"여백을 자동으로 자르고, 비스듬히 찍은 사진은 점 네 개를 통장 모서리에 맞추면 반듯하게 펴집니다. 이미 넣은 통장 사본도 창을 열어 다시 자를 수 있습니다."},{"k":"new","w":"강사 명부","t":"서명 부분만 고르기 · 바탕 지우기","s":"서명 사진에 다른 글씨나 줄이 있어도 상자로 서명만 고를 수 있습니다. 바탕을 지우는 정도(약하게 · 보통 · 강하게)를 고르고, 「(인)」 자리에 들어간 모습을 보고 저장합니다."},{"k":"fix","w":"강사 명부","t":"창에 파일을 놓은 뒤 남던 안내 덮개","s":"서명 · 통장 사본 창에 파일을 놓으면 「놓으세요」 안내가 화면에 남을 수 있던 것을 고쳤습니다."}]},{"v":"2026.12.23","d":"2026-12-23","items":[{"k":"imp","w":"처리 현황","t":"단추 이름 「사용 현황표 엑셀 저장」","s":"강사료의 [이 달 명세 엑셀 저장]은 센터 사용 현황표 양식으로 저장되므로 이름을 [사용 현황표 엑셀 저장]으로 바꿨습니다. 저장되는 내용은 그대로입니다. 자문료는 화면 명세와 같은 표라서 이름을 그대로 둡니다. 두 단추 모두 누르면 「저장 중…」이 보입니다."},{"k":"imp","w":"내역 검토","t":"「다른 기안 강사료 합산」 안내 문구","s":"여기서 고른 기안만 합쳐진다는 점을 분명히 적었습니다. 고르지 않으면 「고른 기안 없음(이 기안 내용만 표시)」으로 보입니다. 계산과 표시 방식은 그대로입니다."}]},{"v":"2026.12.22-2","d":"2026-12-22","items":[{"k":"imp","w":"화면 구성","t":"표가 첫 화면에 보이게 정리","s":"왼쪽 메뉴를 네 줄로 줄이고, 제목 · 단계 · 기안과 달 · 표 위 한 줄로 모았습니다. 화면마다 그 화면에 필요한 칸만 보이고, 자주 바꾸지 않는 서식은 접어 두었습니다. 좁은 창에서는 메뉴가 위로 낮게 접히고, 넓은 서식은 서식 상자 안에서만 가로로 밀립니다."},{"k":"new","w":"화면 구성","t":"다음 단계 띠","s":"화면 아래에 지금 몇 번째 단계인지, 무엇을 확인하는지, [이전] · [다음] 단추가 나옵니다. [다음]을 누르며 따라가면 한 달 처리가 끝납니다."},{"k":"new","w":"화면 구성","t":"확인할 것 목록","s":"붉은 글 한 줄로 보이던 확인 사항을 「확인할 것 n건」 목록으로 모았습니다. [고치러 가기]를 누르면 고칠 칸으로 갑니다."},{"k":"new","w":"화면 구성","t":"빈 화면 안내 · 사용 방법","s":"자료가 없는 화면에는 먼저 할 일과 바로 가는 단추가 나옵니다. 처음 한 번 화면을 차례로 짚어 주는 「사용 방법」이 뜨고, [건너뛰기]로 닫을 수 있습니다. 왼쪽 아래 「사용 방법」에서 다시 볼 수 있습니다."},{"k":"new","w":"처리 현황","t":"진행 표에서 이어서 하기","s":"아직 안 한 단계에 [이어서 하기] · [하기]가 나오고, 누르면 그 기안 · 그 달 화면으로 갑니다. 「완료 표시」는 그 칸에 마우스를 올리면 나옵니다."},{"k":"new","w":"처리 현황","t":"예정일대로 지출 처리","s":"지출 예정일이 된 미지출 건은 [예정일대로 지출 처리]로 한 번에 지출 완료로 바꿉니다. 저절로 바뀌지는 않고, 누르면 한 번 더 확인합니다."},{"k":"imp","w":"지급 청구","t":"서식 · 제목 · 서명란은 사업 설정 하나로","s":"청구내역 서식, 기본 학급, 지급신청서 제목 · 내용 서식 · 소속 · 서명란을 PC마다 따로 기억하지 않고 사업 설정으로 씁니다. 화면에서 고치면 이번에만 쓰이고, [이 사업 설정으로 저장]을 누르면 모든 PC에 적용됩니다. 예전에 PC에 기억해 둔 값은 어느 쪽을 쓸지 한 번 묻습니다. 서명란은 사업마다 한 번 적어 저장해 주세요."},{"k":"imp","w":"내역 검토","t":"가리기는 꺼진 채로 시작","s":"개인식별번호 · 계좌번호 · 연락처 가리기는 처음에 꺼져 있고, 켜 두면 이 PC에서 기억합니다."},{"k":"imp","w":"자료 등록","t":"달 띠 · 일괄 변경","s":"달은 한 줄 띠에서 고르고 건수가 함께 보입니다. 일괄 변경 줄은 줄을 체크했을 때만 나옵니다. 엑셀을 화면에 끌어다 놓으면 [엑셀에서 수업 가져오기] 창이 열립니다."},{"k":"imp","w":"화면 구성","t":"안 쓰는 기능 정리","s":"파일명 줄, 인쇄 · 통합 PDF 저장, 인쇄 설정(날인란은 남김), 수기 입력 백업 · 복원 단추, 인력 등록의 강사료 직접 입력 표, 사용 현황표 불러오기 · 내보내기를 없앴습니다. 예전 수기 백업 파일은 「데이터 백업·복원」에서 엽니다."},{"k":"fix","w":"화면 구성","t":"키보드 · 글자 크기 · 확인 창","s":"왼쪽 메뉴와 사업 구분을 키보드로 고를 수 있고, 작은 글자와 옅은 글자를 읽기 쉽게 키웠습니다. 보험료 취합 목록에서 파일을 빼거나 비울 때 한 번 더 묻습니다."}]},{"v":"2026.12.22","d":"2026-12-22","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준은 필요경비율만","s":"보험료 기준 표에는 적용 시작과 필요경비율만 보입니다. 고용 · 산재 요율과 구간은 「고용 · 산재 요율도 보기」를 눌러 법이 바뀔 때만 고칩니다."}]},{"v":"2026.12.21-11","d":"2026-12-21","items":[{"k":"new","w":"로그인","t":"PC 자료 잠금","s":"이 PC에 저장된 자료를 로그인 비밀번호로 암호화합니다. 로그인해야 자료가 열리고, 「로그인 상태 유지」를 켜면 그날 자정까지 다시 열어도 자동으로 열립니다. 처음 잠글 때 백업 파일을 먼저 내려받습니다."},{"k":"imp","w":"로그인","t":"다른 직원이 처음 여는 PC","s":"이 PC에서 처음 로그인하는 직원이나 비밀번호가 초기화된 직원은 연결 설정 때 정한 암호 문구를 한 번 넣으면 열립니다."}]},{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
+const APP_CHANGES = [{"v":"2026.12.28","d":"2026-12-28","items":[{"k":"new","w":"사업 관리","t":"수업 자료 모양 「연수 · 강의」","s":"학교 수업이 아닌 연수 · 강의 강사료를 사업으로 따로 두고 처리할 수 있습니다. 사업 관리에서 사업을 추가하고 수업 자료 모양을 「연수 · 강의」로 고르면 수업 표와 월별 출강 내역이 「강사 · 장소 · 연수 프로그램명」으로 나오고 보조강사 칸이 없습니다. 산재 · 고용보험은 공제하지 않아 내역 검토는 강사 인적사항 · 월별 출강 내역만 합니다. 처리 현황과 예산은 사업별로 따로 보입니다."},{"k":"new","w":"사업 관리","t":"연수 · 강의 기본 단가","s":"연수 · 강의 사업은 수업의 단가를 비우면 사업의 기본 단가로 계산합니다. 처음에는 10,000원이고, 사업 관리의 「기본 단가」 칸에서 바꿉니다."},{"k":"imp","w":"수기 입력","t":"엑셀에서 수업 가져오기","s":"머리글이 「강사 · 장소 · 연수 프로그램명」인 파일도 읽습니다. 확인 창의 입력 칸에 화면 낭독용 이름을 붙였습니다."}]},{"v":"2026.12.23-5","d":"2026-12-23","items":[{"k":"imp","w":"전체","t":"내부 코드 정리","s":"화면마다 흩어져 있던 상태 값을 화면별 묶음으로 정리하고, 쓰지 않는 코드를 지웠습니다. 화면과 기능은 그대로입니다."}]},{"v":"2026.12.23-4","d":"2026-12-23","items":[{"k":"imp","w":"전체","t":"내부 코드 정리","s":"기안 · 처리 현황 · 지급신청서 읽기 코드를 역할별 파일로 나눴습니다. 화면과 기능은 그대로입니다."}]},{"v":"2026.12.23-3","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"강사서류에서 불러오기","s":"공용 강사 명단의 [강사서류에서 불러오기]를 누르면 강사서류에 등록된 개인식별번호 · 계좌 · 통장 사본 · 서명을 명단의 빈칸에 채웁니다. 계좌가 다르거나 이름만 같은 강사는 고른 뒤에만 넣습니다. PC마다 처음 한 번 강사서류 접근 코드를 넣습니다."},{"k":"new","w":"강사 명부","t":"새 자료 알림","s":"공용 강사 명단을 열면 강사서류에 새로 등록되거나 바뀐 자료가 있는지 확인해 단추에 「새 자료 n명」으로 알려 줍니다. 확인하고 [불러오기]를 눌러야 반영됩니다."},{"k":"new","w":"강사 명부","t":"공용 강사 명단에 통장 사본 · 서명 보관","s":"명단에 넣은 통장 사본과 서명은 그 강사가 든 모든 기안과 개인별 지급신청서에 자동으로 쓰입니다. 기안이 아직 없는 강사도 명단에서 넣을 수 있습니다."}]},{"v":"2026.12.23-2","d":"2026-12-23","items":[{"k":"new","w":"강사 명부","t":"서명 · 통장 사본 칸에 파일 바로 놓기","s":"그림이나 PDF를 그 강사의 서명 또는 통장 사본 칸에 끌어다 놓으면 그 강사의 창이 열립니다. 창에서 확인하고 [저장]을 눌러야 저장됩니다. 강사 카드(PDF)는 지금처럼 칸 밖에 놓으면 됩니다."},{"k":"new","w":"강사 명부","t":"통장 사본 자르기 · 반듯하게 펴기","s":"여백을 자동으로 자르고, 비스듬히 찍은 사진은 점 네 개를 통장 모서리에 맞추면 반듯하게 펴집니다. 이미 넣은 통장 사본도 창을 열어 다시 자를 수 있습니다."},{"k":"new","w":"강사 명부","t":"서명 부분만 고르기 · 바탕 지우기","s":"서명 사진에 다른 글씨나 줄이 있어도 상자로 서명만 고를 수 있습니다. 바탕을 지우는 정도(약하게 · 보통 · 강하게)를 고르고, 「(인)」 자리에 들어간 모습을 보고 저장합니다."},{"k":"fix","w":"강사 명부","t":"창에 파일을 놓은 뒤 남던 안내 덮개","s":"서명 · 통장 사본 창에 파일을 놓으면 「놓으세요」 안내가 화면에 남을 수 있던 것을 고쳤습니다."}]},{"v":"2026.12.23","d":"2026-12-23","items":[{"k":"imp","w":"처리 현황","t":"단추 이름 「사용 현황표 엑셀 저장」","s":"강사료의 [이 달 명세 엑셀 저장]은 센터 사용 현황표 양식으로 저장되므로 이름을 [사용 현황표 엑셀 저장]으로 바꿨습니다. 저장되는 내용은 그대로입니다. 자문료는 화면 명세와 같은 표라서 이름을 그대로 둡니다. 두 단추 모두 누르면 「저장 중…」이 보입니다."},{"k":"imp","w":"내역 검토","t":"「다른 기안 강사료 합산」 안내 문구","s":"여기서 고른 기안만 합쳐진다는 점을 분명히 적었습니다. 고르지 않으면 「고른 기안 없음(이 기안 내용만 표시)」으로 보입니다. 계산과 표시 방식은 그대로입니다."}]},{"v":"2026.12.22-2","d":"2026-12-22","items":[{"k":"imp","w":"화면 구성","t":"표가 첫 화면에 보이게 정리","s":"왼쪽 메뉴를 네 줄로 줄이고, 제목 · 단계 · 기안과 달 · 표 위 한 줄로 모았습니다. 화면마다 그 화면에 필요한 칸만 보이고, 자주 바꾸지 않는 서식은 접어 두었습니다. 좁은 창에서는 메뉴가 위로 낮게 접히고, 넓은 서식은 서식 상자 안에서만 가로로 밀립니다."},{"k":"new","w":"화면 구성","t":"다음 단계 띠","s":"화면 아래에 지금 몇 번째 단계인지, 무엇을 확인하는지, [이전] · [다음] 단추가 나옵니다. [다음]을 누르며 따라가면 한 달 처리가 끝납니다."},{"k":"new","w":"화면 구성","t":"확인할 것 목록","s":"붉은 글 한 줄로 보이던 확인 사항을 「확인할 것 n건」 목록으로 모았습니다. [고치러 가기]를 누르면 고칠 칸으로 갑니다."},{"k":"new","w":"화면 구성","t":"빈 화면 안내 · 사용 방법","s":"자료가 없는 화면에는 먼저 할 일과 바로 가는 단추가 나옵니다. 처음 한 번 화면을 차례로 짚어 주는 「사용 방법」이 뜨고, [건너뛰기]로 닫을 수 있습니다. 왼쪽 아래 「사용 방법」에서 다시 볼 수 있습니다."},{"k":"new","w":"처리 현황","t":"진행 표에서 이어서 하기","s":"아직 안 한 단계에 [이어서 하기] · [하기]가 나오고, 누르면 그 기안 · 그 달 화면으로 갑니다. 「완료 표시」는 그 칸에 마우스를 올리면 나옵니다."},{"k":"new","w":"처리 현황","t":"예정일대로 지출 처리","s":"지출 예정일이 된 미지출 건은 [예정일대로 지출 처리]로 한 번에 지출 완료로 바꿉니다. 저절로 바뀌지는 않고, 누르면 한 번 더 확인합니다."},{"k":"imp","w":"지급 청구","t":"서식 · 제목 · 서명란은 사업 설정 하나로","s":"청구내역 서식, 기본 학급, 지급신청서 제목 · 내용 서식 · 소속 · 서명란을 PC마다 따로 기억하지 않고 사업 설정으로 씁니다. 화면에서 고치면 이번에만 쓰이고, [이 사업 설정으로 저장]을 누르면 모든 PC에 적용됩니다. 예전에 PC에 기억해 둔 값은 어느 쪽을 쓸지 한 번 묻습니다. 서명란은 사업마다 한 번 적어 저장해 주세요."},{"k":"imp","w":"내역 검토","t":"가리기는 꺼진 채로 시작","s":"개인식별번호 · 계좌번호 · 연락처 가리기는 처음에 꺼져 있고, 켜 두면 이 PC에서 기억합니다."},{"k":"imp","w":"자료 등록","t":"달 띠 · 일괄 변경","s":"달은 한 줄 띠에서 고르고 건수가 함께 보입니다. 일괄 변경 줄은 줄을 체크했을 때만 나옵니다. 엑셀을 화면에 끌어다 놓으면 [엑셀에서 수업 가져오기] 창이 열립니다."},{"k":"imp","w":"화면 구성","t":"안 쓰는 기능 정리","s":"파일명 줄, 인쇄 · 통합 PDF 저장, 인쇄 설정(날인란은 남김), 수기 입력 백업 · 복원 단추, 인력 등록의 강사료 직접 입력 표, 사용 현황표 불러오기 · 내보내기를 없앴습니다. 예전 수기 백업 파일은 「데이터 백업·복원」에서 엽니다."},{"k":"fix","w":"화면 구성","t":"키보드 · 글자 크기 · 확인 창","s":"왼쪽 메뉴와 사업 구분을 키보드로 고를 수 있고, 작은 글자와 옅은 글자를 읽기 쉽게 키웠습니다. 보험료 취합 목록에서 파일을 빼거나 비울 때 한 번 더 묻습니다."}]},{"v":"2026.12.22","d":"2026-12-22","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준은 필요경비율만","s":"보험료 기준 표에는 적용 시작과 필요경비율만 보입니다. 고용 · 산재 요율과 구간은 「고용 · 산재 요율도 보기」를 눌러 법이 바뀔 때만 고칩니다."}]},{"v":"2026.12.21-11","d":"2026-12-21","items":[{"k":"new","w":"로그인","t":"PC 자료 잠금","s":"이 PC에 저장된 자료를 로그인 비밀번호로 암호화합니다. 로그인해야 자료가 열리고, 「로그인 상태 유지」를 켜면 그날 자정까지 다시 열어도 자동으로 열립니다. 처음 잠글 때 백업 파일을 먼저 내려받습니다."},{"k":"imp","w":"로그인","t":"다른 직원이 처음 여는 PC","s":"이 PC에서 처음 로그인하는 직원이나 비밀번호가 초기화된 직원은 연결 설정 때 정한 암호 문구를 한 번 넣으면 열립니다."}]},{"v":"2026.12.21-10","d":"2026-12-21","items":[{"k":"imp","w":"사업 관리","t":"보험료 기준을 적용 시작 연월별로","s":"직종별 필요경비율은 해마다 7월 1일 고시로 바뀌므로, 보험료 기준을 연도별이 아니라 적용 시작 연월(예: 2026년 7월)별로 정합니다. 7월이 지났는데 새 기준이 없으면 화면에 알려 줍니다."}]},{"v":"2026.12.21-9","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 담당자가 자기 사업 설정 관리","s":"담당자 계정도 계정 메뉴 「사업 관리」에서 자기 사업의 지급신청서 제목 · 청구내역 서식 · 처리 방식 · 보험료 공제 등을 바꿀 수 있습니다. 이름 · 묶음 · 정식 명칭과 사업 추가 · 종료는 관리자만 합니다."},{"k":"new","w":"사업 관리","t":"연도별 보험료 기준","s":"관리자가 「사업 관리 › 보험료 기준」에서 연도별 고용 · 산재 요율, 구간, 필요경비율을 정합니다. 귀속 연월의 연도 기준으로 계산하고, 지난 자료는 그 해 요율 그대로 남습니다."},{"k":"imp","w":"내역 검토","t":"필요경비율 칸","s":"보험료 집계 화면의 필요경비율은 PC마다 입력하던 칸 대신 그 해 보험료 기준을 보여 줍니다."}]},{"v":"2026.12.21-8","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"인력 명단 불러오기","s":"공용 강사 명단에서 운영관리 인력 명단 엑셀을 넣으면 강사를 한꺼번에 추가합니다. 이미 있는 강사는 빈칸만 채우고, 값이 다르면 줄마다 고를 수 있습니다. 고른 사업이 활동 사업으로 표시됩니다."}]},{"v":"2026.12.21-7","d":"2026-12-21","items":[{"k":"fix","w":"동기화","t":"담당자 계정의 서명 · 통장 사본 동기화","s":"관리자가 아닌 담당자 계정에서 강사 서명 · 통장 사본 그림이 다른 PC와 동기화되지 않던 문제를 고쳤습니다. 이미 올라간 그림은 다음 동기화 때 바로잡힙니다."}]},{"v":"2026.12.21-6","d":"2026-12-21","items":[{"k":"imp","w":"기안","t":"기안 정리(합치기) 없앰","s":"기안 목록 아래의 「기안 정리」를 없앴습니다. 예전에 합친 기안은 그대로 하나로 묶여 보입니다. 기안 이름 고치기는 그대로 쓸 수 있습니다."}]},{"v":"2026.12.21-5","d":"2026-12-21","items":[{"k":"new","w":"자료 등록","t":"통장 사본","s":"강사 명부에 통장 사본 칸이 생겼습니다. 그림이나 PDF를 넣고 돌려 맞출 수 있으며, 그 강사가 든 모든 기안 명부에 함께 들어갑니다."},{"k":"new","w":"내역 검토","t":"개인별 지급신청서에 통장 사본 자동 첨부","s":"넣을 서류에서 통장 사본을 고르면 강사 통장 사본 그림이 그 쪽에 자동으로 들어갑니다. 통장 사본이 없는 강사는 만들기 전에 알려 줍니다."}]},{"v":"2026.12.21-4","d":"2026-12-21","items":[{"k":"fix","w":"로그인","t":"새 비밀번호 저장","s":"처음 접속해 새 비밀번호를 정할 때 「현재 비밀번호를 입력해야 합니다」로 막히던 문제를 고쳤습니다."},{"k":"new","w":"자료 등록","t":"공용 강사 명단","s":"강사 명부의 「전체 명부」가 모든 사업의 강사를 한 사람 한 줄로 모은 공용 강사 명단으로 바뀌었습니다. 기본은 내 사업 강사이고, 전체 · 사업별로 거를 수 있습니다."},{"k":"imp","w":"자료 등록","t":"명단에서 고치면 모든 기안에 반영","s":"공용 강사 명단에서 고친 정보는 확인 뒤 그 강사가 있는 기안 명부에 함께 반영되고, 다른 PC에는 반영 안내가 뜹니다. 관리자는 활동 사업을 직접 더하거나 뺄 수 있습니다."}]},{"v":"2026.12.21-3","d":"2026-12-21","items":[{"k":"new","w":"사업 관리","t":"사업 관리(관리자)","s":"계정 메뉴 「사업 관리」에서 사업을 추가하거나 종료하고, 사업마다 묶음 · 이름 · 처리 방식 · 보험료 공제 · 지급신청서 제목 · 청구내역 서식을 정합니다."},{"k":"new","w":"사업 구분","t":"초등돌봄·교육 세부 사업 3개","s":"사업 구분이 앵커늘봄학교 고도화 1권역 · 방학집중형 · 소외지역형 · AISW교육센터로 나뉘어 보입니다. 기존 초등돌봄·교육 자료는 1권역으로 이어집니다."},{"k":"imp","w":"사업 구분","t":"AISW교육센터 처리 방식","s":"AISW교육센터도 엑셀 불러오기 · 수기 입력을 함께 씁니다."}]},{"v":"2026.12.21-2","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"업데이트 내역 · 새 버전 알림","s":"계정 메뉴 「업데이트 내역」에서 바뀐 점을 볼 수 있습니다. 새 버전이 나오면 화면 맨 위에 알림 띠가 뜨고, [새로 고침]으로 바로 바꿀 수 있습니다."}]},{"v":"2026.12.21","d":"2026-12-21","items":[{"k":"new","w":"전체","t":"응답 시간 상자(관리자)","s":"관리자 화면 오른쪽 아래에 로그인 · 동기화 · 화면 전환에 걸린 시간(실행 · 회선)이 보입니다. 누르면 최근 5건이 펼쳐집니다."}]},{"v":"2026.12.17-8","d":"2026-12-17","items":[{"k":"fix","w":"처리 현황","t":"처리 현황으로 시작하면 빈 화면이던 문제","s":"마지막에 처리 현황을 보고 닫은 뒤 다시 열면 빈 화면이었습니다. 이제 바로 내용이 보입니다."}]},{"v":"2026.12.17-7","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"강사가 많은 기안도 서버에 올라감","s":"강사 명부의 서명 그림을 따로 올리고 큰 내용은 압축해, 「너무 커서 올리지 못함」이 나오지 않습니다."}]},{"v":"2026.12.17-6","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"로그인 화면이 시스템 전체를 덮음","s":"로그인해야 시스템이 보입니다. 인터넷이 끊기면 이 PC에서 마지막에 로그인한 직원만 「오프라인으로 열기」를 쓸 수 있습니다."}]},{"v":"2026.12.17-5","d":"2026-12-17","items":[{"k":"new","w":"로그인","t":"이름 · 비밀번호 로그인과 직원 관리","s":"연결 설정은 PC마다 한 번, 그 뒤에는 이름과 비밀번호로 로그인합니다. 관리자는 직원 관리에서 계정 · 역할(관리자 · 담당자 · 열람자) · 접근 사업을 정합니다."},{"k":"new","w":"로그인","t":"로그인 상태 유지 · 이름 기억 · 최근 로그인","s":"다음에 열 때 로그인 없이 바로 열리고, 이름이 미리 채워집니다."}]},{"v":"2026.12.17-4","d":"2026-12-17","items":[{"k":"imp","w":"동기화","t":"같은 기안을 함께 고쳤을 때 확인 창","s":"두 PC가 같은 기안을 동시에 고치면 덮어쓰지 않고, 어느 쪽 내용으로 할지 묻습니다."}]},{"v":"2026.12.17-3","d":"2026-12-17","items":[{"k":"new","w":"동기화","t":"작업 자료를 여러 PC가 함께 씀","s":"수기 입력 기안 · 강사 명부 · 불러온 기안 · 처리 현황 · 예산 · 등록한 양식을 서버에 암호문으로 올려 다른 PC에서도 같은 화면을 봅니다."}]}]; // 빌드가 따옴표째 JSON으로 바꿈
 const UPD = { hideCard: false, later: '', latest: '', kind: 'all', timer: 0 };
 const UPD_KIND = { new: '새 기능', imp: '개선', fix: '고침' };
 // 판 비교: 2026.12.17-8 < 2026.12.21 < 2026.12.21-2
@@ -17808,12 +17890,12 @@ addEventListener('focus', () => updCheck());
    - 저장하면 IndexedDB 'bizList' → 서버 동기화(19b 'bz|list', 관리자만 씀) → 다른 PC는 받아서 화면을 다시 엶
    - 지우기는 없음(지급 기록은 증빙이라 남김) — 종료하면 사업 구분 줄의 「종료된 사업」에 접힘, 새 입력은 그대로 할 수 있으나 목록에서 숨김
    ===================================================================== */
-const BM = { sel: '', draft: null };
+const BM = { sel: '', draft: null, insWas: false }; // insWas: 연수 · 강의로 바꾸며 잠그기 전의 보험 공제 체크
 const bmRole = () => (!DB.me ? 'admin' : DB.me.role); // 로그인하지 않은 PC(시험)는 이 PC 설정만 → 관리자처럼
 const bmAdmin = () => bmRole() === 'admin';
 const bmCanEdit = () => bmRole() !== 'viewer';
 const bmList = () => (bmAdmin() ? BIZ : BIZ.filter(x => dbCan(x.key)));
-const BM_ADMIN_ONLY = ['bm_group', 'bm_name', 'bm_full', 'bm_logo', 'bm_app'];
+const BM_ADMIN_ONLY = ['bm_group', 'bm_name', 'bm_full', 'bm_logo', 'bm_app', 'bm_kind'];
 const bmWhen = t => (t ? new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const BM_WAYS = { xls: '엑셀 불러오기', man: '수기 입력', app: '지급신청서 등록' };
 const bmWays = x =>
@@ -17831,7 +17913,7 @@ function bmDraw() {
     ? `진행 ${L.filter(x => x.on).length} · 종료 ${L.filter(x => !x.on).length}`
     : `내 담당 사업 ${L.length}개 · 사업 추가 · 종료는 관리자에게 요청`;
   $('bmBody').innerHTML = L.map(
-    x => `<tr data-k="${escA(x.key)}" class="${x.key === BM.sel ? 'sel' : ''}"><th scope="row"><button type="button" class="linkbtn" data-bm="pick">${esc(x.name)}</button><small>${esc(x.group || '')}</small></th>
+    x => `<tr data-k="${escA(x.key)}" class="${x.key === BM.sel ? 'sel' : ''}"><th scope="row"><button type="button" class="linkbtn" data-bm="pick">${esc(x.name)}</button><small>${esc(x.group || '')}${x.kind === 'train' ? ' · 연수 · 강의' : ''}</small></th>
 <td>${esc(bmWays(x))}</td><td>${x.ins ? '공제' : '안 함'}</td><td><span class="st-s ${x.on ? 'ok' : 'off'}">${x.on ? '진행 중' : '종료'}</span></td></tr>`
   ).join('');
   $('bmEdit').hidden = !BM.draft;
@@ -17846,12 +17928,29 @@ function bmFormFill(d) {
   $('bm_ins').checked = !!d.ins;
   $('bm_mark').value = d.mark || 'O';
   $('bm_logo').value = d.logo || 'nb';
+  $('bm_kind').value = LES_KIND[d.kind] ? d.kind : 'class';
+  $('bm_unit').value = +d.unit ? Number(d.unit).toLocaleString('ko-KR') : '';
   $('bmOnBtn').textContent = d.on ? '사업 종료' : '다시 진행';
   $('bmOnBtn').hidden = !!d._new || !bmAdmin();
   BM_ADMIN_ONLY.forEach(id => ($(id).disabled = !bmAdmin()));
   $('bmLock').hidden = bmAdmin();
   $('bmWho').textContent = d._at ? `마지막 수정: ${d._by || '알 수 없음'} · ${bmWhen(d._at)}` : '';
   $('bmCopyRow').hidden = !d._new;
+  BM.insWas = false;
+  $('bm_ins').disabled = false;
+  bmKindSync();
+}
+// 수업 자료 모양(00b LES_KIND)에 따라 칸을 맞춤: 연수 · 강의면 기본 단가 칸 · 안내가 보이고, 보험 공제는 끈 채로 잠김
+function bmKindSync() {
+  const tr = $('bm_kind').value === 'train',
+    ins = $('bm_ins');
+  $('bmUnitRow').hidden = $('bmKindNote').hidden = !tr;
+  $('bm_unit').placeholder = '비우면 ' + LES_KIND.train.unit.toLocaleString('ko-KR');
+  if (tr && !ins.disabled) BM.insWas = ins.checked; // 잠그기 전 값 — 학교 수업으로 되돌리면 돌려놓음
+  if (!tr && ins.disabled) ins.checked = !!BM.insWas;
+  if (tr) ins.checked = false;
+  ins.disabled = tr;
+  $('bm_acqHead').closest('.fld').hidden = tr; // 취득신고를 하지 않으므로 그 제목 칸도 숨김(적어 둔 값은 그대로 둠)
 }
 function bmFormRead() {
   const d = { ...BM.draft, ways: {} };
@@ -17861,6 +17960,9 @@ function bmFormRead() {
   d.ins = $('bm_ins').checked;
   d.mark = $('bm_mark').value;
   d.logo = $('bm_logo').value;
+  d.kind = $('bm_kind').value;
+  d.unit = $('bm_unit').value.replace(/[^\d]/g, '');
+  if (d.kind === 'train') d.ins = false; // 연수 · 강의 모양은 보험 공제를 하지 않음
   return d;
 }
 async function bmOpen() {
@@ -17917,11 +18019,7 @@ async function bmSave(next, ask) {
     BM.draft = JSON.parse(JSON.stringify(bizCfg(clean.key)));
     bizSelDraw();
     syncBizUI();
-    if (clean.key === biz) {
-      loadBizFields();
-      updateDropText();
-      render();
-    }
+    if (clean.key === biz) bmApplyNow();
     bmDraw();
     bmMsg('저장했습니다.' + (dbOn() ? ' 다른 PC에도 동기화됩니다.' : ''));
   } catch (e) {
@@ -17931,6 +18029,14 @@ async function bmSave(next, ask) {
   $('bmSave').textContent = '저장';
 }
 const bmBy = () => (DB.me && DB.me.name) || '이 PC';
+// 지금 보는 사업의 설정을 저장한 뒤: 수기 자료로 만든 표를 새 설정(낱말 · 기본 단가)으로 다시 만들고 화면을 다시 그림
+function bmApplyNow() {
+  loadBizFields();
+  if (srcInternal) maybeApplyInternal();
+  revFix();
+  updateDropText();
+  render();
+}
 // 담당자: 자기 사업의 담당자 칸만 저장
 async function bmSaveMine(next) {
   if (!dbCan(next.key)) return bmMsg('접근할 수 있는 사업이 아닙니다.', true);
@@ -17943,11 +18049,7 @@ async function bmSaveMine(next) {
     await bizSetOv(next.key, { ...bizMinePick(next), by: bmBy(), at: Date.now() });
     BM.draft = JSON.parse(JSON.stringify(bizCfg(next.key)));
     syncBizUI();
-    if (next.key === biz) {
-      loadBizFields();
-      updateDropText();
-      render();
-    }
+    if (next.key === biz) bmApplyNow();
     bmDraw();
     bmMsg('저장했습니다.' + (dbOn() ? ' 다른 PC에도 동기화됩니다.' : ''));
   } catch (e) {
@@ -18070,6 +18172,11 @@ $('biSave').addEventListener('click', async () => {
   $('biSave').textContent = '저장';
 });
 $('bmAdd').addEventListener('click', bmAdd);
+$('bm_kind').addEventListener('change', bmKindSync);
+$('bm_unit').addEventListener('change', e => {
+  const n = +e.target.value.replace(/[^\d]/g, ''); // 적고 나면 천 단위 쉼표로
+  e.target.value = n ? n.toLocaleString('ko-KR') : '';
+});
 $('bmBody').addEventListener('click', e => {
   const b = e.target.closest('[data-bm=pick]');
   if (b) bmPick(b.closest('tr').dataset.k);
@@ -18509,8 +18616,8 @@ function statSteps() {
     ];
   const S = [['days', '인적사항·출강 내역', ['통합 저장', '월별 출강 내역', '강사 인적사항']]];
   if (insBiz()) S.push(['ins', '보험료 집계', ['보험료 집계', '통합 저장']]);
+  if (revOk('acq')) S.push(['acq', '취득신고', ['피보험자격 취득신고', '통합 저장']]); // 연수 · 강의 모양(00b)은 취득신고가 없음
   S.push(
-    ['acq', '취득신고', ['피보험자격 취득신고', '통합 저장']],
     ['pay', '일괄등록', ['대량청구 일괄등록']],
     ['app', '지급신청서(증빙)', ['지급신청서(증빙)', '개인별 지급신청서(한글)']],
     ['reg', '인력 등록', ['인력 등록']]
@@ -18867,7 +18974,7 @@ $('paper').addEventListener(
    - insOn() 하나로 판단 → 일괄등록 표·저장 파일·인력 등록·처리 현황 기록이 모두 따라감
    - 같은 달 다른 기안의 보험료 합산(보험료 집계 「합산」·처리 현황 명세)에서도 이 기안 금액은 뺌
    ===================================================================== */
-const insBiz = () => bizCfg().ins; // 사업 자체가 산재·고용보험 공제 대상인가 (사업 설정표 00b — AISW는 아님)
+const insBiz = () => bizCfg().ins; // 사업 자체가 산재·고용보험 공제 대상인가 (사업 설정표 00b — AISW는 아님, 연수 · 강의 모양은 늘 아님)
 function insSkipOf(b, ym, gk) {
   const g = HIST && HIST.groups && HIST.groups[histKey(b, 'lec', ym)];
   return !!(g && g.noIns && g.noIns[gk || '']);
@@ -18920,6 +19027,9 @@ function insSkipSync() {
     box.checked = on;
     box.closest('label').hidden = !insBiz() || isFee();
   }
+  const none = !revOk('ins'); // 연수 · 강의 모양(00b): 하지 않는 단계는 통합 저장에서 고르는 칸도 숨김
+  ['allIns', 'allAcq'].forEach(id => ($(id).closest('label').hidden = none));
+  $('allInsNote').hidden = none;
   if (on === insSkipSeen) return;
   const first = insSkipSeen === null;
   insSkipSeen = on;
@@ -20560,7 +20670,7 @@ function daysSheetLines(rows, skip) {
     return -1;
   };
   const iSch = head.findIndex((c, k) => k < mainEnd && /학교|기관|장소/.test(c)),
-    iProg = head.indexOf('프로그램');
+    iProg = lesIdx(head, 'prog');
   const part = (role, iN, a, b) => ({
     role,
     iN,
@@ -20765,7 +20875,7 @@ function xgDaysMerge(cols, parts, data) {
   });
   const S0 = slot(p0, 0),
     S1 = p1 ? slot(p1, p1.iName) : null,
-    I = { no: at(/^연번$/, 0, p0.iTot), sch: at(/학교|기관|장소/, 0, p0.iTot), prog: at(/^프로그램$/, 0, p0.iTot) };
+    I = { no: at(/^연번$/, 0, p0.iTot), sch: at(/학교|기관|장소/, 0, p0.iTot), prog: lesIdx(cols, 'prog', 0, p0.iTot) };
   const nameOf = k => {
     const r = data.find(x => keysOf(x).includes(k)),
       p = r && parts.find(q => sameName(r[q.iName]) === k);
@@ -22191,6 +22301,19 @@ var REVIEW_KINDS = {
 function isReview(m) {
   return ['info', 'days', 'ins', 'acq'].includes(m);
 }
+// 이 사업에서 하는 내역 검토 단계인가: 연수 · 강의 모양(00b)은 보험 공제가 없어 보험료 집계 · 취득신고를 하지 않음
+function revOk(m) {
+  return !(isTrain() && (m === 'ins' || m === 'acq'));
+}
+// 보던 화면이 이 사업에서 하지 않는 단계면 강사 인적사항으로(사업을 바꾸거나 수업 자료 모양을 바꾼 뒤)
+function revFix() {
+  if (!isReview(mode) || revOk(mode)) return;
+  const r = document.querySelector('#modes input[value="info"]');
+  if (r) {
+    r.checked = true;
+    r.dispatchEvent(new Event('change'));
+  }
+}
 var lastReview = isReview(lsGet('lastReview')) ? lsGet('lastReview') : 'info';
 // 자료 등록: 왼쪽 메뉴 하나 + 위쪽 단계 막대(지급신청서 등록 · 수기 입력)
 var REG = [
@@ -22283,11 +22406,13 @@ function revFlowDraw() {
     }
   } catch (e) {}
   const skip = insSkipNow();
-  el.innerHTML = REVIEW.map(([m, grp, name], i) => {
-    const f = g && g.files.filter(x => (x.gian || '') === gk && REVIEW_KINDS[m].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
-    const na = skip && (m === 'ins' || m === 'acq'); // 보험료 제외 기안은 하지 않는 단계
-    return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}${na ? ' skip' : ''}"${na ? ' title="보험료 제외 기안 — 이 단계는 하지 않습니다"' : ''}><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${na ? '제외' : f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
-  }).join('');
+  el.innerHTML = REVIEW.filter(([m]) => revOk(m))
+    .map(([m, grp, name], i) => {
+      const f = g && g.files.filter(x => (x.gian || '') === gk && REVIEW_KINDS[m].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+      const na = skip && (m === 'ins' || m === 'acq'); // 보험료 제외 기안은 하지 않는 단계
+      return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}${na ? ' skip' : ''}"${na ? ' title="보험료 제외 기안 — 이 단계는 하지 않습니다"' : ''}><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${na ? '제외' : f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
+    })
+    .join('');
 }
 $('revFlow').addEventListener('click', e => {
   const b = e.target.closest('[data-rev]');
@@ -22489,7 +22614,7 @@ function nextSeq() {
   if (isFee()) return ['hwp', 'pay', 'app', 'reg', 'stat'];
   const reg =
     mode === 'hwp' || srcHwp ? ['hwp'] : mode === 'edit' || srcInternal || !wb ? (w.man ? ['edit:les', 'edit:ros'] : w.app ? ['hwp'] : []) : []; // 엑셀로 불러온 기안은 내역 검토부터
-  const rev = ['info', 'days', ...(insSkipNow() ? [] : [...(insBiz() ? ['ins'] : []), 'acq'])];
+  const rev = ['info', 'days', ...(insSkipNow() ? [] : [...(insBiz() ? ['ins'] : []), 'acq'])].filter(revOk);
   return [...reg, ...rev, 'pay', 'app', 'reg', 'stat'];
 }
 const nextCur = () => (mode === 'edit' ? (editView === 'ros' ? 'edit:ros' : 'edit:les') : mode);

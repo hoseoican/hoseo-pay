@@ -295,6 +295,19 @@ var REVIEW_KINDS = {
 function isReview(m) {
   return ['info', 'days', 'ins', 'acq'].includes(m);
 }
+// 이 사업에서 하는 내역 검토 단계인가: 연수 · 강의 모양(00b)은 보험 공제가 없어 보험료 집계 · 취득신고를 하지 않음
+function revOk(m) {
+  return !(isTrain() && (m === 'ins' || m === 'acq'));
+}
+// 보던 화면이 이 사업에서 하지 않는 단계면 강사 인적사항으로(사업을 바꾸거나 수업 자료 모양을 바꾼 뒤)
+function revFix() {
+  if (!isReview(mode) || revOk(mode)) return;
+  const r = document.querySelector('#modes input[value="info"]');
+  if (r) {
+    r.checked = true;
+    r.dispatchEvent(new Event('change'));
+  }
+}
 var lastReview = isReview(lsGet('lastReview')) ? lsGet('lastReview') : 'info';
 // 자료 등록: 왼쪽 메뉴 하나 + 위쪽 단계 막대(지급신청서 등록 · 수기 입력)
 var REG = [
@@ -387,11 +400,13 @@ function revFlowDraw() {
     }
   } catch (e) {}
   const skip = insSkipNow();
-  el.innerHTML = REVIEW.map(([m, grp, name], i) => {
-    const f = g && g.files.filter(x => (x.gian || '') === gk && REVIEW_KINDS[m].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
-    const na = skip && (m === 'ins' || m === 'acq'); // 보험료 제외 기안은 하지 않는 단계
-    return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}${na ? ' skip' : ''}"${na ? ' title="보험료 제외 기안 — 이 단계는 하지 않습니다"' : ''}><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${na ? '제외' : f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
-  }).join('');
+  el.innerHTML = REVIEW.filter(([m]) => revOk(m))
+    .map(([m, grp, name], i) => {
+      const f = g && g.files.filter(x => (x.gian || '') === gk && REVIEW_KINDS[m].includes(x.kind)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+      const na = skip && (m === 'ins' || m === 'acq'); // 보험료 제외 기안은 하지 않는 단계
+      return `<button type="button" data-rev="${m}" class="${m === mode ? 'on' : ''}${f ? ' done' : ''}${na ? ' skip' : ''}"${na ? ' title="보험료 제외 기안 — 이 단계는 하지 않습니다"' : ''}><span class="fg">${grp}</span><span class="ft"><span class="fd">${i + 1}</span>${esc(name)}</span><span class="fs">${na ? '제외' : f ? '저장 ' + esc(mdText(f.at)) : ''}</span></button>`;
+    })
+    .join('');
 }
 $('revFlow').addEventListener('click', e => {
   const b = e.target.closest('[data-rev]');

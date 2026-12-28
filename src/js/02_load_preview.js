@@ -221,7 +221,7 @@ $('paper').addEventListener('change', e => {
       els.map(el => el.dataset.n || ''),
       t.checked
     );
-    linkMsg = n ? ` · 월별 출강 내역에서 같은 강사(주강사) ${n}행도 함께 ${t.checked ? '다시 선택' : '해제'}했습니다` : '';
+    linkMsg = n ? ` · 월별 출강 내역에서 같은 강사${isTrain() ? '' : '(주강사)'} ${n}행도 함께 ${t.checked ? '다시 선택' : '해제'}했습니다` : '';
   }
   render();
   linkMsg = '';

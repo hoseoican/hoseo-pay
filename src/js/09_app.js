@@ -103,7 +103,7 @@ function appSegments() {
     const iNm = mainNameIdx(head);
     const parts = [
       {
-        label: iNm >= 0 && head[iNm] ? head[iNm] : '주강사',
+        label: iNm >= 0 && head[iNm] ? head[iNm] : lesW().main,
         iN: iNm,
         iA: findIn('금액', 0, mainEnd),
         iC: findIn('차수', 0, mainEnd),
@@ -241,7 +241,7 @@ function buildAppRows() {
       .filter(l => l.unit && l.hrs)
       .map(l => {
         const nd = dateList(l.dates).length || 1;
-        return { amt: l.unit, per: l.hrs / nd, days: nd, label: l.role === '보조강사' ? '보조강사' : '주강사' };
+        return { amt: l.unit, per: l.hrs / nd, days: nd, label: l.role === '보조강사' ? '보조강사' : lesW().main };
       });
   const month = $('appMonth').value.trim(),
     fmt = bfGet('appFmt') || APP_DEF.fmt,
@@ -269,7 +269,7 @@ function buildAppRows() {
       const segSum = parts.reduce((a, o) => a + Math.round(o.amt * o.per * o.days), 0);
       if (!parts.length) notes.push('월별 수업 일수에서 수업을 찾지 못함');
       else if (segSum !== amt) notes.push(`산출근거 합계 ${segSum.toLocaleString('ko-KR')}원 ≠ 지급금액`);
-      const kind = [...labels].sort((a, b) => (a === '보조강사') - (b === '보조강사')).join('·') || '주강사';
+      const kind = [...labels].sort((a, b) => (a === '보조강사') - (b === '보조강사')).join('·') || lesW().main;
       // 주강사·보조강사 둘 다면 「(구분)」을 2번째 줄로
       let content = fmt.replace(/\{월\}/g, month).replace(/\{구분\}/g, kind);
       if (labels.size > 1) content = content.replace(/\s*\(/, '\n(');

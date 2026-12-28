@@ -51,6 +51,7 @@ function setBiz(b) {
   if (back && !srcHwp) {
     draftCur = '';
     draftOpen(back.id);
+    revFix();
     return;
   } // 돌아오면 그 사업에서 열던 엑셀 기안을 다시
   if (bizApp()) {
@@ -66,6 +67,7 @@ function setBiz(b) {
     loadNote();
   }
   bizWayFix();
+  revFix();
   updateDropText();
   render();
   if (!wb && (mode === 'info' || mode === 'days')) {

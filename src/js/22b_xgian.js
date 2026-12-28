@@ -27,7 +27,7 @@ function daysSheetLines(rows, skip) {
     return -1;
   };
   const iSch = head.findIndex((c, k) => k < mainEnd && /학교|기관|장소/.test(c)),
-    iProg = head.indexOf('프로그램');
+    iProg = lesIdx(head, 'prog');
   const part = (role, iN, a, b) => ({
     role,
     iN,
@@ -232,7 +232,7 @@ function xgDaysMerge(cols, parts, data) {
   });
   const S0 = slot(p0, 0),
     S1 = p1 ? slot(p1, p1.iName) : null,
-    I = { no: at(/^연번$/, 0, p0.iTot), sch: at(/학교|기관|장소/, 0, p0.iTot), prog: at(/^프로그램$/, 0, p0.iTot) };
+    I = { no: at(/^연번$/, 0, p0.iTot), sch: at(/학교|기관|장소/, 0, p0.iTot), prog: lesIdx(cols, 'prog', 0, p0.iTot) };
   const nameOf = k => {
     const r = data.find(x => keysOf(x).includes(k)),
       p = r && parts.find(q => sameName(r[q.iName]) === k);

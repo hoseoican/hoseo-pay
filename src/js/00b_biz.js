@@ -30,6 +30,8 @@ const BIZ_BASE = {
     ways: { xls: true, man: true, app: true },
     app: false, // 강사료 자료를 주로 한글 지급신청서로 받는가(지급신청서 자료를 먼저 적용)
     ins: true, // 산재 · 고용보험 공제
+    kind: 'class', // 수업 자료 모양: class 학교 수업 / train 연수 · 강의(아래 LES_KIND)
+    unit: '', // 연수 · 강의의 기본 단가(원) — 빈칸이면 LES_KIND.train.unit
     mark: 'O', // 지급신청서 비고 확인 표시
     appLec: '(2차년도)앵커 늘봄학교 고도화 방과후강사 인건비 지급 신청서', // 사업명 「앵커 늘봄학교 고도화」는 고유명사
     appFee: '(2차년도)앵커 늘봄학교 고도화 자문료 지급 신청서',
@@ -54,6 +56,8 @@ const BIZ_BASE = {
     ways: { xls: true, man: true, app: true },
     app: true,
     ins: false,
+    kind: 'class',
+    unit: '',
     mark: '○',
     appLec: '{연도}년 디지털새싹 강사 인건비 지급 신청서',
     appFee: '{연도}년 디지털새싹 자문료 지급 신청서',
@@ -88,23 +92,40 @@ function bizNorm(list) {
   return out.sort((a, b) => (a.order || 0) - (b.order || 0));
 }
 // 담당자도 고치는 칸(자기 사업만) — 사업마다 따로 저장(IndexedDB 'bizOv', 동기화 19b 'bz|사업' = 그 사업 담당자가 씀)
-// 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
-const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'appFmt', 'boss', 'payClass', 'ways', 'ins', 'mark'];
+// 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 수업 자료 모양 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
+const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'appFmt', 'boss', 'payClass', 'ways', 'ins', 'mark', 'unit'];
 let BIZ_LIST = bizNorm(lsJson('bizListC')),
   BIZ_OV = lsJson('bizOvC') || {};
 function bizApplyOv(list) {
   return list.map(x => {
     const o = BIZ_OV[x.key];
-    if (!o) return x;
-    const y = { ...x, _by: o.by || '', _at: o.at || 0 };
-    BIZ_MINE.forEach(f => {
-      if (o[f] !== undefined) y[f] = f === 'ways' ? { ...x.ways, ...o.ways } : o[f];
-    });
-    return y;
+    let y = x;
+    if (o) {
+      y = { ...x, _by: o.by || '', _at: o.at || 0 };
+      BIZ_MINE.forEach(f => {
+        if (o[f] !== undefined) y[f] = f === 'ways' ? { ...x.ways, ...o.ways } : o[f];
+      });
+    }
+    return y.kind === 'train' && y.ins ? { ...y, ins: false } : y; // 연수 · 강의 모양(아래 LES_KIND)은 보험 공제를 하지 않음 — 담당자 칸에 예전 값이 남아 있어도
   });
 }
 let BIZ = bizApplyOv(BIZ_LIST);
 const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ[0];
+/* 수업 자료 모양(사업 설정 kind): 수업 자료를 무엇으로 부르고 어떤 칸을 쓰는가
+   - class 학교 수업: 주강사 · 학교명 · 프로그램 + 보조강사 칸, 내역 검토에 보험료 집계 · 취득신고
+   - train 연수 · 강의: 강사 · 장소 · 연수 프로그램명, 보조강사 칸 없음, 보험 공제 없음(내역 검토는 인적사항 · 출강 내역만), 기본 단가는 사업 설정(unit)
+   낱말은 이 두 벌만 씁니다 — 「월별 수업 일수」 시트를 머리글로 찾는 곳(01 findDaysHeader · 11 가져오기 · 15 · 18 · 22b)이 lesHead · lesIdx로 두 벌을 모두 알아봄 */
+const LES_KIND = {
+  class: { label: '학교 수업', main: '주강사', place: '학교명', prog: '프로그램', sub: true },
+  train: { label: '연수 · 강의', main: '강사', place: '장소', prog: '연수 프로그램명', sub: false, unit: 10000 }
+};
+const lesKind = (b = biz) => (LES_KIND[bizCfg(b).kind] ? bizCfg(b).kind : 'class');
+const lesW = (b = biz) => LES_KIND[lesKind(b)];
+const isTrain = (b = biz) => lesKind(b) === 'train';
+const trainUnit = (b = biz) => +String(bizCfg(b).unit ?? '').replace(/[^\d]/g, '') || LES_KIND.train.unit; // 연수 · 강의 기본 단가
+// 머리글 칸 c가 그 뜻(main 강사 · place 장소 · prog 프로그램)인가 — 두 벌 가운데 어느 낱말이든
+const lesHead = (c, f) => Object.values(LES_KIND).some(w => w[f] === String(c ?? '').trim());
+const lesIdx = (head, f, a = 0, b = head.length - 1) => head.findIndex((c, k) => k >= a && k <= b && lesHead(c, f));
 const bizApp = (b = biz) => !!bizCfg(b).app; // 강사료 자료를 주로 지급신청서로(예전 biz === 'aisw' 자리)
 const bizText = t => String(t || '').replace(/\{연도\}/g, typeof aiswYM === 'function' ? aiswYM().y : new Date().getFullYear());
 const bizOk = b => BIZ.some(x => x.key === b);

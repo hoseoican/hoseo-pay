@@ -39,9 +39,12 @@ const hasName = v => {
 // 수업 줄이 있는가: 주강사나 보조강사 중 한 명이라도(보조강사만 있는 줄 — 주강사가 다른 대학 소속인 행사 등)
 const lesHas = L => !!L && (hasName(L.name) || hasName(L.sName));
 // 기본 단가: 금액 칸을 비우면 주강사 40,000 / 보조강사 20,000 (강사 열이 '보조강사'인 사업은 20,000)
+// 연수 · 강의 모양(00b LES_KIND)은 사업 설정의 기본 단가(trainUnit — 기본 10,000)
 const DEF_MAIN = 40000,
   DEF_SUB = 20000;
-const defMainAmt = () => (work.mainLabel === '보조강사' ? DEF_SUB : DEF_MAIN);
+const defMainAmt = () => (isTrain() ? trainUnit() : work.mainLabel === '보조강사' ? DEF_SUB : DEF_MAIN);
+// 강사 칸 이름: 학교 수업은 기안의 강사 구분(주강사 · 보조강사), 연수 · 강의는 「강사」
+const mainWord = () => (isTrain() ? lesW().main : work.mainLabel || '주강사');
 const amtOf = L => toNum(L.amt) || defMainAmt();
 const sAmtOf = L => toNum(L.sAmt) || DEF_SUB;
 const amtShow = v => (toNum(v) ? toNum(v).toLocaleString('ko-KR') : '');
@@ -58,6 +61,8 @@ function lesCalc(L) {
   return { per, cha, tot, hasSub, sDates, sTime, sPer, sCha, sTot };
 }
 const hasLessons = () => curLessons().some(lesHas);
+// 수업 표에 보조강사 칸을 보일지: 학교 수업은 늘, 연수 · 강의 모양은 숨김 — 다만 이미 보조강사가 적힌 수업이 있으면 보임(보이지 않는 값이 합계에 들어가지 않게)
+const lesSubOn = (L = curLessons()) => lesW().sub || L.some(x => hasName(x.sName));
 let saveTimer = null;
 function saveWork() {
   clearTimeout(saveTimer);
@@ -183,10 +188,17 @@ function buildInternalWb() {
   });
   info.push(['합계', '', '', '', '', '', fmtN(sum), fmtN(sum)]);
 
-  const ML = work.mainLabel || '주강사';
+  const ML = mainWord(),
+    W = lesW();
   const days = [
-    ['', '', '', '초등학생의 수업은 실제 수업시간이 1시간 미만(최소 40분)이므로, 수업 준비 및 정리 시간을 포함하여 수업시간을 1시간으로 산정'],
-    ['연번', ML, '학교명', '프로그램', '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']
+    // 첫 줄 = 안내 문구 자리(초등 수업시간 산정). 연수 · 강의 모양은 비워 둠(줄 수는 같게)
+    [
+      '',
+      '',
+      '',
+      isTrain() ? '' : '초등학생의 수업은 실제 수업시간이 1시간 미만(최소 40분)이므로, 수업 준비 및 정리 시간을 포함하여 수업시간을 1시간으로 산정'
+    ],
+    ['연번', ML, W.place, W.prog, '일자', '시간', '금액', '차수', '총액', '보조강사', '일자', '시간', '금액', '차수', '총액']
   ];
   let cha = 0,
     tot = 0,
@@ -310,16 +322,19 @@ function renderEdit() {
     { y, m } = ymParts();
   paper.style.width = 'calc(100% - 32px)'; // 입력 화면은 창 너비 전체 사용
   $('eMain').value = work.mainLabel || '주강사';
+  $('eMain').closest('label').hidden = isTrain(); // 연수 · 강의 모양은 강사 구분(주강사 · 보조강사)이 없음
   if (document.activeElement !== $('eProj')) $('eProj').value = work.proj || '';
   $('eApply').style.display = wb && !srcInternal ? '' : 'none';
   $('eWipeRos').hidden = editView !== 'ros'; // 일자 초기화 · 수업 삭제는 타임라인 아래 「그 달 작업 상자」에(12)
   const L = curLessons(),
-    ML = work.mainLabel || '주강사';
+    ML = mainWord(),
+    W = lesW(),
+    subOn = lesSubOn(L);
   // 칸 이름(화면 낭독 · 음성 입력용): 「3번 줄 일자」
   const FLD = {
     name: '이름',
-    school: '학교명',
-    program: '프로그램',
+    school: W.place,
+    program: W.prog,
     dates: '일자',
     time: '시간',
     amt: '단가',
@@ -336,25 +351,29 @@ function renderEdit() {
     addr: '주소'
   };
   const inp = (t, i, f, v, o = {}) =>
-    `<input data-t="${t}" data-i="${i}" data-f="${f}" aria-label="${i + 1}번 줄 ${FLD[f] || f}" title="${eAttr(v ?? '')}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''} style="width:${o.w || 80}px" autocomplete="off">`;
+    `<input data-t="${t}" data-i="${i}" data-f="${f}" aria-label="${i + 1}번 줄 ${FLD[f] || f}" title="${eAttr(v ?? '')}" value="${eAttr(v ?? '')}"${o.list ? ` list="${o.list}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}${o.ph ? ` placeholder="${eAttr(o.ph)}"` : ''}${o.w === 0 ? '' : ` style="width:${o.w || 80}px"`} autocomplete="off">`;
   const ck = (t, i, r) =>
     `<td class="bsel"><input type="checkbox" class="bsel" data-bs="${t}" data-i="${i}" aria-label="${i + 1}번 줄 선택"${(t === 'les' ? selLes : selRos).has(r) ? ' checked' : ''}></td>`;
   const lesRows = L.map(
     (r, i) => `<tr${selLes.has(r) ? ' class="bon"' : ''}>${ck('les', i, r)}
     <td style="text-align:center">${i + 1}</td>
     <td>${inp('les', i, 'name', r.name, { list: 'rosNames', w: 76 })}<div class="warn" id="c-warn-${i}"></div></td>
-    <td>${inp('les', i, 'school', r.school, { w: 130 })}</td>
-    <td>${inp('les', i, 'program', r.program, { w: 210 })}</td>
+    <td>${inp('les', i, 'school', r.school, subOn ? { w: 130 } : { w: 0, cls: 'w-place' })}</td>
+    <td>${inp('les', i, 'program', r.program, subOn ? { w: 210 } : { w: 0, cls: 'w-prog' })}</td>
     <td>${inp('les', i, 'dates', r.dates, { w: 110, ph: '7,14,21', cls: r.stale ? 'stale' : '' })}</td>
     <td>${inp('les', i, 'time', r.time, { w: 96, ph: '14:00~16:00' })}</td>
     <td>${inp('les', i, 'amt', amtShow(r.amt), { w: 66, ph: fmtN(defMainAmt()) })}</td>
     <td>${inp('les', i, 'per', r.per, { w: 36 })}</td>
     <td class="calc" id="c-cha-${i}"></td><td class="calc" id="c-tot-${i}"></td>
-    <td>${inp('les', i, 'sName', r.sName, { list: 'rosNames', w: 76 })}<div class="warn" id="c-swarn-${i}"></div></td>
+    ${
+      subOn
+        ? `<td>${inp('les', i, 'sName', r.sName, { list: 'rosNames', w: 76 })}<div class="warn" id="c-swarn-${i}"></div></td>
     <td>${inp('les', i, 'sDates', r.sDates, { w: 100, ph: '같으면 비움', cls: r.stale && r.sDates ? 'stale' : '' })}</td>
     <td>${inp('les', i, 'sTime', r.sTime, { w: 96, ph: '같으면 비움' })}</td>
     <td>${inp('les', i, 'sAmt', amtShow(r.sAmt), { w: 66, ph: fmtN(DEF_SUB) })}</td>
-    <td class="calc" id="c-stot-${i}"></td>
+    <td class="calc" id="c-stot-${i}"></td>`
+        : ''
+    }
     <td><button type="button" data-act="delLes" data-i="${i}">삭제</button></td></tr>`
   ).join('');
   const rosRows = work.roster
@@ -382,14 +401,14 @@ function renderEdit() {
     <div id="eLes"${editView === 'ros' ? ' hidden' : ''}>
     <div id="tlBox"></div>
     <div class="eh-line"><h3 class="eh">① ${y}년 ${m}월 수업 (${L.length}건)</h3>
-    <span class="hint tip" tabindex="0">일자는 쉼표로 구분 (예: 7,14,21) · <b>노란 칸</b>은 공휴일·휴강 확인<i class="ti">i</i><span class="tipbody">일자는 쉼표로 구분합니다(예: 7,14,21). 차수 = 일자 개수 × 일일 차수(비우면 시간에서 계산: 2시간 수업 → 2), 총액 = 단가 × 차수. 단가를 비우면 기본값(${esc(ML)} ${fmtN(defMainAmt())}원, 보조강사 ${fmtN(DEF_SUB)}원)으로 계산합니다. 노란 칸은 지난달에서 복사해 요일에 맞춰 바꾼 일자이니 공휴일·휴강을 확인하세요.</span></span>
+    <span class="hint tip" tabindex="0">일자는 쉼표로 구분 (예: 7,14,21) · <b>노란 칸</b>은 공휴일·휴강 확인<i class="ti">i</i><span class="tipbody">일자는 쉼표로 구분합니다(예: 7,14,21). 차수 = 일자 개수 × 일일 차수(비우면 시간에서 계산: 2시간 수업 → 2), 총액 = 단가 × 차수. 단가를 비우면 ${isTrain() ? `사업 관리에서 정한 기본 단가(${fmtN(defMainAmt())}원)로` : `기본값(${esc(ML)} ${fmtN(defMainAmt())}원, 보조강사 ${fmtN(DEF_SUB)}원)으로`} 계산합니다. 노란 칸은 지난달에서 복사해 요일에 맞춰 바꾼 일자이니 공휴일·휴강을 확인하세요.</span></span>
     <span class="eh-drop">엑셀 파일을 이 화면에 끌어다 놓으면 수업을 가져옵니다 · 줄 왼쪽을 체크하면 일괄 변경</span>
-    ${bulkBar('les', ML)}</div>
+    ${bulkBar('les', ML, subOn)}</div>
     <div class="escroll"><table class="data m-edit"><thead><tr>
-      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="les" title="전체 선택" aria-label="수업 전체 선택"></th><th>연번</th><th>${esc(ML)}</th><th>학교명</th><th>프로그램</th><th>일자</th><th>시간</th><th>단가(원)</th><th>일일<br>차수</th><th>차수</th><th>총액(원)</th>
-      <th class="sub">보조강사</th><th class="sub">보조 일자</th><th class="sub">보조 시간</th><th class="sub">단가(원)</th><th class="sub">보조 총액(원)</th><th></th></tr></thead>
+      <th class="bsel"><input type="checkbox" class="bsel-all" data-bs="les" title="전체 선택" aria-label="수업 전체 선택"></th><th>연번</th><th>${esc(ML)}</th><th>${esc(W.place)}</th><th>${esc(W.prog)}</th><th>일자</th><th>시간</th><th>단가(원)</th><th>일일<br>차수</th><th>차수</th><th>총액(원)</th>
+      ${subOn ? '<th class="sub">보조강사</th><th class="sub">보조 일자</th><th class="sub">보조 시간</th><th class="sub">단가(원)</th><th class="sub">보조 총액(원)</th>' : ''}<th></th></tr></thead>
       <tbody>${lesRows}</tbody>
-      <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td><td colspan="4"></td><td class="calc" id="c-ssum"></td><td></td></tr></tfoot>
+      <tfoot><tr><td colspan="9" style="text-align:center;font-weight:bold">합계</td><td class="calc" id="c-sumcha"></td><td class="calc" id="c-sum"></td>${subOn ? '<td colspan="4"></td><td class="calc" id="c-ssum"></td>' : ''}<td></td></tr></tfoot>
     </table><div class="eadd"><button type="button" data-act="addLes">수업 추가</button></div></div>
     </div><div id="eRos"${editView === 'ros' ? '' : ' hidden'}>
     <div class="ra-seg"><button type="button" data-rosv="cur" class="${ROS.view === 'all' ? '' : 'on'}">이 기안 명부</button><button type="button" data-rosv="all" class="${ROS.view === 'all' ? 'on' : ''}">공용 강사 명단</button></div>
@@ -419,18 +438,22 @@ function renderEdit() {
 const selLes = new Set(),
   selRos = new Set(); // 선택한 행(행 객체 그대로 기억)
 const BULK_COLS = {
-  les: ml => [
+  les: (ml, subOn = true) => [
     ['name', ml || '주강사'],
-    ['school', '학교명'],
-    ['program', '프로그램'],
+    ['school', lesW().place],
+    ['program', lesW().prog],
     ['dates', '일자'],
     ['time', '시간'],
     ['amt', '단가(원)'],
     ['per', '일일차수'],
-    ['sName', '보조강사'],
-    ['sDates', '보조 일자'],
-    ['sTime', '보조 시간'],
-    ['sAmt', '보조 단가(원)']
+    ...(subOn
+      ? [
+          ['sName', '보조강사'],
+          ['sDates', '보조 일자'],
+          ['sTime', '보조 시간'],
+          ['sAmt', '보조 단가(원)']
+        ]
+      : [])
   ],
   ros: () => [
     ['org', '소속'],
@@ -439,9 +462,9 @@ const BULK_COLS = {
     ['addr', '주소']
   ]
 };
-function bulkBar(t, ml) {
+function bulkBar(t, ml, subOn) {
   return `<div class="bulkbar" data-bulk="${t}" role="group" aria-label="고른 줄 일괄 변경" hidden><b>선택 <span class="bcnt">0</span>건</b>
-    <select class="bcol" aria-label="바꿀 열">${BULK_COLS[t](ml)
+    <select class="bcol" aria-label="바꿀 열">${BULK_COLS[t](ml, subOn)
       .map(([f, l]) => `<option value="${f}">${esc(l)}</option>`)
       .join('')}</select>
     <input type="text" class="bval" aria-label="넣을 값" autocomplete="off">

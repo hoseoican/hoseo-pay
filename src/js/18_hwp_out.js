@@ -494,7 +494,7 @@ function appWhenPlace() {
       return -1;
     };
     const iPl = findIn(/학교|장소/, 0, mainEnd),
-      iPg = findIn(/^프로그램/, 0, mainEnd);
+      iPg = findIn(/^(연수\s*)?프로그램/, 0, mainEnd); // 프로그램… · 연수 프로그램명(00b 수업 자료 모양)
     const parts = [{ iN: mainNameIdx(head), iD: findIn(/^일자$/, 0, mainEnd), iT: findIn(/^시간$/, 0, mainEnd) }];
     if (iSub > 0 && subEnd > iSub) parts.push({ iN: iSub, iD: findIn(/^일자$/, iSub, subEnd), iT: findIn(/^시간$/, iSub, subEnd) });
     for (let i = hi + 1; i < rows.length; i++) {
