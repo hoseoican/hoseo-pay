@@ -62,6 +62,15 @@ try:
     s = e.evaluate(ST); print('담당자:', s['who'], '|', s['sub'], '| 받은 기안', s['ws'], '| 보이는 사업', s['biz']); assert s['on'] and s['ws'] == ['초등 기안'] and s['biz'] == ['nb'] and s['sub'].startswith('담당자') and not s['ro']
     r0 = revs(); e.evaluate("async()=>{ work.lessons['2026-11'][0].amt = 45000; saveWork(); }"); e.wait_for_timeout(4000)
     ch = [S.T['pay_store'][i] for i in r0 if S.T['pay_store'][i]['rev'] != r0[i]]; print('담당자가 올린 행:', [(x['biz'], x['updated_by']) for x in ch]); assert [(x['biz'], x['updated_by']) for x in ch] == [('nb', '이담당')]
+    # 3-2. 관리자가 사업 설정표 · 보험료 기준을 고치면 담당자는 한 번 받고, 그 뒤로는 다시 받지도 서버 것을 건드리지도 않음(관리자만 쓰는 자료)
+    a.evaluate("async()=>{ await bizSetList(BIZ.map(x => x.key === 'nb' ? { ...x, full: '가짜 정식 명칭' } : x)); await insStdSet({ ...INS_STD, at: Date.now() }); await dbSync(true); }"); a.wait_for_timeout(2500)
+    cfg0 = {i: x['rev'] for i, x in S.T['pay_store'].items() if x['biz'] == '@cfg'}; assert len(cfg0) >= 2, cfg0
+    got = []
+    for n in range(4):
+        dialogs.clear(); e.evaluate("dbSync(true)" if n == 0 else "()=>{ DBS.askAt = 0; return dbSync(); }"); e.wait_for_timeout(4500)
+        got.append([e.evaluate("bizCfg('nb').full"), len([d for d in dialogs if '바뀐 자료' in d or '지운' in d])])
+    cfg1 = {i: x['rev'] for i, x in S.T['pay_store'].items() if x['biz'] == '@cfg'}; print('담당자가 설정을 받은 뒤 4번 동기화(값, 확인 창 수):', got, '| 서버 설정 행 그대로', cfg0 == cfg1)
+    assert got[-1][0] == '가짜 정식 명칭' and sum(g[1] for g in got) <= 1 and cfg0 == cfg1
     rem = e.evaluate("[lsGet('lgLast', ''), lsJson('lgRecent'), !!localStorage.getItem('dbSes'), localStorage.getItem('dbSes').includes('editor-pw')]"); print('기억:', rem[:3], '| 비밀번호 저장 안 함:', not rem[3]); assert rem == ['이담당', ['이담당'], True, False]
     # 4. 열람자: 두 사업을 받지만 올리지 못함. 로그인 상태 유지 끔 → 새로 열면 로그아웃
     v = pc(); v.evaluate(CFG); v.wait_for_timeout(600)
@@ -72,6 +81,7 @@ try:
     keep = v.evaluate("[!!localStorage.getItem('dbSes'), !!sessionStorage.getItem('dbSes')]"); assert keep == [False, True], keep
     v2 = v.context.new_page(); v2.goto('http://localhost:8797/index.html'); v2.wait_for_timeout(2500); s = v2.evaluate(ST); print('로그인 상태 유지 끔 · 새 창:', s['who']); assert s['who'] == '로그인' and not s['on']; v2.close()
     # 5. 관리자: 초기화 → 담당자 PC가 끊김, 예전 비밀번호로는 못 들어옴 / 사용 중지 / 마지막 관리자 보호
+    a.evaluate("()=>stOpen()"); a.wait_for_timeout(1200)
     a.evaluate("()=>{ [...document.querySelectorAll('#stBody tr')].find(tr => tr.textContent.includes('이담당')).querySelector('[data-st=reset]').click(); }"); a.wait_for_timeout(1500)
     e.evaluate("dbSync(true)"); e.wait_for_timeout(2500); s = e.evaluate(ST); print('초기화 뒤 담당자 PC:', s['who'], '|', s['note'][:40]); assert not s['on']
     e.reload(); e.wait_for_timeout(2500)

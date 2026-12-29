@@ -15,7 +15,7 @@ class Supa:
     def me(self, uid): return self.staff.get(uid)
     def ok(self, uid): m = self.me(uid); return bool(m and m['active'] and not m['must_change'])
     def admin(self, uid): return self.ok(uid) and self.me(uid)['role'] == 'admin'
-    def read(self, uid, b): return self.ok(uid) and (self.me(uid)['role'] == 'admin' or not b or b in self.me(uid)['biz'])
+    def read(self, uid, b): return self.ok(uid) and (self.me(uid)['role'] == 'admin' or not b or b.startswith('@') or b in self.me(uid)['biz'])   # '@…'(사업 설정표 등)는 모두 읽고 관리자만 씀 — 실제 SQL(19a)과 같게
     def write(self, uid, b): return self.ok(uid) and (self.me(uid)['role'] == 'admin' or (self.me(uid)['role'] == 'editor' and (not b or b in self.me(uid)['biz'])))
     def biz_of(self, t, row): return row.get('biz', '') if t in ('pay_apps', 'pay_store') else ''
     def handle(self, r):

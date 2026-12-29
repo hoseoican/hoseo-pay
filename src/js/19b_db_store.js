@@ -201,6 +201,11 @@ const dbsNames = (list, n = 6) =>
     .join('\n') + (list.length > n ? `\n … 외 ${list.length - n}건` : '');
 
 /* --- 비교: 서버의 표시(rev)와 이 PC의 내용(h)을 지난 동기화 기록(prev)과 견줌 --- */
+// '@…' 단위(사업 설정표 · 보험료 기준 · 명단의 활동 사업)는 모든 직원이 읽고 관리자만 씀(19a)
+// → 관리자가 아닌 PC도 견줄 때는 넣되(안 넣으면 「지운 자료」로 보고 받기를 되풀이함), 올리거나 지우지 않고 서버 내용만 받음
+const dbsCfg = (key, obj) => String(dbsBiz(key, obj) || '')[0] === '@';
+const dbsSees = (key, obj) => dbsCfg(key, obj) || dbCan(dbsBiz(key, obj));
+const dbsTakeOnly = (key, obj) => dbsCfg(key, obj) && !(DB.me && DB.me.role === 'admin');
 async function dbsPlan(loc, prev) {
   const P = { up: [], del: [], take: [], drop: [], clash: [], next: {}, rev: {} }, // rev = 지금 서버의 표시(올릴 때 견줌)
     need = [],
@@ -224,14 +229,23 @@ async function dbsPlan(loc, prev) {
     const l = loc.get(r.id),
       s = prev[r.id],
       rCh = !s || s.rev !== r.rev,
-      lCh = !!l && (!s || s.h !== l.h);
+      lCh = !!l && (!s || s.h !== l.h),
+      key = (l && l.key) || (s && s.key) || '';
+    if (key && dbsTakeOnly(key, l && l.obj)) {
+      if (!rCh && l && !lCh) P.next[r.id] = s;
+      else need.push(r); // 서버 것이 바뀌었거나 이 PC 것이 다름 → 서버 내용을 받음
+      continue;
+    }
     if (!rCh && !l)
       P.del.push({ id: r.id, key: s.key || '', obj: null }); // 이 PC에서 지움
     else if (!rCh && !lCh) P.next[r.id] = s;
     else if (!rCh) P.up.push(r.id);
     else need.push(r); // 다른 PC에서 바뀜 → 내용을 받아서 판단
   }
-  for (const [id, l] of loc) if (!seen.has(id)) prev[id] && !dbsIsSig(l.key) ? P.drop.push({ id, key: l.key, obj: l.obj }) : P.up.push(id);
+  for (const [id, l] of loc) {
+    if (seen.has(id) || dbsTakeOnly(l.key, l.obj)) continue; // 관리자만 쓰는 단위는 이 PC에서 올리지도 지우지도 않음
+    prev[id] && !dbsIsSig(l.key) ? P.drop.push({ id, key: l.key, obj: l.obj }) : P.up.push(id);
+  }
   for (const r of await dbRows(
     'pay_store',
     need.map(r => r.id)
@@ -246,7 +260,7 @@ async function dbsPlan(loc, prev) {
       s = prev[r.id],
       it = { id: r.id, key: o.k, obj: o.v, h: await dbsHash(o.v), rev: r.rev, by: r.updated_by || '' };
     if (l && l.h === it.h) P.next[r.id] = { h: it.h, rev: r.rev, key: o.k };
-    else if (!l || (s && s.h === l.h)) P.take.push(it);
+    else if (!l || (s && s.h === l.h) || dbsTakeOnly(o.k, o.v)) P.take.push(it);
     else P.clash.push(it); // 양쪽에서 바뀜(또는 처음 맞추는 PC인데 서로 다름) → 덮어쓰지 않고 물어봄
   }
   return P;
@@ -473,7 +487,7 @@ async function dbsPush(P, loc, next, now, by, big) {
 /* --- 동기화 한 번: S = 지난 동기화 기록(dbSynced), auto = 받을 자료를 묻지 않고 반영 --- */
 async function dbsSync(S, now, by, auto) {
   const loc = new Map(); // 행 id → {key, obj, h}
-  for (const [key, obj] of await dbsLocal()) if (dbCan(dbsBiz(key, obj))) loc.set(await dbsId(key), { key, obj, h: await dbsHash(obj) });
+  for (const [key, obj] of await dbsLocal()) if (dbsSees(key, obj)) loc.set(await dbsId(key), { key, obj, h: await dbsHash(obj) });
   const prev = S.store || {},
     P = dbsAsk(dbsReadOnly(await dbsPlan(loc, prev)), loc, auto),
     next = P.next,
