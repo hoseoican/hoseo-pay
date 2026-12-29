@@ -1,5 +1,5 @@
 """수업 자료 모양 「연수 · 강의」(00b LES_KIND — 강사연수 강사료처럼 학교 수업이 아닌 사업):
-사업 관리에서 고르면 수업 표 · 월별 출강 내역이 「강사 · 장소 · 연수 프로그램명」, 보조강사 칸 없음, 단가를 비우면 기본 단가(10,000),
+사업 관리에서 고르면 수업 표 · 월별 출강 내역이 「강사 · 장소 · 연수 프로그램명」, 보조강사 칸 없음, 단가를 비우면 기본 단가(100,000),
 보험 공제 없음(내역 검토는 인적사항 · 출강 내역만), 엑셀 가져오기는 두 벌의 머리글을 모두 읽음. 학교 수업 사업은 그대로. 가짜 자료만 씀"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve import start, route, target, OUT
@@ -26,7 +26,7 @@ try:
     pg.fill('#bm_name', '시험 강사연수'); pg.fill('#bm_word', '시험 강사연수'); pg.fill('#bm_appFmt', '{월}월 강사연수({구분})')
     pg.select_option('#bm_kind', 'train')
     s = pg.evaluate("[$('bmUnitRow').hidden, $('bmKindNote').hidden, $('bm_ins').checked, $('bm_ins').disabled, $('bm_acqHead').closest('.fld').hidden, $('bm_unit').placeholder]")
-    print('연수 · 강의를 고르면:', s); assert s == [False, False, False, True, True, '비우면 10,000'], s
+    print('연수 · 강의를 고르면:', s); assert s == [False, False, False, True, True, '비우면 100,000'], s
     pg.select_option('#bm_kind', 'class')   # 되돌리면 보험 공제 체크도 되돌아옴
     assert pg.evaluate("[$('bm_ins').checked, $('bm_ins').disabled, $('bmUnitRow').hidden]") == [True, False, True]
     pg.select_option('#bm_kind', 'train')
@@ -34,10 +34,10 @@ try:
     k = pg.evaluate("(BIZ.find(x=>x.name==='시험 강사연수')||{}).key"); print('추가:', k, '|', pg.evaluate("$('bmMsg').textContent"))
     c = pg.evaluate(f"(({{kind, ins, unit}}) => [kind, ins, unit])(bizCfg('{k}'))"); assert c == ['train', False, ''], c
     assert '연수 · 강의' in pg.evaluate(f"document.querySelector('#bmBody tr[data-k={k}] small').textContent")
-    assert pg.evaluate(f"[isTrain('{k}'), isTrain('nb'), trainUnit('{k}'), lesW('{k}').place, lesW('nb').place]") == [True, False, 10000, '장소', '학교명']
+    assert pg.evaluate(f"[isTrain('{k}'), isTrain('nb'), trainUnit('{k}'), lesW('{k}').place, lesW('nb').place]") == [True, False, 100000, '장소', '학교명']
     pg.evaluate("()=>$('bmDlg').close()")
 
-    # 2) 수기 입력: 낱말 · 보조강사 칸 없음 · 강사 구분 칸 숨김 · 단가를 비우면 10,000
+    # 2) 수기 입력: 낱말 · 보조강사 칸 없음 · 강사 구분 칸 숨김 · 단가를 비우면 100,000
     pg.evaluate(f"""async()=>{{ setBiz('{k}'); setMode('edit'); await new Promise(r=>setTimeout(r,300));
       work.ym='2026-11'; work.roster=[{{name:'홍길동',jumin:'9001011234567',bank:'국민',acct:'123-45-678901',addr:'충남 가상시 1'}},{{name:'김철수',jumin:'9505052345678',bank:'농협',acct:'987-65-432109',addr:'충남 가상시 2'}}];
       work.lessons['2026-11']=[{{name:'홍길동',school:'가상대학교 강의동 201호',program:'가나다 역량 강화 연수',dates:'6, 13',time:'10:00~12:00',amt:'',per:'',sName:'',sDates:'',sTime:'',sAmt:''}},
@@ -47,11 +47,11 @@ try:
     h = pg.evaluate(HEAD); print('수업 표:', h[:10])
     assert h[:10] == ['연번', '강사', '장소', '연수 프로그램명', '일자', '시간', '단가(원)', '일일차수', '차수', '총액(원)'], h
     assert not any('보조' in x for x in h) and pg.locator('#paper table.m-edit input[data-f=sName]').count() == 0
-    assert pg.evaluate("$('eMain').closest('label').hidden") and pg.evaluate("document.querySelector('#paper input[data-f=amt]').placeholder") == '10,000'
+    assert pg.evaluate("$('eMain').closest('label').hidden") and pg.evaluate("document.querySelector('#paper input[data-f=amt]').placeholder") == '100,000'
     t = pg.evaluate("[$('c-tot-0').textContent, $('c-tot-1').textContent, $('c-sum').textContent, $('c-ssum')]"); print('총액:', t)
-    assert t == ['40,000', '450,000', '490,000', None], t      # 홍길동: 10,000 × (2일 × 2시간) / 김철수: 150,000 × 3시간
+    assert t == ['400,000', '450,000', '850,000', None], t      # 홍길동: 100,000 × (2일 × 2시간) / 김철수: 150,000 × 3시간
     assert '보조' not in pg.evaluate("[...document.querySelectorAll('#paper .bulkbar[data-bulk=les] .bcol option')].map(o=>o.textContent).join(',')")
-    assert '기본 단가(10,000원)' in pg.evaluate("document.querySelector('#paper .eh-line .tipbody').textContent")
+    assert '기본 단가(100,000원)' in pg.evaluate("document.querySelector('#paper .eh-line .tipbody').textContent")
     pg.screenshot(path=os.path.join(OUT, 'train_edit.png'))
 
     # 3) 기본 단가를 사업 관리에서 바꾸면 단가를 비운 수업이 그 값으로
@@ -59,17 +59,17 @@ try:
     assert pg.evaluate(f"[bizCfg('{k}').unit, trainUnit('{k}'), $('c-tot-0').textContent, document.querySelector('#paper input[data-f=amt]').placeholder]") == ['30000', 30000, '120,000', '30,000']
     pg.evaluate(f"()=>{{ bmOpen(); bmPick('{k}'); }}"); assert pg.input_value('#bm_unit') == '30,000'
     pg.fill('#bm_unit', ''); pg.evaluate("()=>$('bmSave').click()"); pg.wait_for_timeout(700); pg.evaluate("()=>$('bmDlg').close()")
-    assert pg.evaluate(f"[trainUnit('{k}'), $('c-tot-0').textContent]") == [10000, '40,000']
+    assert pg.evaluate(f"[trainUnit('{k}'), $('c-tot-0').textContent]") == [100000, '400,000']
 
     # 4) 화면이 쓰는 표(메모리 엑셀)의 머리글도 같은 낱말, 첫 줄 안내문은 비움
     d = pg.evaluate("XLSX.utils.sheet_to_json(buildInternalWb().w.Sheets['월별 수업 일수'], {header:1, defval:''}).slice(0, 3)"); print('월별 수업 일수:', d[1][:9], '| 첫 줄', [x for x in d[0] if x])
-    assert d[1][:9] == ['연번', '강사', '장소', '연수 프로그램명', '일자', '시간', '금액', '차수', '총액'] and not any(d[0]) and d[2][1] == '홍길동' and d[2][6] == '10,000', d
+    assert d[1][:9] == ['연번', '강사', '장소', '연수 프로그램명', '일자', '시간', '금액', '차수', '총액'] and not any(d[0]) and d[2][1] == '홍길동' and d[2][6] == '100,000', d
 
     # 5) 내역 검토: 단계는 강사 인적사항 · 월별 출강 내역 둘, 취득신고 칸 없음
     pg.click('#navReview'); pg.wait_for_timeout(800)
     s = pg.evaluate(STEPS); print('내역 검토 단계:', s, '|', pg.evaluate("mode")); assert s == ['info', 'days'] and pg.evaluate("mode") == 'info'
     ic = pg.evaluate("lastInfo.cols"); print('인적사항 칸:', ic); assert '취득신고' not in ic and '청구액' in ic and '검증' in ic
-    assert pg.evaluate("lastInfo.raw.map(r => r[lastInfo.cols.indexOf('청구액')])") == ['450,000', '40,000']
+    assert pg.evaluate("lastInfo.raw.map(r => r[lastInfo.cols.indexOf('청구액')])") == ['450,000', '400,000']
     assert '1/2' in pg.inner_text('#nextBar') and '월별 출강 내역' in pg.inner_text('#nextBar')
     pg.evaluate(MODE('days')); pg.wait_for_timeout(900)
     dc = pg.evaluate("lastDays.cols"); print('출강 내역 칸:', dc); assert dc[:4] == ['연번', '강사', '장소', '연수 프로그램명'] and '보조강사' not in dc
@@ -86,19 +86,19 @@ try:
     # 6) 지급 청구: 산재 · 고용보험 공제 없이 기타소득세만, 「보험료 제외」 체크 칸은 숨김
     pg.evaluate(MODE('pay')); pg.wait_for_timeout(900)
     r = pg.evaluate("[...document.querySelectorAll('#paper table.m-pay tbody tr')].filter(tr=>!tr.classList.contains('sum')).map(tr=>{ const c=[...tr.cells].map(td=>td.textContent.trim().replace(/,/g,'')); return [c[1], +c[6], c[7], c[8], +c[9], +c[11]]; })"); print('지급 청구:', r)
-    assert sorted(r) == [['김철수', 450000, '', '', 39600, 410400], ['홍길동', 40000, '', '', 0, 40000]], r   # 4만 원은 과세최저한이라 세금 0(지금 규칙 그대로)
+    assert sorted(r) == [['김철수', 450000, '', '', 39600, 410400], ['홍길동', 400000, '', '', 35200, 364800]], r
     assert pg.evaluate("[insOn(), insBiz(), $('payNoIns').closest('label').hidden]") == [False, False, True]
 
     # 7) 지급신청서: {구분}은 「강사」, 산출근거는 단가 × 시간 × 일수
     pg.evaluate(MODE('app')); pg.wait_for_timeout(900)
     a = pg.evaluate("[...document.querySelectorAll('#paper table tbody tr')].map(tr=>[...tr.cells].map(td=>td.innerText.trim())).filter(c=>c.length > 8).map(c=>[c[2], c[6], c[7]])"); print('지급신청서:', a)
-    assert ['홍길동', '11월 강사연수(강사)', '10,000원*2시간*2일'] in a and ['김철수', '11월 강사연수(강사)', '150,000원*3시간*1일'] in a, a
+    assert ['홍길동', '11월 강사연수(강사)', '100,000원*2시간*2일'] in a and ['김철수', '11월 강사연수(강사)', '150,000원*3시간*1일'] in a, a
 
     # 8) 처리 현황: 반영하면 보험료 0, 진행 표에 보험료 집계 · 취득신고 열이 없음
     pg.evaluate(MODE('edit')); pg.wait_for_timeout(500)
     pg.evaluate("()=>[...document.querySelectorAll('#paper button')].find(x => x.textContent.trim() === '처리 현황에 반영').click()"); pg.wait_for_timeout(1500)
     rec = pg.evaluate("(async()=>{ const g = (await histLoad()).groups[histKey(biz, 'lec', '2026-11')]; return Object.values(g.specs)[0].rows.map(r => [r.name, r.amt, r.ins1 || 0, r.ins2 || 0, r.net]); })()"); print('처리 현황 기록:', rec)
-    assert sorted(rec) == [['김철수', 450000, 0, 0, 410400], ['홍길동', 40000, 0, 0, 40000]], rec
+    assert sorted(rec) == [['김철수', 450000, 0, 0, 410400], ['홍길동', 400000, 0, 0, 364800]], rec
     assert pg.evaluate("statSteps().map(s => s[0])") == ['days', 'pay', 'app', 'reg']
 
     # 9) 엑셀에서 수업 가져오기: 연수 낱말 머리글 · 학교 수업 낱말 머리글 모두 읽음, 강사 구분 줄은 없음

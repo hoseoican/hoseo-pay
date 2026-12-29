@@ -39,7 +39,7 @@ const hasName = v => {
 // 수업 줄이 있는가: 주강사나 보조강사 중 한 명이라도(보조강사만 있는 줄 — 주강사가 다른 대학 소속인 행사 등)
 const lesHas = L => !!L && (hasName(L.name) || hasName(L.sName));
 // 기본 단가: 금액 칸을 비우면 주강사 40,000 / 보조강사 20,000 (강사 열이 '보조강사'인 사업은 20,000)
-// 연수 · 강의 모양(00b LES_KIND)은 사업 설정의 기본 단가(trainUnit — 기본 10,000)
+// 연수 · 강의 모양(00b LES_KIND)은 사업 설정의 기본 단가(trainUnit — 기본 100,000)
 const DEF_MAIN = 40000,
   DEF_SUB = 20000;
 const defMainAmt = () => (isTrain() ? trainUnit() : work.mainLabel === '보조강사' ? DEF_SUB : DEF_MAIN);

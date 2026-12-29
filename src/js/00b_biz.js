@@ -117,7 +117,7 @@ const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ[0];
    낱말은 이 두 벌만 씁니다 — 「월별 수업 일수」 시트를 머리글로 찾는 곳(01 findDaysHeader · 11 가져오기 · 15 · 18 · 22b)이 lesHead · lesIdx로 두 벌을 모두 알아봄 */
 const LES_KIND = {
   class: { label: '학교 수업', main: '주강사', place: '학교명', prog: '프로그램', sub: true },
-  train: { label: '연수 · 강의', main: '강사', place: '장소', prog: '연수 프로그램명', sub: false, unit: 10000 }
+  train: { label: '연수 · 강의', main: '강사', place: '장소', prog: '연수 프로그램명', sub: false, unit: 100000 }
 };
 const lesKind = (b = biz) => (LES_KIND[bizCfg(b).kind] ? bizCfg(b).kind : 'class');
 const lesW = (b = biz) => LES_KIND[lesKind(b)];
