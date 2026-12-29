@@ -297,7 +297,17 @@ const planTag = (p, long) =>
       ? `<span class="st-late" title="예정일 ${eAttr(dText(p.d))}이 지났습니다">예정일 지남 ${esc(mdText(p.d + 'T00:00'))}</span>`
       : `<span class="st-plan">${long ? '지출 예정 ' + esc(dText(p.d)) : '예정 ' + esc(mdText(p.d + 'T00:00'))}</span>`;
 // 예정일이 된(지난) 미지출 줄: [예정일대로 지출 처리]로 각자 적어 둔 예정일에 지출한 것으로 표시(자동으로는 바뀌지 않음)
-const planDue = sp => (sp.rows || []).filter(r => !rowPaid(sp, r) && rowPlan(sp, r) && rowPlan(sp, r) <= bkDay());
+// 함께 지급된 줄(22b jointBy)은 지급한 기안의 지출 표시를 따름(jointSync) → 이 기안에서는 지출 처리하지 않고 어느 기안을 따르는지 보여 줌
+const rowJoint = r => !!r.jointBy;
+const specJointAll = sp => !!sp && (sp.rows || []).length > 0 && sp.rows.every(rowJoint); // 강사 모두가 다른 기안에서 함께 지급됨
+const jointWaitOf = sp => {
+  const un = (sp.rows || []).filter(r => !rowPaid(sp, r));
+  return un.length && un.every(rowJoint) ? [...new Set(un.map(r => r.jointBy))] : null; // 남은 미지출이 모두 함께 지급 줄이면 그 기안들
+};
+const isNa = at => String(at || '').startsWith('na:'); // 직접 표시 「대량청구 안 함」(g.done[기안][단계] = 'na:시각' — 완료 표시와 같은 자리)
+const NA_STEPS = ['pay', 'app', 'reg'];
+const specOne = sp => !!sp && new Set((sp.rows || []).map(r => sameName(r.name))).size === 1; // 강사 1명 기안
+const planDue = sp => (sp.rows || []).filter(r => !rowJoint(r) && !rowPaid(sp, r) && rowPlan(sp, r) && rowPlan(sp, r) <= bkDay());
 const planGo = (gk, sp) => {
   const n = planDue(sp).length;
   return n
@@ -545,20 +555,36 @@ function drawStat(H) {
       if (f) return `<td class="c" title="${eAttr(f.name + ' · ' + atText(f.at))}"><span class="ok">${mdText(f.at)}</span></td>`;
       const at = (DN[gk] || {})[s[0]],
         dat = `data-dg="${eAttr(gk)}" data-ds="${s[0]}"`;
+      const doTip = `<button type="button" class="st-dc no" data-do="${s[0]}" data-dg="${eAttr(gk)}" title="${eAttr(`필요하면 「${gianLabel(gk)}」 자료를 열고 ${s[1]} 화면으로 갑니다`)}">${esc(s[1])} 하기</button>`;
+      if (isNa(at))
+        return `<td class="c st-todo"><button type="button" class="st-na st-nab" ${dat} data-dn="1" data-dv="1" title="대량청구 안 함으로 표시한 기안 — 누르면 표시를 지웁니다">해당 없음</button>${doTip}</td>`;
       if (at)
         return `<td class="c"><button type="button" class="st-dc mk" ${dat} data-dv="1" title="직접 완료 표시 (${eAttr(atText(at))}) — 누르면 표시를 지웁니다">완료 ${mdText(at)}</button></td>`;
       const sp = g && g.specs[gk];
       if (sp && (sp.rows || []).length && !specUnpaid(sp))
         return `<td class="c"><span class="st-auto" title="${sp.src === 'ledger' ? '사용 현황표 기록 · ' : ''}지출이 끝나 처리 완료로 봅니다">완료</span></td>`;
+      // 지급 청구 세 단계를 하지 않는 기안: 강사 모두 다른 기안에서 함께 지급 / 강사 1명(대량청구 없이 바로 처리 — 필요하면 칸에 올려 [하기])
+      if (part === 'lec' && NA_STEPS.includes(s[0])) {
+        if (specJointAll(sp)) {
+          const by = [...new Set(sp.rows.map(r => r.jointBy))].map(gianLabel).join(', ');
+          return `<td class="c"><span class="st-na" title="${eAttr(`강사 모두 「${by}」에서 함께 지급되어 이 기안에서는 하지 않습니다`)}">함께 지급</span></td>`;
+        }
+        if (specOne(sp))
+          return `<td class="c st-todo"><span class="st-na" title="강사가 1명이라 대량청구 없이 처리하는 기안입니다">해당 없음</span>${doTip}</td>`;
+      }
       // 아직 안 한 단계: [하기] = 그 기안 · 그 달 자료를 열고 그 화면으로(21 statDo), 기안마다 처음 나온 안 한 단계는 [이어서 하기]
       const now = !nextOf.has(gk);
       nextOf.add(gk);
-      return `<td class="c st-todo"><button type="button" class="st-do${now ? ' now' : ''}" data-do="${s[0]}" data-dg="${eAttr(gk)}" title="${eAttr(`「${gianLabel(gk)}」 ${ymText(ym)} 자료를 열고 ${s[1]} 화면으로 갑니다`)}">${now ? '이어서 하기' : '하기'}</button><button type="button" class="st-dc no" ${dat} title="이 프로그램에서 저장하지 않고 처리했다면 완료로 표시합니다">완료 표시</button></td>`;
+      return `<td class="c st-todo"><button type="button" class="st-do${now ? ' now' : ''}" data-do="${s[0]}" data-dg="${eAttr(gk)}" title="${eAttr(`「${gianLabel(gk)}」 ${ymText(ym)} 자료를 열고 ${s[1]} 화면으로 갑니다`)}">${now ? '이어서 하기' : '하기'}</button><button type="button" class="st-dc no" ${dat} title="이 프로그램에서 저장하지 않고 처리했다면 완료로 표시합니다">완료 표시</button>${part === 'lec' && s[0] === 'pay' ? `<button type="button" class="st-dc no skip" ${dat} data-dn="1" title="대량청구 없이 처리하는 기안이면 일괄등록 · 지급신청서(증빙) · 인력 등록을 「해당 없음」으로 표시합니다">대량청구 안 함</button>` : ''}</td>`;
     };
     const nextOf = new Set(); // [이어서 하기]를 이미 그린 기안
     const payCell = gk => {
       const sp = g && g.specs[gk];
-      return sp ? `<td class="c">${specPayTxt(sp)}${planGo(gk, sp)}</td>` : '<td class="c"><span class="no">–</span></td>';
+      if (!sp) return '<td class="c"><span class="no">–</span></td>';
+      const jw = jointWaitOf(sp);
+      if (jw)
+        return `<td class="c"><span class="st-plan" title="함께 지급한 기안에서 지출 처리하면 이 기안도 같이 바뀝니다">「${esc(jw.map(gianLabel).join(', '))}」과 함께 지출</span></td>`;
+      return `<td class="c">${specPayTxt(sp)}${planGo(gk, sp)}</td>`;
     };
     const prog = gians.length
       ? `<div class="st-scroll"><table class="st st-grid"><thead><tr><th>기안</th>${steps.map(s => `<th class="c"><button type="button" class="st-th" data-go="${s[0]}" title="${eAttr(s[1])} 화면으로">${esc(s[1])}</button></th>`).join('')}<th class="c">지출</th></tr></thead><tbody>` +

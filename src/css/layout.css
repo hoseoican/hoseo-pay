@@ -324,6 +324,9 @@ table.flist button { margin: 1px 0; }
 /* 「완료 표시」: 칸 너비를 차지하지 않게 [하기] 위에 뜨는 작은 단추 — 그 칸에 마우스를 올리거나 키보드로 갔을 때만 보이고, 안 보일 때는 눌리지 않음 */
 .stat .st-todo .st-dc.no { position: absolute; left: 50%; bottom: calc(100% - 10px); z-index: 4; translate: -50% 0; min-width: 0; margin: 0; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap;
   color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 99px; box-shadow: 0 6px 16px rgba(60, 20, 20, 0.16); opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
+.stat .st-todo .st-dc.no.skip { bottom: calc(100% + 15px); } /* 「완료 표시」 바로 위에 하나 더 */
+.stat .st-nab { border: 0; cursor: pointer; font-family: inherit; }
+@media (hover: hover) and (pointer: fine) { .stat .st-nab:hover { background: #FDE68A; } }
 .stat .st-todo:hover .st-dc.no { opacity: 1; pointer-events: auto; transition-delay: 0.15s; }
 .stat .st-todo:focus-within .st-dc.no { opacity: 1; pointer-events: auto; }
 @media (hover: hover) and (pointer: fine) { .stat .st-todo .st-dc.no:hover { background: var(--hs-50); color: var(--hs); border-color: var(--hs-200); } }

@@ -133,6 +133,30 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     if (!g0) return;
     const lab = `${ymText(STAT.ym)} 「${gianLabel(gk)}」 · ${nm}`,
       off = !!t.dataset.dv;
+    if (t.dataset.dn) {
+      // 대량청구 안 함: 지급 청구 세 단계를 「해당 없음」으로 / 표시 지우기(다른 단계의 완료 표시는 그대로)
+      const who = `${ymText(STAT.ym)} 「${gianLabel(gk)}」`;
+      if (
+        !confirm(
+          off
+            ? `${who}\n「대량청구 안 함」 표시를 지울까요?`
+            : `${who}\n대량청구 없이 처리하는 기안으로 표시할까요?\n일괄등록 · 지급신청서(증빙) · 인력 등록 칸이 「해당 없음」이 됩니다. 필요한 단계는 칸에 올려 [하기]로 할 수 있습니다.`
+        )
+      )
+        return;
+      busyBtn(t);
+      g0.done = g0.done || {};
+      const D = (g0.done[gk] = g0.done[gk] || {});
+      NA_STEPS.forEach(k => {
+        if (off) isNa(D[k]) && delete D[k];
+        else if (!D[k]) D[k] = 'na:' + new Date().toISOString();
+      });
+      if (!Object.keys(D).length) delete g0.done[gk];
+      await histSave();
+      render();
+      showMsg(`${who} ${off ? '「대량청구 안 함」 표시를 지웠습니다' : '대량청구 안 함으로 표시했습니다'}`);
+      return;
+    }
     if (
       !confirm(
         off ? `${lab}\n직접 넣은 완료 표시를 지울까요?` : `${lab}\n이 단계를 완료로 표시할까요? (이 프로그램에서 파일을 저장하지 않고 처리한 경우)`
@@ -206,12 +230,17 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     specPaySync(sp);
     const due = planDue(sp),
       days = [...new Set(due.map(r => r.payDate))].sort(),
-      rest = sp.rows.filter(r => !rowPaid(sp, r)).length - due.length;
+      rest = sp.rows.filter(r => !rowJoint(r) && !rowPaid(sp, r)).length - due.length;
     if (!due.length) return;
+    const dueNames = new Set(due.map(r => sameName(r.name))),
+      tied = Object.entries(og.specs).flatMap(([k, o]) =>
+        (o.rows || []).filter(r => r.jointBy === gk && dueNames.has(sameName(r.name))).map(() => k)
+      ); // 이 기안에서 함께 지급한 다른 기안 줄
     if (
       !confirm(
         `${ymText(openYm)} 「${gianLabel(gk)}」\n예정일이 된 미지출 ${due.length}명을 예정일(${days.map(dText).join(', ')})에 지출한 것으로 표시할까요?\n\n실제 지출일이 다르면 [취소]를 누르고 명세에서 날짜를 고쳐 주세요.` +
-          (rest ? `\n예정일이 없거나 아직 안 된 ${rest}명은 미지출로 남습니다.` : '')
+          (rest ? `\n예정일이 없거나 아직 안 된 ${rest}명은 미지출로 남습니다.` : '') +
+          (tied.length ? `\n함께 지급한 「${[...new Set(tied)].map(gianLabel).join(', ')}」 ${tied.length}명도 같이 지출 처리됩니다.` : '')
       )
     )
       return;
