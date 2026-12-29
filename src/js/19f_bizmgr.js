@@ -1,5 +1,5 @@
 /* =====================================================================
-   사업 관리: 사업 설정표(00b)를 화면에서 — 목록 · 설정 고치기 · 사업 추가(비슷한 사업 복사) · 종료 / 다시 진행
+   사업 관리: 사업 설정표(00b)를 화면에서 — 목록 · 설정 고치기 · 사업 추가(비슷한 사업 복사 또는 빈 설정으로 새로 · 묶음은 있는 것에서 고르거나 추가) · 종료 / 다시 진행
    - 관리자 = 모든 사업 · 모든 칸 · 추가 · 종료, 담당자 = 접근할 수 있는 사업의 BIZ_MINE 칸만(bizOv · 'bz|사업'), 열람자는 메뉴 없음
    - 「보험료 기준」 탭: 적용 시작 연월별 요율 · 구간 · 필요경비율(06 INS_STD, 필요경비율은 해마다 7월 고시), 관리자만 고침
    - 저장하면 IndexedDB 'bizList' → 서버 동기화(19b 'bz|list', 관리자만 씀) → 다른 PC는 받아서 화면을 다시 엶
@@ -37,7 +37,8 @@ function bmDraw() {
 // 설정 칸 채우기 / 읽기
 function bmFormFill(d) {
   $('bmEditTitle').textContent = d._new ? '새 사업' : d.name;
-  Object.keys(BIZ_FIELDS).forEach(k => ($('bm_' + k).value = d[k] || ''));
+  bmGroupDraw(d.group);
+  Object.keys(BIZ_FIELDS).forEach(k => k === 'group' || ($('bm_' + k).value = d[k] || ''));
   Object.keys(BM_WAYS).forEach(k => ($('bmw_' + k).checked = !!d.ways[k]));
   $('bm_app').checked = !!d.app;
   $('bm_ins').checked = !!d.ins;
@@ -55,6 +56,22 @@ function bmFormFill(d) {
   $('bm_ins').disabled = false;
   bmKindSync();
 }
+// 묶음은 있는 것 중에서 고름(오타로 묶음이 갈라지지 않게). 「+ 묶음 추가…」를 고르면 이름 칸이 열림 — 관리자만
+const BM_NEWG = '\u0001new';
+function bmGroupDraw(cur) {
+  const G = bizGroups();
+  if (cur && !G.includes(cur)) G.push(cur);
+  $('bm_group').innerHTML =
+    G.map(g => `<option value="${escA(g)}">${esc(g)}</option>`).join('') +
+    (bmAdmin() ? `<option disabled>──────────</option><option value="${BM_NEWG}">+ 묶음 추가…</option>` : '');
+  $('bm_group').value = cur && G.includes(cur) ? cur : G[0] || BM_NEWG;
+  $('bm_groupNew').value = '';
+  bmGroupSync();
+}
+function bmGroupSync() {
+  $('bmGroupNewRow').hidden = $('bm_group').value !== BM_NEWG;
+}
+const bmGroupVal = () => ($('bm_group').value === BM_NEWG ? $('bm_groupNew').value.trim() : $('bm_group').value);
 // 수업 자료 모양(00b LES_KIND)에 따라 칸을 맞춤: 연수 · 강의면 기본 단가 칸 · 안내가 보이고, 보험 공제는 끈 채로 잠김
 function bmKindSync() {
   const tr = $('bm_kind').value === 'train',
@@ -69,7 +86,7 @@ function bmKindSync() {
 }
 function bmFormRead() {
   const d = { ...BM.draft, ways: {} };
-  Object.keys(BIZ_FIELDS).forEach(k => (d[k] = $('bm_' + k).value.trim()));
+  Object.keys(BIZ_FIELDS).forEach(k => (d[k] = k === 'group' ? bmGroupVal() : $('bm_' + k).value.trim()));
   Object.keys(BM_WAYS).forEach(k => (d.ways[k] = $('bmw_' + k).checked));
   d.app = $('bm_app').checked;
   d.ins = $('bm_ins').checked;
@@ -106,10 +123,11 @@ function bmAdd() {
     full: '',
     word: '',
     on: true,
-    order: (Math.max(...BIZ.map(x => x.order || 0)) || 0) + 10,
     _new: true
   };
-  $('bmCopy').innerHTML = BIZ.map(x => `<option value="${escA(x.key)}"${x.key === from.key ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+  $('bmCopy').innerHTML =
+    '<option value="">복사하지 않음 (새로 만들기)</option>' +
+    BIZ.map(x => `<option value="${escA(x.key)}"${x.key === from.key ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
   bmMsg('비슷한 사업의 설정을 복사했습니다. 이름과 다른 부분을 고친 뒤 저장하세요.');
   bmDraw();
   $('bm_name').focus();
@@ -119,6 +137,7 @@ async function bmSave(next, ask) {
   if (!bmCanEdit()) return bmMsg('열람 전용 계정은 고칠 수 없습니다.', true);
   if (!bmAdmin()) return bmSaveMine(next);
   if (!next.name) return bmMsg('이름을 입력하세요.', true) || $('bm_name').focus();
+  if (!next.group) return bmMsg('새 묶음 이름을 입력하세요.', true) || $('bm_groupNew').focus();
   if (BIZ.some(x => x.key !== next.key && x.name === next.name)) return bmMsg('같은 이름의 사업이 있습니다.', true);
   if (!Object.values(next.ways).some(Boolean)) return bmMsg('처리 방식을 하나 이상 고르세요.', true);
   if (!confirm(ask)) return;
@@ -296,11 +315,34 @@ $('bmBody').addEventListener('click', e => {
   const b = e.target.closest('[data-bm=pick]');
   if (b) bmPick(b.closest('tr').dataset.k);
 });
+// 복사하지 않고 새로 만들 때의 빈 설정: 글자 칸은 비우고, 처리 방식 셋 · 학교 수업 · 보험 공제로 시작
+const bmBlank = () => ({
+  ...Object.fromEntries(Object.keys(BIZ_FIELDS).map(k => [k, ''])),
+  group: bmGroupVal(),
+  ways: { xls: true, man: true, app: true },
+  app: false,
+  ins: true,
+  kind: 'class',
+  unit: '',
+  mark: 'O',
+  hwpTag: '',
+  logo: 'nb'
+});
+$('bm_group').addEventListener('change', () => {
+  bmGroupSync();
+  if ($('bm_group').value === BM_NEWG) $('bm_groupNew').focus();
+});
 $('bmCopy').addEventListener('change', () => {
-  const src = bizCfg($('bmCopy').value),
-    keep = { key: BM.draft.key, name: $('bm_name').value.trim(), on: true, order: BM.draft.order, _new: true };
-  BM.draft = { ...JSON.parse(JSON.stringify(src)), ...keep, full: '', word: '' };
+  const k = $('bmCopy').value,
+    keep = { key: BM.draft.key, name: $('bm_name').value.trim(), on: true, _new: true };
+  BM.draft = { ...(k ? JSON.parse(JSON.stringify(bizCfg(k))) : bmBlank()), ...keep, full: '', word: '' };
   bmDraw();
+  $('bmCopy').value = k;
+  bmMsg(
+    k
+      ? '비슷한 사업의 설정을 복사했습니다. 이름과 다른 부분을 고친 뒤 저장하세요.'
+      : '빈 설정으로 시작합니다. 이름 · 제목 · 서식을 적은 뒤 저장하세요.'
+  );
 });
 $('bmForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -308,7 +350,8 @@ $('bmForm').addEventListener('submit', e => {
   bmSave(
     d,
     d._new
-      ? `새 사업 「${d.name}」을(를) 추가할까요?`
+      ? `새 사업 「${d.name}」을(를) 추가할까요?` +
+          (d.appLec && d.payFmt ? '' : '\n지급신청서 제목 또는 청구내역 서식이 비어 있습니다. 나중에 사업 관리에서 채울 수 있습니다.')
       : `「${d.name}」 사업 설정을 저장할까요?\n지급신청서 제목 · 청구내역 서식 등은 이 사업의 새 파일부터 적용됩니다.`
   );
 });

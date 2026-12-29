@@ -18,14 +18,14 @@ try:
     pg.goto('http://localhost:8808/index.html'); pg.wait_for_timeout(1500)
     pg.evaluate(SETUP); pg.wait_for_timeout(300)
     P = pg.evaluate("poolPeople().map(p => [p.name, p.biz, p.diff, p.gians.length])"); print('명단:', P)
-    hong = next(x for x in P if x[0] == '홍길동'); assert hong[1] == ['nb', 'vac'] and hong[2] == ['tel'] and hong[3] == 2
+    hong = next(x for x in P if x[0] == '홍길동'); assert hong[1] == ['vac', 'nb'] and hong[2] == ['tel'] and hong[3] == 2
     assert len(P) == 3 and next(x for x in P if x[0] == '이시험')[1] == ['vac']
     assert len(pg.evaluate("Object.keys(POOL.data)")) == 4, '사업 조각 4개(nb 2 · vac 2)'
     # 화면: 수기 입력 → 강사 명부 → 공용 강사 명단
     pg.evaluate("()=>{ const r = document.querySelector('#modes input[value=edit]'); r.checked = true; r.dispatchEvent(new Event('change')); }"); pg.wait_for_timeout(300)
     pg.evaluate("()=>{ ROS.view = 'all'; editView = 'ros'; render(); }"); pg.wait_for_timeout(300)
     s = pg.evaluate("[document.querySelectorAll('#rosAll tbody tr[data-rall]').length, [...document.querySelectorAll('[data-pfb]')].map(x=>x.textContent)]"); print('화면:', s)
-    assert s[0] == 3 and s[1][:2] == ['앵커늘봄학교 고도화 1권역', '방학집중형']
+    assert s[0] == 3 and s[1][:2] == ['방학집중형', '앵커늘봄학교 고도화 1권역']
     pg.evaluate("()=>document.querySelector('[data-pfb=vac]').click()"); pg.wait_for_timeout(200)
     assert pg.evaluate("document.querySelectorAll('#rosAll tbody tr[data-rall]').length") == 2, '방학집중형만'
     pg.evaluate("()=>document.querySelector('[data-pfb=vac]').click()")
@@ -36,10 +36,10 @@ try:
     pg.wait_for_timeout(700)
     print('확인 창:', dlg[-1].replace('\n', ' / ')); assert '기안 2곳' in dlg[-1] and '소외지역형' in dlg[-1]
     s = pg.evaluate("[wsets.list.filter(w=>w.id[0]==='t').map(w=>w.work.roster.find(r=>r.name==='홍길동').tel), poolPeople().find(p=>p.name==='홍길동').biz, poolPeople().find(p=>p.name==='홍길동').diff]")
-    print('반영:', s); assert s == [['010-5555-5555', '010-5555-5555'], ['nb', 'vac', 'rural'], []]
+    print('반영:', s); assert s == [['010-5555-5555', '010-5555-5555'], ['vac', 'rural', 'nb'], []]
     # 다시 열어도 남음(IndexedDB)
     pg.wait_for_timeout(1800); pg.reload(); pg.wait_for_timeout(2500)
-    s = pg.evaluate("(poolPeople().find(p=>p.name==='홍길동')||{}).biz"); print('다시 열기:', s); assert s == ['nb', 'vac', 'rural']
+    s = pg.evaluate("(poolPeople().find(p=>p.name==='홍길동')||{}).biz"); print('다시 열기:', s); assert s == ['vac', 'rural', 'nb']
     # 가져오기 목록에 공용 명단 사람이 들어감(다른 사업 강사)
     pg.evaluate("()=>setBiz('nb')"); pg.wait_for_timeout(300)
     s = pg.evaluate("rosPeople().then(P => P.map(p => p.name))"); print('가져오기 목록(1권역):', s); assert '이시험' in s

@@ -89,8 +89,14 @@ function bizNorm(list) {
     return { ...base, ...x, ways: { ...base.ways, ...(x.ways || {}) } };
   });
   ['nb', 'aisw'].forEach(k => out.some(x => x.key === k) || out.push({ ...BIZ_BASE[k] })); // 기본 두 사업은 지울 수 없음
-  return out.sort((a, b) => (a.order || 0) - (b.order || 0));
+  return out.sort(bizCmp);
 }
+// 목록 순서는 언제나 가나다순: 묶음 → 이름(한글 다음 영문). 사업 구분 줄 · 사업 관리 목록 · 복사할 사업이 모두 이 순서
+const bizKo = (a, b) => String(a || '').localeCompare(String(b || ''), 'ko');
+function bizCmp(a, b) {
+  return bizKo(a.group, b.group) || bizKo(a.name, b.name);
+}
+const bizGroups = () => [...new Set(BIZ.map(x => x.group || '').filter(Boolean))].sort(bizKo); // 지금 있는 묶음(사업이 없는 묶음은 저절로 빠짐)
 // 담당자도 고치는 칸(자기 사업만) — 사업마다 따로 저장(IndexedDB 'bizOv', 동기화 19b 'bz|사업' = 그 사업 담당자가 씀)
 // 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 수업 자료 모양 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
 const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'appFmt', 'boss', 'payClass', 'ways', 'ins', 'mark', 'unit'];
@@ -110,7 +116,7 @@ function bizApplyOv(list) {
   });
 }
 let BIZ = bizApplyOv(BIZ_LIST);
-const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ[0];
+const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ.find(x => x.key === 'nb') || BIZ[0];
 /* 수업 자료 모양(사업 설정 kind): 수업 자료를 무엇으로 부르고 어떤 칸을 쓰는가
    - class 학교 수업: 주강사 · 학교명 · 프로그램 + 보조강사 칸, 내역 검토에 보험료 집계 · 취득신고
    - train 연수 · 강의: 강사 · 장소 · 연수 프로그램명, 보조강사 칸 없음, 보험 공제 없음(내역 검토는 인적사항 · 출강 내역만), 기본 단가는 사업 설정(unit)

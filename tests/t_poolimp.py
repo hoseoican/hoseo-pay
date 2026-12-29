@@ -36,7 +36,7 @@ try:
     pg.click('#piOk'); pg.wait_for_timeout(800)
     print('확인 창:', dlg[-1].replace('\n', ' / ')); assert '방학집중형' in dlg[-1] and '새로 추가 1명' in dlg[-1]
     P = pg.evaluate("Object.fromEntries(poolPeople().map(p => [p.name, [p.biz, p.best.tel]]))"); print('명단:', P)
-    assert P['박신규'] == [['vac'], '010-4444-4444'] and P['김가상'] == [['nb', 'vac'], '010-2222-2222'] and P['최같음'][0] == ['nb', 'vac'] and P['이시험'][1] == '010-8888-3333'
+    assert P['박신규'] == [['vac'], '010-4444-4444'] and P['김가상'] == [['vac', 'nb'], '010-2222-2222'] and P['최같음'][0] == ['vac', 'nb'] and P['이시험'][1] == '010-8888-3333'
     # 화면: 내 사업 / 전체 · 다시 열어도 남음
     assert pg.evaluate("document.querySelectorAll('#rosAll tbody tr[data-rall]').length") == 4
     pg.wait_for_timeout(1500); pg.reload(); pg.wait_for_timeout(2500)
