@@ -189,7 +189,7 @@ function dbsLabel(key, o) {
   if (kind === 'ht')
     return (
       '처리 현황 설정(' +
-      ({ budget: '예산', period: '운영 기간', alias: '기안 이름', rowMove: '줄 옮김' }[key.split('|')[1]] || key.split('|')[1]) +
+      ({ budget: '예산', period: '운영 기간', alias: '기안 이름', rowMove: '줄 옮김', payDays: '지출일' }[key.split('|')[1]] || key.split('|')[1]) +
       ')'
     );
   return key === 'tp|pay' ? '대량청구 양식' : '한글 양식';

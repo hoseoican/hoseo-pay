@@ -157,7 +157,8 @@ const lesTot = les =>
   }, 0);
 // 그 달 작업 상자의 지출 처리 줄: 지출일자 + [지출 처리] / [지출 취소]. 처리 현황에 반영 전이면 [반영하고 지출 처리]
 function tlPayRow(k, les, sp, tot, syncBtn = '') {
-  const di = `<label>지출일자 <input type="date" id="tlPayD" value="${eAttr(TL.payDate[k] || bkDay())}"></label>`;
+  const cur = TL.payDate[k] || pdayDef(),
+    di = `<span class="tl-pd">지출일자 ${pdayPick(`<input type="date" id="tlPayD" aria-label="지출일자 직접 고르기" value="${eAttr(cur)}">`, cur)}</span>`;
   if (sp) {
     const rs = sp.rows || [],
       un = rs.filter(r => !rowPaid(sp, r)),

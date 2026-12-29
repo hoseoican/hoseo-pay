@@ -63,7 +63,7 @@ $('paper').addEventListener('change', async e => {
     specPaySync(sp);
     const pl0 = rowPlan(sp, r);
     r.paid = t.checked;
-    r.payDate = t.checked ? pl0 || STAT.payDate[gk] || bkDay() : '';
+    r.payDate = t.checked ? pl0 || STAT.payDate[gk] || pdayDef() : '';
     specPaySync(sp);
     await histSave();
     render();
@@ -201,7 +201,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     const un = sp.rows.filter(r => !rowPaid(sp, r));
     if (t.dataset.planall !== undefined) {
       const pl = specPlan(sp),
-        d = STAT.payDate[gk] || (pl && pl.d) || bkDay();
+        d = STAT.payDate[gk] || (pl && pl.d) || pdayDef();
       if (!confirm(`${gianLabel(gk)}: 미지출 ${un.length}명의 지출 예정일을 ${dText(d)}(으)로 지정할까요?\n(지출 처리는 하지 않습니다)`)) return;
       busyBtn(t);
       un.forEach(r => {
@@ -261,7 +261,7 @@ onPaper('click', 'button,[data-open],[data-sm],[data-kpi]', 'stat', async t => {
     specPaySync(sp);
     if (t.dataset.payall !== undefined) {
       const pl = specPlan(sp),
-        d = STAT.payDate[gk] || (pl && pl.d) || bkDay(),
+        d = STAT.payDate[gk] || (pl && pl.d) || pdayDef(),
         n = sp.rows.filter(r => !r.paid).length;
       if (!confirm(`${gianLabel(gk)}: 미지출 ${n}명을 ${dText(d)} 지출로 표시할까요?`)) return;
       busyBtn(t);

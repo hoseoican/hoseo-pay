@@ -1,0 +1,47 @@
+"""지출일 등록(20d): 공지된 지출일을 등록 → 지출일자를 단추로 고름(처리 현황 기안별 명세 · 자료 등록의 지출 처리 줄).
+가장 가까운 지출일이 처음 값, 단추를 누르면 그 날짜로 지출 처리, 등록하지 않은 날짜는 달력 칸으로, 지우기는 확인 창. 가짜 자료"""
+import sys, os, datetime; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from serve import start, route, target, OUT
+from playwright.sync_api import sync_playwright
+T = datetime.date.today(); D = lambda n: (T + datetime.timedelta(days=n)).isoformat()
+CH = "[...document.querySelectorAll('#paper .pday')].map(b=>[[...b.querySelectorAll('[data-pday]')].map(c=>c.dataset.pday+(c.classList.contains('on')?'*':'')), b.querySelector('input[type=date]').value, !!b.querySelector('.pd-none')])"
+ADD = "(v)=>{ $('pdNew').value = v; $('pdAdd').click(); }"
+srv = start(target(), 8830)
+try:
+  with sync_playwright() as p:
+    b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1500, 'height': 1000}, locale='ko-KR'); route(ctx); pg = ctx.new_page(); errs = []; dl = []
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: (dl.append(d.message), d.accept()))
+    pg.goto('http://localhost:8830/index.html'); pg.wait_for_timeout(1500)
+    pg.evaluate("""async()=>{ const H=await histLoad(); const row=(name,amt)=>({name,amt,jumin:'9001011234567',it:0,lt:0,ins1:0,ins2:0,ded:0,net:amt,paid:false,payDate:''});
+      H.groups[histKey('nb','lec','2026-12')]={files:[],specs:{'가짜 기안':{rows:[row('홍길동',100000),row('김철수',50000)],at:Date.now()}}};
+      await histSave(); setMode('stat'); STAT.ym='2026-12'; STAT.openG.add('가짜 기안'); render(); }"""); pg.wait_for_timeout(900)
+    c = pg.evaluate(CH); print('등록 전:', c); assert c == [[[], T.isoformat(), True]], c
+    # 등록 창: 지난 날 하나 + 다가오는 날 넷, 같은 날은 두 번 안 들어감
+    pg.click('#paper [data-pdayset]'); pg.wait_for_timeout(300)
+    for n in [-3, 9, 2, 16, 30, 9]: pg.evaluate(ADD, D(n))
+    assert '이미 있습니다' in pg.inner_text('#pdErr') and pg.locator('#pdBody .pd-d').count() == 5 and pg.locator('#pdBody .pd-d.past').count() == 1
+    pg.click('#tmOk'); pg.wait_for_timeout(700)
+    c = pg.evaluate(CH); print('등록 뒤:', c, '|', pg.inner_text('#msg')[:30])
+    assert c == [[[D(2) + '*', D(9), D(16)], D(2), False]] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(9), D(16), D(30)]
+    assert 'ht|payDays' in pg.evaluate("(async()=>[...(await dbsLocal()).keys()])()")       # 다른 PC로 동기화되는 단위
+    # 단추로 고르면 그 날짜가 기억되고, 그 날짜로 지출 예정일이 들어감
+    pg.click(f'#paper [data-pday="{D(9)}"]'); pg.wait_for_timeout(200)
+    c = pg.evaluate(CH); assert c[0][0] == [D(2), D(9) + '*', D(16)] and c[0][1] == D(9) and pg.evaluate("STAT.payDate['가짜 기안']") == D(9), c
+    pg.click('#paper [data-planall]'); pg.wait_for_timeout(800)
+    r = pg.evaluate("(async()=>(await histLoad()).groups[histKey('nb','lec','2026-12')].specs['가짜 기안'].rows.map(r=>[r.paid, r.payDate]))()"); print('예정일 넣기:', r); assert r == [[False, D(9)], [False, D(9)]]
+    # 달력 칸으로 등록하지 않은 날짜도 넣을 수 있음(단추는 눌린 것이 없어짐)
+    pg.fill('#paper .pday input[type=date]', D(5)); pg.dispatch_event('#paper .pday input[type=date]', 'change'); pg.wait_for_timeout(200)
+    c = pg.evaluate(CH); assert c[0][0] == [D(2), D(9), D(16)] and c[0][1] == D(5), c
+    pg.screenshot(path=os.path.join(OUT, 'paydays_stat.png'))
+    # 자료 등록의 지출 처리 줄에도 같은 단추
+    pg.evaluate("""async()=>{ setMode('edit'); await new Promise(r=>setTimeout(r,300)); work.ym='2026-12'; work.roster=[{name:'홍길동',jumin:'9001011234567',bank:'국민',acct:'1'}];
+      work.lessons['2026-12']=[{name:'홍길동',school:'가상초등학교',program:'가나다',dates:'7',time:'14:00~15:00',amt:'',per:'',sName:'',sDates:'',sTime:'',sAmt:''}]; saveWork(); render(); }"""); pg.wait_for_timeout(700)
+    t = pg.evaluate("(()=>{ const i = $('tlPayD'); return i ? [[...i.closest('.pday').querySelectorAll('[data-pday]')].map(c=>c.dataset.pday+(c.classList.contains('on')?'*':'')), i.value] : null; })()"); print('자료 등록 줄:', t)
+    assert t == [[D(2) + '*', D(9), D(16)], D(2)], t
+    pg.click(f'#paper .pday [data-pday="{D(16)}"]'); pg.wait_for_timeout(200); assert pg.evaluate("[$('tlPayD').value, TL.payDate['2026-12']]") == [D(16), D(16)]
+    # 지우기: 저장할 때 확인 창, 이미 넣은 예정일은 그대로
+    pg.click('#paper [data-pdayset]'); pg.wait_for_timeout(300); pg.click(f'#pdBody [data-pdrm="{D(9)}"]'); dl.clear(); pg.click('#tmOk'); pg.wait_for_timeout(700)
+    assert dl and '지출일 1개를 지웁니다' in dl[0] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(16), D(30)]
+    pg.reload(); pg.wait_for_timeout(1800); assert pg.evaluate("(async()=>(await histLoad()).payDays)()") == [D(-3), D(2), D(16), D(30)]
+    print('errors', errs); assert not errs; b.close()
+finally: srv.kill()
