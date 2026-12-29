@@ -81,7 +81,16 @@ try:
         pg.click('.tour-pop [data-tour="next"]'); pg.wait_for_timeout(350)
     print('  짚은 곳:', seen); assert seen[0] == '사업 고르기' and '다음 단계 띠' in seen and not pg.evaluate("TOUR.on") and pg.evaluate("[lsGet('hp_tour'), $('app').inert, !!document.getElementById('tour')]") == ['1', False, False]
     pg.evaluate("tourStart()"); pg.wait_for_timeout(200); assert not pg.evaluate("TOUR.on"), '한 번 본 뒤에는 저절로 안 뜸'
-    pg.click('#tourBtn'); pg.wait_for_timeout(300); assert pg.evaluate("TOUR.on"); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); assert not pg.evaluate("TOUR.on") and not pg.evaluate("$('app').inert")
+    # 사용 방법 창(23c): 매뉴얼 보기 · 내려받기(늘 같은 주소 + 판 표시) → [따라 하기 시작]
+    pg.click('#tourBtn'); pg.wait_for_timeout(300)
+    m = pg.evaluate("[...document.querySelectorAll('#tmDlg .mn-list a')].map(a => [a.dataset.man || 'dl:' + a.dataset.mandl, new URL(a.href).pathname + new URL(a.href).search, a.target, a.download])"); print('매뉴얼 줄:', m)
+    v = pg.evaluate("MANUAL.v"); assert not pg.evaluate("TOUR.on") and pg.evaluate("$('tmDlg').open")
+    assert m == [['short', f'/manual/manual-short.pdf?v={v}', '_blank', ''], ['dl:short', f'/manual/manual-short.pdf?v={v}', '', f'강사료 시스템 사용자 매뉴얼 V{v} (짧은 판).pdf'],
+                 ['full', f'/manual/manual-full.pdf?v={v}', '_blank', ''], ['dl:full', f'/manual/manual-full.pdf?v={v}', '', f'강사료 시스템 사용자 매뉴얼 V{v} (전체판).pdf']], m
+    assert pg.evaluate("MANUAL.app") in pg.inner_text('#mnH1') and pg.evaluate("[...document.querySelectorAll('#gateMan a')].map(a => a.dataset.man)") == ['short', 'full']
+    for k in ('short', 'full'):      # 저장소의 매뉴얼 파일이 실제로 있고 PDF인가
+        f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'manual', f'manual-{k}.pdf'); assert open(f, 'rb').read(5) == b'%PDF-', f
+    pg.click('#mnTour'); pg.wait_for_timeout(300); assert pg.evaluate("TOUR.on") and not pg.evaluate("$('tmDlg').open"); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); assert not pg.evaluate("TOUR.on") and not pg.evaluate("$('app').inert")
     pg.evaluate("lsDel('hp_tour'); tourStart()"); pg.wait_for_timeout(300); pg.click('.tour-pop [data-tour="skip"]'); pg.wait_for_timeout(200)
     print('[건너뛰기] 뒤:', pg.evaluate("[TOUR.on, lsGet('hp_tour')]")); assert pg.evaluate("[TOUR.on, lsGet('hp_tour')]") == [False, '1']
     assert pg.evaluate("typeof ACC_ACT.tour") == 'function' and pg.locator('#accMenu [data-acc="tour"]').inner_text() == '사용 방법'

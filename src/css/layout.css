@@ -510,3 +510,30 @@ dialog.pddlg .pd-d button { background: none; border: 0; box-shadow: none; color
 dialog.pddlg .pd-empty { font-size: 13.5px; color: #6B5F60; margin: 0; }
 dialog.pddlg .pr-row { display: flex; align-items: center; gap: 8px; }
 dialog.pddlg .td-sub { word-break: keep-all; }
+
+/* ---------- 사용 방법 창 (23c): 사용자 매뉴얼 보기 · 내려받기 + 화면 따라 하기 ---------- */
+dialog.mndlg { width: min(500px, 94vw); }
+dialog.mndlg section + section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hs-100); }
+dialog.mndlg h4 { margin: 0 0 10px; font-size: 14.5px; color: var(--hs-dd); }
+dialog.mndlg h4 small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mute); }
+dialog.mndlg .mn-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+dialog.mndlg .mn-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--hs-100); border-radius: 10px; background: #fff; }
+dialog.mndlg section > .mn-row { margin-bottom: 4px; }
+dialog.mndlg .mn-t { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; }
+dialog.mndlg .mn-t small { font-size: 12.5px; color: var(--mute); word-break: keep-all; }
+dialog.mndlg .mn-a, dialog.mndlg #mnTour { flex-shrink: 0; white-space: nowrap; }
+dialog.mndlg .mn-a { display: inline-block; padding: 7px 13px; border: 1px solid var(--hs-200); border-radius: 6px; background: #fff; color: var(--hs); font-size: 13.5px; font-weight: 600; text-decoration: none; touch-action: manipulation; transition: background .15s, transform .05s; }
+dialog.mndlg .mn-a.go { background: var(--hs); border-color: var(--hs); color: #fff; }
+dialog.mndlg .mn-a:active { transform: translateY(1px); }
+dialog.mndlg .mn-a:focus-visible { outline: 3px solid rgba(137,23,26,.35); outline-offset: 2px; }
+dialog.mndlg #tmDlg .td-sub, dialog.mndlg .td-sub { margin: 0; word-break: keep-all; }
+dialog.mndlg .tm-act { margin-top: 16px; }
+@media (hover: hover) and (pointer: fine) {
+  dialog.mndlg .mn-a:hover { background: var(--hs-50); border-color: var(--hs); }
+  dialog.mndlg .mn-a.go:hover { background: var(--hs-d); }
+}
+@media (max-width: 420px) { dialog.mndlg .mn-row { flex-wrap: wrap; } dialog.mndlg .mn-t { flex-basis: 100%; } }
+.gate-man { margin: 14px 0 0; font-size: 12.5px; color: #3B3132; text-align: center; }
+.gate-man small { color: #6B5F60; }
+.gate-man a { margin: 0 2px; color: var(--hs-d); font-weight: 700; }
+.gate-man a:focus-visible { outline: 3px solid rgba(137,23,26,.35); outline-offset: 2px; border-radius: 3px; }

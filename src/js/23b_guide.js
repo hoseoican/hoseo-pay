@@ -348,7 +348,6 @@ document.addEventListener('keydown', e => {
 });
 addEventListener('resize', () => TOUR.on && tourPlace());
 addEventListener('scroll', () => TOUR.on && tourPlace(), true);
-$('tourBtn').addEventListener('click', () => tourStart(true));
 
 /* ---------- 뜨는 칸(details.pop: 통합 엑셀 시트 고르기 · 표 제목/날인란): 바깥을 누르거나 Esc를 누르면 닫힘 ---------- */
 document.addEventListener('click', e => {
