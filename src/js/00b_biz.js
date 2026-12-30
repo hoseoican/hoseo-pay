@@ -139,13 +139,29 @@ const bizCfg = (b = biz) => BIZ.find(x => x.key === b) || BIZ.find(x => x.key ==
    낱말은 이 두 벌만 씁니다 — 「월별 수업 일수」 시트를 머리글로 찾는 곳(01 findDaysHeader · 11 가져오기 · 15 · 18 · 22b)이 lesHead · lesIdx로 두 벌을 모두 알아봄 */
 const LES_KIND = {
   class: { label: '학교 수업', main: '주강사', place: '학교명', prog: '프로그램', sub: true },
-  train: { label: '연수 · 강의', main: '강사', place: '장소', prog: '연수 프로그램명', sub: false, unit: 100000 }
+  train: {
+    label: '연수 · 강의',
+    main: '강사',
+    place: '장소',
+    prog: '연수 프로그램명',
+    sub: false,
+    unit: 100000,
+    line: '{학년도}년도 앵커늘봄학교 {학기} 프로그램 강사연수'
+  }
 };
 const lesKind = (b = biz) => (LES_KIND[bizCfg(b).kind] ? bizCfg(b).kind : 'class');
 const lesW = (b = biz) => LES_KIND[lesKind(b)];
 const isTrain = (b = biz) => lesKind(b) === 'train';
-// 연수 · 강의 사업의 개인별 한글 지급신청서 「내용」 첫 줄(사업 설정 hwpLine) — 적어 두면 양식 문구(「… 주강사 업무」) 대신 이 문구 + 줄마다 「- 연수 프로그램명」
-const trainLine = (b = biz) => (isTrain(b) ? String(bizCfg(b).hwpLine || '').trim() : '');
+// 연수 · 강의 사업의 개인별 한글 지급신청서 「내용」 첫 줄(사업 설정 hwpLine) — 양식 문구(「… 주강사 업무」) 대신 이 문구 + 줄마다 「- 연수 프로그램명」
+// 문구는 사업 설정에 적은 것, 비우면 기본 문구(LES_KIND.train.line). {학년도} · {학기}는 귀속 연월로 채움: 3~8월 = 1학기, 9~2월 = 2학기(1 · 2월은 앞 학년도)
+const termOf = (y, m) => ({ year: +m >= 1 && +m <= 2 ? +y - 1 : +y, term: +m >= 3 && +m <= 8 ? '1학기' : '2학기' });
+function trainLine(b = biz, y, m) {
+  if (!isTrain(b)) return '';
+  const t = String(bizCfg(b).hwpLine || '').trim() || LES_KIND.train.line;
+  if (!+y || !+m) return t;
+  const o = termOf(y, m);
+  return t.replace(/\{학년도\}/g, o.year).replace(/\{학기\}/g, o.term);
+}
 const trainUnit = (b = biz) => +String(bizCfg(b).unit ?? '').replace(/[^\d]/g, '') || LES_KIND.train.unit; // 연수 · 강의 기본 단가
 // 머리글 칸 c가 그 뜻(main 강사 · place 장소 · prog 프로그램)인가 — 두 벌 가운데 어느 낱말이든
 const lesHead = (c, f) => Object.values(LES_KIND).some(w => w[f] === String(c ?? '').trim());

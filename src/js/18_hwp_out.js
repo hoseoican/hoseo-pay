@@ -218,7 +218,7 @@ function hwFillSection(xml, v) {
       continue;
     }
     if (k === 'content' && !v.isFee && !v.asIs && v.contentLine) {
-      // 연수 · 강의 사업에 적어 둔 내용 문구(trainLine): 첫 줄 문구 + 맡은 프로그램을 한 줄씩
+      // 연수 · 강의 사업의 내용 문구(trainLine — 학년도 · 학기는 귀속 연월로): 첫 줄 문구 + 맡은 프로그램을 한 줄씩
       hwSetCell(tcs[i + 1], head + [v.contentLine, ...(v.programList || []).map(x => '- ' + x)].join('\n'));
       done.add(k);
       filled.push(lab);
@@ -603,7 +603,7 @@ function hwOutValues(p) {
     role: p.roleLabel || '',
     program: p.programs || '',
     programList: p.programList || [],
-    contentLine: trainLine(),
+    contentLine: trainLine(biz, $('appYear').value.trim(), $('appMonth').value.trim()),
     roleLines: p.roleLines || null,
     isFee: (p.kindLabel || '강사료') !== '강사료',
     // 지급신청서가 주 자료인 사업(AISW): 등록한 신청서 자료는 내용 칸을 신청서에 적힌 그대로(asIs), 수기 입력·엑셀은 양식 문구의 사업 이름을 사업 설정표의 말로(bizTag)

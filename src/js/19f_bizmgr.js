@@ -79,6 +79,7 @@ function bmKindSync() {
     ins = $('bm_ins');
   $('bmUnitRow').hidden = $('bmLineRow').hidden = $('bmKindNote').hidden = !tr;
   $('bm_unit').placeholder = '비우면 ' + LES_KIND.train.unit.toLocaleString('ko-KR');
+  $('bm_hwpLine').placeholder = LES_KIND.train.line;
   if (tr && !ins.disabled) BM.insWas = ins.checked; // 잠그기 전 값 — 학교 수업으로 되돌리면 돌려놓음
   if (!tr && ins.disabled) ins.checked = !!BM.insWas;
   if (tr) ins.checked = false;
