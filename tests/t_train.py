@@ -141,6 +141,16 @@ try:
     assert pg.evaluate(f"[bizCfg('{k}').ins, trainUnit('{k}')]") == [False, 20000]
     pg.reload(); pg.wait_for_timeout(1800)
     s = pg.evaluate(f"[biz === '{k}', bizCfg('{k}').kind, bizCfg('{k}').ins, trainUnit('{k}'), $('allIns').checked, $('allAcq').checked]"); print('다시 열기:', s); assert s == [True, 'train', False, 20000, False, False], s
+    # 개인별 신청서 내용 문구(사업 설정 hwpLine): 연수 · 강의 사업에서만 칸이 보이고, 적어 두면 한글 신청서 「내용」 = 문구 + 「- 프로그램명」 줄
+    LINE = '2026년도 가상 프로그램 강사연수'
+    pg.evaluate(f"()=>{{ bmOpen(); bmPick('{k}'); }}"); assert not pg.evaluate("$('bmLineRow').hidden") and pg.evaluate("trainLine()") == ''
+    pg.fill('#bm_hwpLine', '  ' + LINE + ' '); pg.evaluate("()=>$('bmSave').click()"); pg.wait_for_timeout(700)
+    pg.evaluate("()=>{ bmPick('nb'); }"); assert pg.evaluate("$('bmLineRow').hidden"); pg.evaluate("()=>$('bmDlg').close()")
+    assert pg.evaluate(f"[trainLine(), trainLine('nb'), bizCfg('{k}').hwpLine]") == [LINE, '', LINE]
+    pg.evaluate(MODE('edit')); pg.wait_for_timeout(500); pg.evaluate("()=>applyInternal()"); pg.wait_for_timeout(300); pg.evaluate(MODE('app')); pg.wait_for_timeout(900)
+    v = pg.evaluate("(()=>{ const R = hwOutRows(); return R ? R.rows.map(p => { const v = hwOutValues(p); return [v.contentLine, v.programList.length > 0, v.programList.join('|') === p.programList.join('|')]; }) : null; })()"); print('신청서 값:', str(v)[:200])
+    assert v and all(x == [LINE, True, True] for x in v), v
+    pg.reload(); pg.wait_for_timeout(1800); assert pg.evaluate("trainLine()") == LINE
     print('확인 창:', len(dlg), '개'); print('errors', errs); assert not errs
     b.close()
 finally: srv.kill()

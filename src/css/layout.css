@@ -499,8 +499,8 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
 .pday input[type=date] { padding: 4px 6px; font-size: 12.5px; }
 .pday .st-lnk { background: none; border: 0; box-shadow: none; color: var(--hs); padding: 2px 4px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .tl-pd { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-dialog.pddlg { width: min(520px, 94vw); }
-dialog.pddlg .pd-body { margin: 14px 0 4px; max-height: 46vh; overflow: auto; overscroll-behavior: contain; display: grid; gap: 8px; }
+dialog.pddlg { width: min(440px, 94vw); }
+dialog.pddlg .pd-body { margin: 8px 0 4px; max-height: 22vh; overflow: auto; overscroll-behavior: contain; display: grid; gap: 8px; }
 dialog.pddlg .pd-m { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: start; font-size: 13.5px; }
 dialog.pddlg .pd-m b { padding-top: 5px; font-variant-numeric: tabular-nums; }
 dialog.pddlg .pd-days { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -508,7 +508,22 @@ dialog.pddlg .pd-d { display: inline-flex; align-items: center; gap: 2px; paddin
 dialog.pddlg .pd-d.past { background: #F4F1F1; border-color: #E2DADA; color: #6B5F60; }
 dialog.pddlg .pd-d button { background: none; border: 0; box-shadow: none; color: inherit; padding: 0 7px; font-size: 16px; line-height: 1.4; cursor: pointer; border-radius: 50%; }
 dialog.pddlg .pd-empty { font-size: 13.5px; color: #6B5F60; margin: 0; }
-dialog.pddlg .pr-row { display: flex; align-items: center; gap: 8px; }
+dialog.pddlg .pd-cal { margin-top: 12px; padding: 12px; border: 1px solid var(--hs-100); border-radius: 12px; background: #fff; }
+dialog.pddlg .pd-calh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+dialog.pddlg .pd-calh b { font-size: 15px; font-variant-numeric: tabular-nums; }
+dialog.pddlg .pd-calh button { min-width: 38px; font-size: 17px; line-height: 1; }
+dialog.pddlg .pd-wk, dialog.pddlg .pd-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+dialog.pddlg .pd-wk { margin-bottom: 4px; font-size: 12.5px; color: #6B5F60; }
+dialog.pddlg .pd-day { height: 38px; padding: 0; border: 1px solid transparent; border-radius: 9px; background: none; box-shadow: none; color: #2A2223; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; transition: background .12s, transform .05s; }
+dialog.pddlg .pd-day.sun { color: #B42318; } dialog.pddlg .pd-day.sat { color: #1D4E89; }
+dialog.pddlg .pd-day.past { color: #7A6E6F; }
+dialog.pddlg .pd-day.today { border-color: var(--hs-200); font-weight: 700; }
+dialog.pddlg .pd-day.on, dialog.pddlg .pd-day.on.past { background: var(--hs); border-color: var(--hs); color: #fff; font-weight: 700; }
+dialog.pddlg .pd-day:active { transform: scale(.96); }
+dialog.pddlg .pd-day:focus-visible { outline: 3px solid rgba(137,23,26,.4); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { dialog.pddlg .pd-day:not(.on):hover { background: var(--hs-50); } dialog.pddlg .pd-day.on:hover { background: var(--hs-d); } }
+dialog.pddlg .pd-h4 { margin: 16px 0 0; font-size: 13.5px; color: var(--hs-dd); }
+dialog.pddlg .pd-h4 small { margin-left: 4px; font-weight: 500; color: #6B5F60; }
 dialog.pddlg .td-sub { word-break: keep-all; }
 
 /* ---------- 사용 방법 창 (23c): 사용자 매뉴얼 보기 · 내려받기 + 화면 따라 하기 ---------- */
@@ -538,3 +553,4 @@ dialog.mndlg .tm-act { margin-top: 16px; }
 .gate-man a { margin: 0 2px; color: var(--hs-d); font-weight: 700; }
 .gate-man a:focus-visible { outline: 3px solid rgba(137,23,26,.35); outline-offset: 2px; border-radius: 3px; }
 .st-pdset small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mute); }
+.bm-linenote { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.5; color: var(--mute); word-break: keep-all; }

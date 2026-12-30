@@ -5,7 +5,10 @@ from serve import start, route, target, OUT
 from playwright.sync_api import sync_playwright
 T = datetime.date.today(); D = lambda n: (T + datetime.timedelta(days=n)).isoformat()
 CH = "[...document.querySelectorAll('#paper .pday')].map(b=>[[...b.querySelectorAll('[data-pday]')].map(c=>c.dataset.pday+(c.classList.contains('on')?'*':'')), b.querySelector('input[type=date]').value, !!b.querySelector('.pd-none')])"
-ADD = "(v)=>{ $('pdNew').value = v; $('pdAdd').click(); }"
+# 등록 창의 달력: 그 날짜가 있는 달로 넘겨 가며 날짜 단추를 누름(누르면 넣고 다시 누르면 빠짐)
+ADD = """(v)=>{ const d = $('tmDlg'), ymOf = () => { const m = d.querySelector('#pdYm').textContent.match(/(\\d+)년 (\\d+)월/); return m[1] + '-' + String(m[2]).padStart(2, '0'); };
+  for (let i = 0; i < 30 && ymOf() !== v.slice(0, 7); i++) d.querySelector(ymOf() < v.slice(0, 7) ? '#pdNext' : '#pdPrev').click();
+  d.querySelector('#pdGrid [data-day="' + v + '"]').click(); }"""
 srv = start(target(), 8830)
 try:
   with sync_playwright() as p:
@@ -18,8 +21,11 @@ try:
     c = pg.evaluate(CH); print('등록 전:', c); assert c == [[[], T.isoformat(), True]], c
     # 등록 창: 지난 날 하나 + 다가오는 날 넷, 같은 날은 두 번 안 들어감
     pg.click('#paper [data-pdayset]'); pg.wait_for_timeout(300)
-    for n in [-3, 9, 2, 16, 30, 9]: pg.evaluate(ADD, D(n))
-    assert '이미 있습니다' in pg.inner_text('#pdErr') and pg.locator('#pdBody .pd-d').count() == 5 and pg.locator('#pdBody .pd-d.past').count() == 1
+    for n in [-3, 9, 2, 16, 30, 40, 40]: pg.evaluate(ADD, D(n))      # 한 번 열어 여러 날을 고름, 같은 날을 다시 누르면 빠짐(40)
+    assert pg.locator('#pdBody .pd-d').count() == 5 and pg.locator('#pdBody .pd-d.past').count() == 1 and pg.inner_text('#pdCnt') == '5개'
+    pg.evaluate(ADD, D(9)); pg.evaluate(ADD, D(9))                    # 뺐다가 다시 넣어도 같음
+    assert pg.evaluate('''(day)=>[...$('tmDlg').querySelectorAll('#pdGrid .on')].every(b => b.getAttribute('aria-pressed') === 'true') && !!$('tmDlg').querySelector(`#pdGrid .on[data-day="${day}"]`)''', D(9))
+    pg.focus(f'#pdGrid [data-day="{D(9)}"]'); pg.keyboard.press('ArrowRight'); assert pg.evaluate("document.activeElement.dataset.day") == D(10)   # 화살표 키
     pg.click('#tmOk'); pg.wait_for_timeout(700)
     c = pg.evaluate(CH); print('등록 뒤:', c, '|', pg.inner_text('#msg')[:30])
     assert pg.locator('#paper [data-pdayset]').count() == 1 and pg.locator('#paper .st-tl [data-pdayset]').count() == 1 and '다음' in pg.inner_text('#paper [data-pdayset]')

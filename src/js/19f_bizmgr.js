@@ -46,6 +46,7 @@ function bmFormFill(d) {
   $('bm_logo').value = d.logo || 'nb';
   $('bm_kind').value = LES_KIND[d.kind] ? d.kind : 'class';
   $('bm_unit').value = +d.unit ? Number(d.unit).toLocaleString('ko-KR') : '';
+  $('bm_hwpLine').value = d.hwpLine || '';
   $('bmOnBtn').textContent = d.on ? '사업 종료' : '다시 진행';
   $('bmOnBtn').hidden = !!d._new || !bmAdmin();
   BM_ADMIN_ONLY.forEach(id => ($(id).disabled = !bmAdmin()));
@@ -76,7 +77,7 @@ const bmGroupVal = () => ($('bm_group').value === BM_NEWG ? $('bm_groupNew').val
 function bmKindSync() {
   const tr = $('bm_kind').value === 'train',
     ins = $('bm_ins');
-  $('bmUnitRow').hidden = $('bmKindNote').hidden = !tr;
+  $('bmUnitRow').hidden = $('bmLineRow').hidden = $('bmKindNote').hidden = !tr;
   $('bm_unit').placeholder = '비우면 ' + LES_KIND.train.unit.toLocaleString('ko-KR');
   if (tr && !ins.disabled) BM.insWas = ins.checked; // 잠그기 전 값 — 학교 수업으로 되돌리면 돌려놓음
   if (!tr && ins.disabled) ins.checked = !!BM.insWas;
@@ -94,6 +95,7 @@ function bmFormRead() {
   d.logo = $('bm_logo').value;
   d.kind = $('bm_kind').value;
   d.unit = $('bm_unit').value.replace(/[^\d]/g, '');
+  d.hwpLine = $('bm_hwpLine').value.trim();
   if (d.kind === 'train') d.ins = false; // 연수 · 강의 모양은 보험 공제를 하지 않음
   return d;
 }
@@ -324,6 +326,7 @@ const bmBlank = () => ({
   ins: true,
   kind: 'class',
   unit: '',
+  hwpLine: '',
   mark: 'O',
   hwpTag: '',
   logo: 'nb'

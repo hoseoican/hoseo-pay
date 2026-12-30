@@ -99,7 +99,23 @@ function bizCmp(a, b) {
 const bizGroups = () => [...new Set(BIZ.map(x => x.group || '').filter(Boolean))].sort(bizKo); // 지금 있는 묶음(사업이 없는 묶음은 저절로 빠짐)
 // 담당자도 고치는 칸(자기 사업만) — 사업마다 따로 저장(IndexedDB 'bizOv', 동기화 19b 'bz|사업' = 그 사업 담당자가 씀)
 // 나머지(묶음 · 이름 · 정식 명칭 · 로고 · 수업 자료 모양 · 추가 · 종료 · 순서)는 관리자만 → 'bz|list'
-const BIZ_MINE = ['word', 'appLec', 'appFee', 'payFmt', 'payFeeFmt', 'acqHead', 'org', 'appFmt', 'boss', 'payClass', 'ways', 'ins', 'mark', 'unit'];
+const BIZ_MINE = [
+  'word',
+  'appLec',
+  'appFee',
+  'payFmt',
+  'payFeeFmt',
+  'acqHead',
+  'org',
+  'appFmt',
+  'boss',
+  'payClass',
+  'ways',
+  'ins',
+  'mark',
+  'unit',
+  'hwpLine'
+];
 let BIZ_LIST = bizNorm(lsJson('bizListC')),
   BIZ_OV = lsJson('bizOvC') || {};
 function bizApplyOv(list) {
@@ -128,6 +144,8 @@ const LES_KIND = {
 const lesKind = (b = biz) => (LES_KIND[bizCfg(b).kind] ? bizCfg(b).kind : 'class');
 const lesW = (b = biz) => LES_KIND[lesKind(b)];
 const isTrain = (b = biz) => lesKind(b) === 'train';
+// 연수 · 강의 사업의 개인별 한글 지급신청서 「내용」 첫 줄(사업 설정 hwpLine) — 적어 두면 양식 문구(「… 주강사 업무」) 대신 이 문구 + 줄마다 「- 연수 프로그램명」
+const trainLine = (b = biz) => (isTrain(b) ? String(bizCfg(b).hwpLine || '').trim() : '');
 const trainUnit = (b = biz) => +String(bizCfg(b).unit ?? '').replace(/[^\d]/g, '') || LES_KIND.train.unit; // 연수 · 강의 기본 단가
 // 머리글 칸 c가 그 뜻(main 강사 · place 장소 · prog 프로그램)인가 — 두 벌 가운데 어느 낱말이든
 const lesHead = (c, f) => Object.values(LES_KIND).some(w => w[f] === String(c ?? '').trim());

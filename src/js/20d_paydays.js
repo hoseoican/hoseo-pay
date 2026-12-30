@@ -1,7 +1,7 @@
 /* ===================== 지출일 등록 (2026.12.29-5) =====================
    지출일은 매달 다음 달 것이 공지됨 → 공지된 날짜를 등록해 두고, 지출일자를 넣는 곳(자료 등록의 달 띠 · 처리 현황의 기안별 명세)에서 단추로 고름
    payHist.payDays = ['YYYY-MM-DD', …](모든 사업 공용 · 동기화 19b 'ht|payDays'). 달력 칸은 그대로 두어 등록하지 않은 날짜도 넣을 수 있음
-   흐름: 읽기(pdayList · pdayNext · pdayDef) → 고르는 줄(pdayPick) → 눌림 처리 → 등록 창(pdayOpen) */
+   흐름: 읽기(pdayList · pdayNext · pdayDef) → 고르는 줄(pdayPick) → 눌림 처리 → 등록 창(pdayOpen: 달력에서 여러 날을 눌러 고름, 2026.12.30-2) */
 const PDAY_SHOW = 3; // 고르는 줄에 보이는 다가오는 지출일 수
 const pdayList = () => ((HIST && HIST.payDays) || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
 const pdayNext = (n = PDAY_SHOW) =>
@@ -45,7 +45,7 @@ $('paper').addEventListener('change', e => {
     b.setAttribute('aria-pressed', on);
   });
 });
-/* --- 등록 창: 날짜를 더하고 빼다가 [저장] — 지운 날짜가 있으면 한 번 더 확인 --- */
+/* --- 등록 창: 달력에서 날짜를 눌러 넣고 빼다가 [저장] — 지운 날짜가 있으면 한 번 더 확인 --- */
 async function pdayOpen() {
   const H = await histLoad(),
     was = pdayList();
@@ -63,28 +63,82 @@ async function pdayOpen() {
               `<div class="pd-m"><b>${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월</b><span class="pd-days">${by[m].map(x => `<span class="pd-d${x < today ? ' past' : ''}">${pdayText(x)}<button type="button" data-pdrm="${x}" aria-label="${pdayText(x)} 지우기">×</button></span>`).join('')}</span></div>`
           )
           .join('')
-      : '<p class="pd-empty">등록한 지출일이 없습니다. 공지된 날짜를 골라 [추가]를 누르세요.</p>';
+      : '<p class="pd-empty">등록한 지출일이 없습니다. 달력에서 공지된 날짜를 누르세요.</p>';
   };
   d.innerHTML = `<h3>지출일 등록</h3>
-    <p class="td-sub">매달 공지되는 지출일을 등록해 두면 지출일자를 단추로 고를 수 있습니다. 모든 사업이 함께 씁니다.</p>
-    <div class="pr-row"><label for="pdNew" class="bg-fl">날짜</label><input type="date" id="pdNew" value="${eAttr(bkDay())}"><button type="button" class="ghost" id="pdAdd">추가</button></div>
+    <p class="td-sub">공지된 지출일을 달력에서 눌러 고릅니다. 여러 날을 한 번에 고를 수 있고, 다시 누르면 빠집니다. 모든 사업 · 기안이 함께 씁니다.</p>
+    <div class="pd-cal"><div class="pd-calh"><button type="button" class="ghost sm" id="pdPrev" aria-label="이전 달">‹</button><b id="pdYm" aria-live="polite"></b><button type="button" class="ghost sm" id="pdNext" aria-label="다음 달">›</button></div>
+      <div class="pd-wk" aria-hidden="true">${[...'일월화수목금토'].map(w => `<span>${w}</span>`).join('')}</div><div class="pd-grid" id="pdGrid" role="group" aria-label="지출일로 고를 날짜"></div></div>
+    <h4 class="pd-h4">등록한 지출일 <small id="pdCnt"></small></h4>
     <div id="pdBody" class="pd-body"></div>
-    <div class="tm-act"><span id="pdErr" role="status" style="color:#B42318;margin-right:auto"></span><button type="button" class="ghost" id="tmNo">취소</button><button type="button" id="tmOk">저장</button></div>`;
+    <div class="tm-act"><button type="button" class="ghost" id="tmNo">취소</button><button type="button" id="tmOk">저장</button></div>`;
   const q = s => d.querySelector(s);
-  draw();
-  q('#pdAdd').onclick = () => {
-    const v = q('#pdNew').value;
-    if (!v) return (q('#pdErr').textContent = '날짜를 고르세요');
-    if (D.includes(v)) return (q('#pdErr').textContent = `${pdayText(v)}은 이미 있습니다`);
-    q('#pdErr').textContent = '';
-    D = [...D, v].sort();
-    draw();
+  // 달력: 그 달의 날짜 단추(누르면 넣고 빼기). 처음 보이는 달 = 이번 달에 지출일이 이미 있고 다음 달이 비었으면 다음 달(다음 달 것이 공지되므로)
+  const ymAdd = (ym, n) => {
+    const t = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1);
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
   };
+  const has = ym => D.some(x => x.startsWith(ym));
+  let ym = bkDay().slice(0, 7);
+  if (has(ym) && !has(ymAdd(ym, 1))) ym = ymAdd(ym, 1);
+  const cal = focusDay => {
+    const y = +ym.slice(0, 4),
+      m = +ym.slice(5, 7),
+      first = new Date(y, m - 1, 1).getDay(),
+      last = new Date(y, m, 0).getDate(),
+      today = bkDay();
+    q('#pdYm').textContent = `${y}년 ${m}월`;
+    q('#pdGrid').innerHTML =
+      '<span></span>'.repeat(first) +
+      Array.from({ length: last }, (_, i) => {
+        const day = `${ym}-${String(i + 1).padStart(2, '0')}`,
+          on = D.includes(day),
+          wd = (first + i) % 7;
+        return `<button type="button" class="pd-day${on ? ' on' : ''}${day === today ? ' today' : ''}${day < today ? ' past' : ''}${wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}" data-day="${day}" aria-pressed="${on}" aria-label="${m}월 ${i + 1}일 ${'일월화수목금토'[wd]}요일${day === today ? ' (오늘)' : ''}">${i + 1}</button>`;
+      }).join('');
+    if (focusDay) {
+      const b = q(`#pdGrid [data-day="${focusDay}"]`);
+      if (b) b.focus();
+    }
+  };
+  const all = () => {
+    draw();
+    q('#pdCnt').textContent = D.length ? `${D.length}개` : '';
+  };
+  const move = n => {
+    ym = ymAdd(ym, n);
+    cal();
+  };
+  q('#pdPrev').onclick = () => move(-1);
+  q('#pdNext').onclick = () => move(1);
+  q('#pdGrid').onclick = e => {
+    const b = e.target.closest('[data-day]');
+    if (!b) return;
+    const v = b.dataset.day;
+    D = D.includes(v) ? D.filter(x => x !== v) : [...D, v].sort();
+    cal(v);
+    all();
+  };
+  // 화살표 키로 날짜 사이를 옮김(달을 넘어가면 그 달로)
+  q('#pdGrid').onkeydown = e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key],
+      b = e.target.closest('[data-day]');
+    if (!step || !b) return;
+    e.preventDefault();
+    const t = new Date(b.dataset.day + 'T00:00:00');
+    t.setDate(t.getDate() + step);
+    const to = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    if (to.slice(0, 7) !== ym) ym = to.slice(0, 7);
+    cal(to);
+  };
+  cal();
+  all();
   q('#pdBody').onclick = e => {
     const b = e.target.closest('[data-pdrm]');
     if (!b) return;
     D = D.filter(x => x !== b.dataset.pdrm);
-    draw();
+    cal();
+    all();
   };
   q('#tmNo').onclick = () => {
     if (D.join() !== was.join() && !confirm('고친 지출일을 저장하지 않고 닫을까요?')) return;
@@ -107,5 +161,5 @@ async function pdayOpen() {
     showMsg(`지출일 ${D.length}개를 저장했습니다`);
   };
   if (!d.open) d.showModal();
-  q('#pdNew').focus();
+  (q('#pdGrid .today') || q('#pdGrid [data-day]')).focus();
 }

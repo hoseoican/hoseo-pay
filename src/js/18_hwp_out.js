@@ -217,6 +217,14 @@ function hwFillSection(xml, v) {
       i = j - 1;
       continue;
     }
+    if (k === 'content' && !v.isFee && !v.asIs && v.contentLine) {
+      // 연수 · 강의 사업에 적어 둔 내용 문구(trainLine): 첫 줄 문구 + 맡은 프로그램을 한 줄씩
+      hwSetCell(tcs[i + 1], head + [v.contentLine, ...(v.programList || []).map(x => '- ' + x)].join('\n'));
+      done.add(k);
+      filled.push(lab);
+      i++;
+      continue;
+    }
     if (k === 'content' && !v.isFee && !v.asIs) {
       // 양식에 「앵커 초등돌봄·교육 주강사 업무」(예전 양식은 「앵커 늘봄학교 …」)처럼 구분이 적혀 있으면 그 문구에서 구분만 바꿈 (수업 보고 안내 줄은 뺌)
       const lines = byLocalName(tcs[i + 1], 'p')
@@ -594,6 +602,8 @@ function hwOutValues(p) {
     parts: hwPartsSel(),
     role: p.roleLabel || '',
     program: p.programs || '',
+    programList: p.programList || [],
+    contentLine: trainLine(),
     roleLines: p.roleLines || null,
     isFee: (p.kindLabel || '강사료') !== '강사료',
     // 지급신청서가 주 자료인 사업(AISW): 등록한 신청서 자료는 내용 칸을 신청서에 적힌 그대로(asIs), 수기 입력·엑셀은 양식 문구의 사업 이름을 사업 설정표의 말로(bizTag)
@@ -613,7 +623,8 @@ function hwOutRows() {
     if (!hw) {
       const nm = dn(p.name).trim();
       p.whenList = wp.get(nm) || wp.get(exactName(p.name)) || [];
-      p.programs = [...new Set(p.whenList.flatMap(e => e.programs || []))].join(', ');
+      p.programList = [...new Set(p.whenList.flatMap(e => e.programs || []))];
+      p.programs = p.programList.join(', ');
       // 구분(주강사/보조강사)마다 단가·차수가 다르므로 한 줄씩
       const g = new Map();
       (seg.get(p.name) || seg.get(nm) || []).forEach(x => {
