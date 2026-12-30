@@ -4,7 +4,8 @@ import sys, os, datetime; sys.path.insert(0, os.path.dirname(os.path.abspath(__f
 from serve import start, route, target, OUT
 from playwright.sync_api import sync_playwright
 T = datetime.date.today(); D = lambda n: (T + datetime.timedelta(days=n)).isoformat()
-CH = "[...document.querySelectorAll('#paper .pday')].map(b=>[[...b.querySelectorAll('[data-pday]')].map(c=>c.dataset.pday+(c.classList.contains('on')?'*':'')), b.querySelector('input[type=date]').value, !!b.querySelector('.pd-none')])"
+OPT = "[...b.querySelectorAll('.pd-sel option')].filter(o=>o.value).map(o=>o.value+(o.selected?'*':''))"     # 고르는 칸의 지출일(고른 것에 *)
+CH = "[...document.querySelectorAll('#paper .pday')].map(b=>[" + OPT + ", b.querySelector('input[type=date]').value, !!b.querySelector('.pd-none'), !!(b.querySelector('.pd-direct')||{}).hidden])"
 # 등록 창의 달력: 그 날짜가 있는 달로 넘겨 가며 날짜 단추를 누름(누르면 넣고 다시 누르면 빠짐)
 ADD = """(v)=>{ const d = $('tmDlg'), ymOf = () => { const m = d.querySelector('#pdYm').textContent.match(/(\\d+)년 (\\d+)월/); return m[1] + '-' + String(m[2]).padStart(2, '0'); };
   for (let i = 0; i < 30 && ymOf() !== v.slice(0, 7); i++) d.querySelector(ymOf() < v.slice(0, 7) ? '#pdNext' : '#pdPrev').click();
@@ -18,7 +19,7 @@ try:
     pg.evaluate("""async()=>{ const H=await histLoad(); const row=(name,amt)=>({name,amt,jumin:'9001011234567',it:0,lt:0,ins1:0,ins2:0,ded:0,net:amt,paid:false,payDate:''});
       H.groups[histKey('nb','lec','2026-12')]={files:[],specs:{'가짜 기안':{rows:[row('홍길동',100000),row('김철수',50000)],at:Date.now()}}};
       await histSave(); setMode('stat'); STAT.ym='2026-12'; STAT.openG.add('가짜 기안'); render(); }"""); pg.wait_for_timeout(900)
-    c = pg.evaluate(CH); print('등록 전:', c); assert c == [[[], T.isoformat(), True]], c
+    c = pg.evaluate(CH); print('등록 전:', c); assert c == [[[], T.isoformat(), True, False]], c
     # 등록 창: 지난 날 하나 + 다가오는 날 넷, 같은 날은 두 번 안 들어감
     pg.click('#paper [data-pdayset]'); pg.wait_for_timeout(300)
     for n in [-3, 9, 2, 16, 30, 40, 40]: pg.evaluate(ADD, D(n))      # 한 번 열어 여러 날을 고름, 같은 날을 다시 누르면 빠짐(40)
@@ -29,23 +30,25 @@ try:
     pg.click('#tmOk'); pg.wait_for_timeout(700)
     c = pg.evaluate(CH); print('등록 뒤:', c, '|', pg.inner_text('#msg')[:30])
     assert pg.locator('#paper [data-pdayset]').count() == 1 and pg.locator('#paper .st-tl [data-pdayset]').count() == 1 and '다음' in pg.inner_text('#paper [data-pdayset]')
-    assert c == [[[D(2) + '*', D(9), D(16)], D(2), False]] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(9), D(16), D(30)]
+    assert c == [[[D(2) + '*', D(9), D(16), D(30)], D(2), False, True]] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(9), D(16), D(30)]
     assert 'ht|payDays' in pg.evaluate("(async()=>[...(await dbsLocal()).keys()])()")       # 다른 PC로 동기화되는 단위
     # 단추로 고르면 그 날짜가 기억되고, 그 날짜로 지출 예정일이 들어감
-    pg.click(f'#paper [data-pday="{D(9)}"]'); pg.wait_for_timeout(200)
-    c = pg.evaluate(CH); assert c[0][0] == [D(2), D(9) + '*', D(16)] and c[0][1] == D(9) and pg.evaluate("STAT.payDate['가짜 기안']") == D(9), c
+    pg.select_option('#paper .pd-sel', D(9)); pg.wait_for_timeout(200)
+    c = pg.evaluate(CH); assert c[0][0] == [D(2), D(9) + '*', D(16), D(30)] and c[0][3] and c[0][1] == D(9) and pg.evaluate("STAT.payDate['가짜 기안']") == D(9), c
     pg.click('#paper [data-planall]'); pg.wait_for_timeout(800)
     r = pg.evaluate("(async()=>(await histLoad()).groups[histKey('nb','lec','2026-12')].specs['가짜 기안'].rows.map(r=>[r.paid, r.payDate]))()"); print('예정일 넣기:', r); assert r == [[False, D(9)], [False, D(9)]]
     # 달력 칸으로 등록하지 않은 날짜도 넣을 수 있음(단추는 눌린 것이 없어짐)
+    pg.select_option('#paper .pd-sel', ''); assert pg.evaluate("document.activeElement.type") == 'date'      # 「직접 고르기」 → 달력 칸이 나타나고 초점이 감
     pg.fill('#paper .pday input[type=date]', D(5)); pg.dispatch_event('#paper .pday input[type=date]', 'change'); pg.wait_for_timeout(200)
-    c = pg.evaluate(CH); assert c[0][0] == [D(2), D(9), D(16)] and c[0][1] == D(5), c
+    c = pg.evaluate(CH); assert c[0][0] == [D(2), D(9), D(16), D(30)] and c[0][1] == D(5) and not c[0][3], c      # 등록하지 않은 날 = 「직접 고르기」 + 달력 칸 보임
+    assert pg.evaluate("document.querySelector('#paper .pd-sel').value") == ''
     pg.screenshot(path=os.path.join(OUT, 'paydays_stat.png'))
     # 자료 등록의 지출 처리 줄에도 같은 단추
     pg.evaluate("""async()=>{ setMode('edit'); await new Promise(r=>setTimeout(r,300)); work.ym='2026-12'; work.roster=[{name:'홍길동',jumin:'9001011234567',bank:'국민',acct:'1'}];
       work.lessons['2026-12']=[{name:'홍길동',school:'가상초등학교',program:'가나다',dates:'7',time:'14:00~15:00',amt:'',per:'',sName:'',sDates:'',sTime:'',sAmt:''}]; saveWork(); render(); }"""); pg.wait_for_timeout(700)
-    t = pg.evaluate("(()=>{ const i = $('tlPayD'); return i ? [[...i.closest('.pday').querySelectorAll('[data-pday]')].map(c=>c.dataset.pday+(c.classList.contains('on')?'*':'')), i.value] : null; })()"); print('자료 등록 줄:', t)
-    assert t == [[D(2) + '*', D(9), D(16)], D(2)], t
-    pg.click(f'#paper .pday [data-pday="{D(16)}"]'); pg.wait_for_timeout(200); assert pg.evaluate("[$('tlPayD').value, TL.payDate['2026-12']]") == [D(16), D(16)]
+    t = pg.evaluate("(()=>{ const i = $('tlPayD'); return i ? [[...i.closest('.pday').querySelectorAll('.pd-sel option')].filter(o=>o.value).map(o=>o.value+(o.selected?'*':'')), i.value] : null; })()"); print('자료 등록 줄:', t)
+    assert t == [[D(2) + '*', D(9), D(16), D(30)], D(2)], t
+    pg.select_option('#paper .pday .pd-sel', D(16)); pg.wait_for_timeout(200); assert pg.evaluate("[$('tlPayD').value, TL.payDate['2026-12']]") == [D(16), D(16)]
     # 지우기: 저장할 때 확인 창, 이미 넣은 예정일은 그대로
     assert pg.locator('#paper [data-pdayset]').count() == 0      # 등록 단추는 처리 현황 맨 위에만
     pg.evaluate("pdayOpen()"); pg.wait_for_timeout(300); pg.click(f'#pdBody [data-pdrm="{D(9)}"]'); dl.clear(); pg.click('#tmOk'); pg.wait_for_timeout(700)

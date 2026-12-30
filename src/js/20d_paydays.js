@@ -2,9 +2,8 @@
    지출일은 매달 다음 달 것이 공지됨 → 공지된 날짜를 등록해 두고, 지출일자를 넣는 곳(자료 등록의 달 띠 · 처리 현황의 기안별 명세)에서 단추로 고름
    payHist.payDays = ['YYYY-MM-DD', …](모든 사업 공용 · 동기화 19b 'ht|payDays'). 달력 칸은 그대로 두어 등록하지 않은 날짜도 넣을 수 있음
    흐름: 읽기(pdayList · pdayNext · pdayDef) → 고르는 줄(pdayPick) → 눌림 처리 → 등록 창(pdayOpen: 달력에서 여러 날을 눌러 고름, 2026.12.30-2) */
-const PDAY_SHOW = 3; // 고르는 줄에 보이는 다가오는 지출일 수
 const pdayList = () => ((HIST && HIST.payDays) || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
-const pdayNext = (n = PDAY_SHOW) =>
+const pdayNext = (n = Infinity) =>
   pdayList()
     .filter(d => d >= bkDay())
     .slice(0, n);
@@ -13,37 +12,45 @@ const pdayText = d => `${+d.slice(5, 7)}. ${+d.slice(8, 10)}.(${'일월화수목
 // [지출일 등록] 단추: 처리 현황 맨 위에 하나(지출일은 기안별이 아니라 모든 사업 · 기안 공용이라 명세 줄 안에 두지 않음, 2026.12.30). 다음 지출일을 함께 보여 줌
 function pdaySetBtn() {
   const n = pdayNext(1)[0];
-  return `<button type="button" class="ghost st-pdset" data-pdayset="1" title="공지된 지출일을 등록해 두면 모든 사업 · 기안의 지출일자를 단추로 고를 수 있습니다">지출일 등록<small>${n ? '다음 ' + pdayText(n) : '등록한 날짜 없음'}</small></button>`;
+  return `<button type="button" class="ghost st-pdset" data-pdayset="1" title="공지된 지출일을 등록해 두면 모든 사업 · 기안의 지출일자를 목록에서 고를 수 있습니다">지출일 등록<small>${n ? '다음 ' + pdayText(n) : '등록한 날짜 없음'}</small></button>`;
 }
-// 지출일자 고르는 줄: 다가오는 지출일 단추 + 달력 칸(input은 부르는 쪽이 만든 것 그대로 — 값은 늘 이 칸이 가짐)
+// 지출일자 고르는 줄(2026.12.30-4): 고르는 칸 하나 — 다가오는 지출일 모두(달별 묶음) + 「직접 고르기…」. 날짜가 많아도 줄 길이가 같음
+// 달력 칸(input은 부르는 쪽이 만든 것 그대로 — 값은 늘 이 칸이 가짐)은 「직접 고르기」일 때만 보임. 등록한 지출일이 없으면 달력 칸만
 function pdayPick(inputHtml, cur) {
-  const N = pdayNext(),
-    chips = N.map(
-      d =>
-        `<button type="button" class="pd-chip${d === cur ? ' on' : ''}" data-pday="${d}" aria-pressed="${d === cur}" title="${+d.slice(0, 4)}년 ${pdayText(d)} 지출일">${pdayText(d)}</button>`
-    ).join('');
-  return `<span class="pday" role="group" aria-label="지출일자">${chips || '<span class="pd-none" title="처리 현황 맨 위 [지출일 등록]에서 넣습니다">등록한 지출일 없음</span>'}${inputHtml}</span>`;
+  const N = pdayNext(Infinity);
+  if (!N.length)
+    return `<span class="pday" role="group" aria-label="지출일자">${inputHtml}<span class="pd-none" title="처리 현황 맨 위 [지출일 등록]에서 넣습니다">등록한 지출일 없음</span></span>`;
+  const by = {};
+  N.forEach(d => (by[d.slice(0, 7)] = by[d.slice(0, 7)] || []).push(d));
+  const reg = N.includes(cur),
+    groups = Object.keys(by)
+      .map(
+        m =>
+          `<optgroup label="${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월">${by[m].map(d => `<option value="${d}"${d === cur ? ' selected' : ''}>${pdayText(d)}</option>`).join('')}</optgroup>`
+      )
+      .join('');
+  return `<span class="pday" role="group" aria-label="지출일자"><select class="pd-sel" aria-label="지출일 고르기" title="등록한 지출일 가운데 다가오는 날짜입니다">${groups}<option value=""${reg ? '' : ' selected'}>직접 고르기…</option></select><span class="pd-direct"${reg ? ' hidden' : ''}>${inputHtml}</span></span>`;
 }
-// 단추를 누르면 같은 줄의 달력 칸에 넣고(change를 보내 각 화면이 기억), 눌린 표시만 바꿈
+// 고르는 칸을 바꾸면 같은 줄의 달력 칸에 넣고(change를 보내 각 화면이 기억), 「직접 고르기」면 달력 칸을 보여 줌
 $('paper').addEventListener('click', e => {
-  const c = e.target.closest('[data-pday]');
-  if (c) {
-    const box = c.closest('.pday'),
-      inp = box.querySelector('input[type=date]');
-    inp.value = c.dataset.pday;
-    inp.dispatchEvent(new Event('change', { bubbles: true }));
-    return;
-  }
   if (e.target.closest('[data-pdayset]')) pdayOpen();
 });
 $('paper').addEventListener('change', e => {
   const box = e.target.closest && e.target.closest('.pday');
-  if (!box || e.target.type !== 'date') return;
-  box.querySelectorAll('[data-pday]').forEach(b => {
-    const on = b.dataset.pday === e.target.value;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on);
-  });
+  if (!box) return;
+  const sel = box.querySelector('.pd-sel'),
+    inp = box.querySelector('input[type=date]'),
+    wrap = box.querySelector('.pd-direct');
+  if (e.target === sel) {
+    wrap.hidden = !!sel.value;
+    if (!sel.value) return inp.focus();
+    inp.value = sel.value;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (e.target === inp && sel) {
+    // 달력 칸에서 고른 날짜가 등록한 지출일이면 그 항목으로, 아니면 「직접 고르기」
+    sel.value = [...sel.options].some(o => o.value === inp.value) ? inp.value : '';
+    wrap.hidden = !!sel.value;
+  }
 });
 /* --- 등록 창: 달력에서 날짜를 눌러 넣고 빼다가 [저장] — 지운 날짜가 있으면 한 번 더 확인 --- */
 async function pdayOpen() {

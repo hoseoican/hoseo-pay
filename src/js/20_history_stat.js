@@ -712,7 +712,7 @@ function specBlock(gk, sp, fl, KN) {
     const pl = specPlan(sp),
       nPl = r.filter(y => rowPlan(sp, y)).length;
     const cur = STAT.payDate[gk] || (pl && pl.d) || pdayDef();
-    const ctl = `<span class="st-pay">${pdayPick(`<input type="date" aria-label="지출일자 직접 고르기" data-bdate="${ga}" value="${eAttr(cur)}">`, cur)}${planGo(gk, sp)}${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
+    const ctl = `<span class="st-pay"><span class="pd-lab">지출일자</span>${pdayPick(`<input type="date" aria-label="지출일자 직접 고르기" data-bdate="${ga}" value="${eAttr(cur)}">`, cur)}${planGo(gk, sp)}${nUn ? ` <button type="button" class="ghost" data-payall="${ga}">미지출 ${nUn}명 지출 처리</button> <button type="button" class="ghost" data-planall="${ga}" title="미지출 ${nUn}명의 지출 예정일을 이 날짜로">예정일로 지정</button>` : ''}${nPl ? ` <button type="button" class="st-lnk st-danger" data-unplan="${ga}">예정일 지우기</button>` : ''}${nOk ? ` <button type="button" class="st-lnk st-danger" data-unpayall="${ga}">지출 ${nOk}명 취소</button>` : ''}</span>`;
     inner += `<div class="st-bar"><span class="st-src">${led ? '사용 현황표 「' + esc(sp.file || '') + '」' : esc(atText(sp.at)) + ' 저장 기준'}</span>${ctl}${isFee() ? '' : `<button type="button" class="st-lnk" data-mvstart="${ga}">줄 옮기기</button>`}<button type="button" class="st-lnk st-danger" data-delspec="${ga}">명세 삭제</button></div>`;
     inner += led
       ? ledgerTable(sp, KN, ga, gk)

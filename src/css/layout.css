@@ -491,10 +491,8 @@ body:has(#nextBar:not([hidden])) .perfbox { bottom: 64px; }
 
 /* 지출일자 고르는 줄(20d): 다가오는 지출일 단추 + 달력 칸 + [지출일 등록] */
 .pday { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.pday .pd-chip { padding: 5px 11px; font-size: 12.5px; font-weight: 600; border-radius: 999px; background: #fff; color: #4A3F40; border: 1px solid #D8CFCF; box-shadow: none; font-variant-numeric: tabular-nums; touch-action: manipulation; transition: transform .12s cubic-bezier(.23, 1, .32, 1), background-color .12s, border-color .12s; }
-.pday .pd-chip.on { background: var(--hs); border-color: var(--hs); color: #fff; }
-.pday .pd-chip:active { transform: scale(.97); }
-@media (hover: hover) and (pointer: fine) { .pday .pd-chip:not(.on):hover { border-color: var(--hs); color: var(--hs-d); } }
+.pday .pd-sel { padding: 5px 8px; font-size: 13px; font-weight: 600; border: 1px solid #D8CFCF; border-radius: 7px; background-color: #fff; color: #2A2223; font-variant-numeric: tabular-nums; min-width: 112px; }
+.pday .pd-direct { display: inline-flex; } .pday .pd-direct[hidden] { display: none; }
 .pday .pd-none { font-size: 12.5px; color: #6B5F60; }
 .pday input[type=date] { padding: 4px 6px; font-size: 12.5px; }
 .pday .st-lnk { background: none; border: 0; box-shadow: none; color: var(--hs); padding: 2px 4px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
@@ -554,3 +552,4 @@ dialog.mndlg .tm-act { margin-top: 16px; }
 .gate-man a:focus-visible { outline: 3px solid rgba(137,23,26,.35); outline-offset: 2px; border-radius: 3px; }
 .st-pdset small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mute); }
 .bm-linenote { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.5; color: var(--mute); word-break: keep-all; }
+.st-pay .pd-lab { margin-right: 6px; font-size: 12.5px; color: #4A3F40; }
