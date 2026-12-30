@@ -4,7 +4,7 @@
        ws|기안id          수기 입력 기안 하나(수업·강사 명부·서명·검토 상태) — 보고 있던 달(work.ym)은 PC마다 따로라 뺌
        dr|기안id          불러온 기안 하나(이름·검토 상태 + 읽어 들인 시트 내용 buf)
        hg|사업|구분|연월   처리 현황 한 달의 파일 기록 등(기안별 명세를 뺀 나머지)
-       hs|사업|구분|연월|기안  그 달 한 기안의 명세(spec)·직접 완료 표시(done)·보험료 제외(noIns)
+       hs|사업|구분|연월|기안  그 달 한 기안의 명세(spec)·직접 완료 표시(done)·보험료 제외(noIns)·연수 신청서 학기(term)
        ht|이름|사업        처리 현황의 사업별 설정(alias·period·budget·rowMove), ht|이름 = 그 밖
        tp|pay, tp|hw|사업  직접 등록한 대량청구 양식 · 한글 양식
        pp|사업|사람키     공용 강사 명단의 조각(13d) · pp|@img|사람키 = 그 강사의 통장 사본 · 서명(13h)
@@ -108,10 +108,15 @@ async function dbsLocal() {
       else await put('ht|' + k, H[k]);
     }
     for (const [gk, g] of Object.entries(H.groups || {})) {
-      const { specs, done, noIns, ...rest } = g;
+      const { specs, done, noIns, term, ...rest } = g;
       await put('hg|' + gk, rest);
-      for (const gian of new Set([...Object.keys(specs || {}), ...Object.keys(done || {}), ...Object.keys(noIns || {})]))
-        await put('hs|' + gk + '|' + gian, { spec: (specs || {})[gian], done: (done || {})[gian], noIns: (noIns || {})[gian] });
+      for (const gian of new Set([...Object.keys(specs || {}), ...Object.keys(done || {}), ...Object.keys(noIns || {}), ...Object.keys(term || {})]))
+        await put('hs|' + gk + '|' + gian, {
+          spec: (specs || {})[gian],
+          done: (done || {})[gian],
+          noIns: (noIns || {})[gian],
+          term: (term || {})[gian]
+        });
     }
   }
   // 사업 설정표(관리자가 고친 적이 있을 때만)
@@ -378,14 +383,14 @@ async function dbsApply(list) {
       } else setOrDel(H, name, b, v);
     } else if (kind === 'hg') {
       const g = grp(dbsGk(key)),
-        keep = { specs: g.specs, done: g.done, noIns: g.noIns };
+        keep = { specs: g.specs, done: g.done, noIns: g.noIns, term: g.term };
       Object.keys(g).forEach(k => delete g[k]);
       Object.assign(g, v || { ...keep, files: [] }, keep);
       if (!v) Object.assign(g, { biz: dbsGk(key).split('|')[0], part: dbsGk(key).split('|')[1], ym: dbsGk(key).split('|')[2] });
     } else if (kind === 'hs') {
       const g = grp(dbsGk(key)),
         gian = dbsGian(key);
-      ['spec', 'done', 'noIns'].forEach(f => setOrDel(g, f === 'spec' ? 'specs' : f, gian, v ? v[f] : null));
+      ['spec', 'done', 'noIns', 'term'].forEach(f => setOrDel(g, f === 'spec' ? 'specs' : f, gian, v ? v[f] : null));
     } else if (key.startsWith('pp|@img|')) {
       pimg = pimg || { ...((await get('poolImg')) || {}) };
       if (v) pimg[key.slice(8)] = v;
@@ -430,7 +435,7 @@ async function dbsApply(list) {
     // 파일 기록도 명세도 남지 않은 달은 치움
     const some = o => o && Object.keys(o).length;
     Object.entries(H.groups).forEach(([gk, g]) => {
-      if (!(g.files || []).length && !some(g.specs) && !some(g.done) && !some(g.noIns) && !g.spec) delete H.groups[gk];
+      if (!(g.files || []).length && !some(g.specs) && !some(g.done) && !some(g.noIns) && !some(g.term) && !g.spec) delete H.groups[gk];
     });
     await idb.set('payHist', H, true);
   }

@@ -603,7 +603,7 @@ function hwOutValues(p) {
     role: p.roleLabel || '',
     program: p.programs || '',
     programList: p.programList || [],
-    contentLine: trainLine(biz, $('appYear').value.trim(), $('appMonth').value.trim()),
+    contentLine: termLine(),
     roleLines: p.roleLines || null,
     isFee: (p.kindLabel || '강사료') !== '강사료',
     // 지급신청서가 주 자료인 사업(AISW): 등록한 신청서 자료는 내용 칸을 신청서에 적힌 그대로(asIs), 수기 입력·엑셀은 양식 문구의 사업 이름을 사업 설정표의 말로(bizTag)
@@ -705,6 +705,7 @@ function hwOutPlan() {
     ...(noBank.length ? [`통장 사본 없음(통장 사본 쪽이 빈칸으로 나감): ${noBank.join(', ')}`] : [])
   ];
   if (warn.length && !confirm('확인이 필요한 항목이 있습니다. 그래도 만들까요?\n\n' + warn.join('\n'))) return null;
+  if (!termConfirm()) return null; // 학기와 방학이 겹치는 달(18f)
   const once = hwOnceGet();
   if (!hwOnceConfirm(once, rows.length)) return null; // 이번만 바꿔 넣기: 모든 사람의 문서가 바뀌므로 한 번 더 확인
   return { tpl, rows, parts, sigOn, sigs, banks, warn, once, conv: hwOutFmt() === 'hpdf' };

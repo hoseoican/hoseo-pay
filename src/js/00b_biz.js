@@ -153,14 +153,20 @@ const lesKind = (b = biz) => (LES_KIND[bizCfg(b).kind] ? bizCfg(b).kind : 'class
 const lesW = (b = biz) => LES_KIND[lesKind(b)];
 const isTrain = (b = biz) => lesKind(b) === 'train';
 // 연수 · 강의 사업의 개인별 한글 지급신청서 「내용」 첫 줄(사업 설정 hwpLine) — 양식 문구(「… 주강사 업무」) 대신 이 문구 + 줄마다 「- 연수 프로그램명」
-// 문구는 사업 설정에 적은 것, 비우면 기본 문구(LES_KIND.train.line). {학년도} · {학기}는 귀속 연월로 채움: 3~8월 = 1학기, 9~2월 = 2학기(1 · 2월은 앞 학년도)
-const termOf = (y, m) => ({ year: +m >= 1 && +m <= 2 ? +y - 1 : +y, term: +m >= 3 && +m <= 8 ? '1학기' : '2학기' });
-function trainLine(b = biz, y, m) {
+// 문구는 사업 설정에 적은 것, 비우면 기본 문구(LES_KIND.train.line). {학년도} · {학기}는 귀속 연월로 채움
+// 자동: 3~7월 1학기 · 8월 여름방학 · 9~12월 2학기 · 1~2월 겨울방학(앞 학년도). 7월 · 12월은 학기와 방학이 겹치는 달(TERM_MIXED) — 기안마다 바꿀 수 있음(18f)
+const TERMS = ['1학기', '여름방학', '2학기', '겨울방학'];
+const TERM_MIXED = { 7: '여름방학', 12: '겨울방학' }; // 겹치는 달 → 자동(학기) 말고 될 수 있는 값
+const termOf = (y, m) => ({
+  year: +m >= 1 && +m <= 2 ? +y - 1 : +y,
+  term: +m <= 2 ? '겨울방학' : +m <= 7 ? '1학기' : +m === 8 ? '여름방학' : '2학기'
+});
+function trainLine(b = biz, y, m, term) {
   if (!isTrain(b)) return '';
   const t = String(bizCfg(b).hwpLine || '').trim() || LES_KIND.train.line;
   if (!+y || !+m) return t;
   const o = termOf(y, m);
-  return t.replace(/\{학년도\}/g, o.year).replace(/\{학기\}/g, o.term);
+  return t.replace(/\{학년도\}/g, o.year).replace(/\{학기\}/g, TERMS.includes(term) ? term : o.term);
 }
 const trainUnit = (b = biz) => +String(bizCfg(b).unit ?? '').replace(/[^\d]/g, '') || LES_KIND.train.unit; // 연수 · 강의 기본 단가
 // 머리글 칸 c가 그 뜻(main 강사 · place 장소 · prog 프로그램)인가 — 두 벌 가운데 어느 낱말이든

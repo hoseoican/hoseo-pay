@@ -653,6 +653,7 @@ async function bkRestore(f, keyText) {
               });
             }
             if (g.noIns) c.noIns = { ...g.noIns, ...(c.noIns || {}) }; // 보험료 제외 기안 표시
+            if (g.term) c.term = { ...g.term, ...(c.term || {}) }; // 연수 신청서 학기(18f)
           });
           await idb.set(k, cur);
         } else if (k === 'workSets') {

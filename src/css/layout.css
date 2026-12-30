@@ -553,3 +553,8 @@ dialog.mndlg .tm-act { margin-top: 16px; }
 .st-pdset small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mute); }
 .bm-linenote { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.5; color: var(--mute); word-break: keep-all; }
 .st-pay .pd-lab { margin-right: 6px; font-size: 12.5px; color: #4A3F40; }
+/* 연수 · 강의 신청서의 학기 칸(18f) */
+.hw-term { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hw-term select { padding: 5px 8px; font-size: 13px; font-weight: 600; border: 1px solid #D8CFCF; border-radius: 7px; background-color: #fff; color: #2A2223; }
+.hw-term-prev { font-size: 12.5px; color: #4A3F40; word-break: keep-all; }
+.hw-term-note { font-size: 12.5px; font-weight: 600; color: #8A5A00; background: #FFF6DC; border: 1px solid #EBD48A; border-radius: 6px; padding: 2px 8px; }

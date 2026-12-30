@@ -147,6 +147,7 @@ function render() {
   try {
     renderMain();
   } finally {
+    termSync(); // 연수 신청서의 학기 칸(18f) — 지급신청서 화면이 연 · 월 칸을 채운 뒤에 맞춤
     guideDraw();
   }
 }

@@ -218,6 +218,7 @@ async function histRenameGian(from, to) {
         delete g.done[from];
       }
       insSkipMove(g, from, to);
+      termMove(g, from, to);
     });
   const PB = H.period && H.period[biz];
   if (PB && PB[from]) {

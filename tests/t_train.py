@@ -144,15 +144,29 @@ try:
     # 개인별 신청서 내용 문구(사업 설정 hwpLine): 연수 · 강의 사업에서만 칸이 보이고, 적어 두면 한글 신청서 「내용」 = 문구 + 「- 프로그램명」 줄
     LINE = '{학년도}년도 가상 {학기} 강사연수'
     pg.evaluate(f"()=>{{ bmOpen(); bmPick('{k}'); }}"); assert not pg.evaluate("$('bmLineRow').hidden")
-    # 비워 두면 기본 문구, 학년도 · 학기는 귀속 연월로(3~8월 1학기, 9~2월 2학기, 1 · 2월은 앞 학년도)
-    assert pg.evaluate("[trainLine(), trainLine(biz, 2026, 12), trainLine(biz, '2027', '2'), trainLine(biz, 2027, 3), trainLine(biz, 2026, 8), trainLine(biz, 2026, 9)]") == ['{학년도}년도 앵커늘봄학교 {학기} 프로그램 강사연수', '2026년도 앵커늘봄학교 2학기 프로그램 강사연수', '2026년도 앵커늘봄학교 2학기 프로그램 강사연수', '2027년도 앵커늘봄학교 1학기 프로그램 강사연수', '2026년도 앵커늘봄학교 1학기 프로그램 강사연수', '2026년도 앵커늘봄학교 2학기 프로그램 강사연수']
+    # 비워 두면 기본 문구, 학년도 · 학기는 귀속 연월로(3~7월 1학기 · 8월 여름방학 · 9~12월 2학기 · 1~2월 겨울방학 = 앞 학년도), 넷째 값으로 바꿀 수 있음
+    Lf = lambda y, t: f'{y}년도 앵커늘봄학교 {t} 프로그램 강사연수'
+    assert pg.evaluate("[trainLine(), trainLine(biz, 2026, 12), trainLine(biz, '2027', '2'), trainLine(biz, 2027, 3), trainLine(biz, 2026, 7), trainLine(biz, 2026, 8), trainLine(biz, 2026, 9), trainLine(biz, 2026, 12, '겨울방학'), trainLine(biz, 2026, 7, '없는말')]") == [Lf('{학년도}', '{학기}'), Lf(2026, '2학기'), Lf(2026, '겨울방학'), Lf(2027, '1학기'), Lf(2026, '1학기'), Lf(2026, '여름방학'), Lf(2026, '2학기'), Lf(2026, '겨울방학'), Lf(2026, '1학기')]
     assert pg.evaluate("$('bm_hwpLine').placeholder") == '{학년도}년도 앵커늘봄학교 {학기} 프로그램 강사연수'
     pg.fill('#bm_hwpLine', '  ' + LINE + ' '); pg.evaluate("()=>$('bmSave').click()"); pg.wait_for_timeout(700)
     pg.evaluate("()=>{ bmPick('nb'); }"); assert pg.evaluate("$('bmLineRow').hidden"); pg.evaluate("()=>$('bmDlg').close()")
     assert pg.evaluate(f"[trainLine(), trainLine('nb'), bizCfg('{k}').hwpLine]") == [LINE, '', LINE]
-    pg.evaluate(MODE('edit')); pg.wait_for_timeout(500); pg.evaluate("()=>applyInternal()"); pg.wait_for_timeout(300); pg.evaluate(MODE('app')); pg.wait_for_timeout(900)
+    pg.evaluate(MODE('edit')); pg.wait_for_timeout(500); pg.evaluate("()=>{ work.ym = '2026-12'; saveWork(); render(); }"); pg.wait_for_timeout(400)
+    pg.evaluate("()=>applyInternal()"); pg.wait_for_timeout(300); pg.evaluate(MODE('app')); pg.wait_for_timeout(900); assert pg.evaluate("[$('appYear').value, $('appMonth').value]") == ['2026', '12']
     v = pg.evaluate("(()=>{ const R = hwOutRows(); return R ? R.rows.map(p => { const v = hwOutValues(p); return [v.contentLine, v.programList.length > 0, v.programList.join('|') === p.programList.join('|')]; }) : null; })()"); print('신청서 값:', str(v)[:200])
     assert v and all(x == ['2026년도 가상 2학기 강사연수', True, True] for x in v), v
+    # 학기 칸(18f): 12월은 겹치는 달 → 자동 2학기 + 알림, 「겨울방학」으로 바꾸면 그 기안 · 달에 기억되고 신청서 문구가 바뀜
+    T = "[!$('hwTermBox').hidden, $('hwTerm').value, $('hwTerm').options[0].text, $('hwTermPrev').textContent, !$('hwTermNote').hidden, termLine()]"
+    pg.evaluate("render()"); pg.wait_for_timeout(300)      # hwOutRows가 잠깐 인적사항 화면을 그려 보므로 다시 그림(실제 저장 흐름 hwOutPlan도 다시 그림)
+    t = pg.evaluate(T); print('학기 칸:', t); assert t == [True, '', '자동: 2학기', '내용: 2026년도 가상 2학기 강사연수', True, '2026년도 가상 2학기 강사연수'], t
+    n0 = len(dlg); assert pg.evaluate("termConfirm()") and len(dlg) == n0 + 1 and '겹치는 달' in dlg[-1] and '겨울방학' in dlg[-1]
+    pg.select_option('#hwTerm', '겨울방학'); pg.wait_for_timeout(700)
+    t = pg.evaluate(T); assert t == [True, '겨울방학', '자동: 2학기', '내용: 2026년도 가상 겨울방학 강사연수', False, '2026년도 가상 겨울방학 강사연수'], t
+    n0 = len(dlg); assert pg.evaluate("termConfirm()") and len(dlg) == n0      # 직접 고른 뒤에는 묻지 않음
+    assert pg.evaluate("(()=>{ const R = hwOutRows(); return hwOutValues(R.rows[0]).contentLine; })()") == '2026년도 가상 겨울방학 강사연수'; pg.evaluate("render()")
+    assert pg.evaluate("(async()=>{ const H = await histLoad(); return Object.values(H.groups).map(g => g.term).filter(Boolean).map(t => Object.values(t)).flat(); })()") == ['겨울방학']
+    assert any(k.startswith('hs|') and v and v.get('term') == '겨울방학' for k, v in pg.evaluate("(async()=>[...(await dbsLocal()).entries()])()"))      # 다른 PC로 가는 단위에 들어감
+    pg.evaluate(MODE('pay')); pg.wait_for_timeout(600); assert pg.evaluate("$('hwTermBox').hidden || $('hwOutRow').offsetParent === null")
     pg.reload(); pg.wait_for_timeout(1800); assert pg.evaluate("trainLine()") == LINE
     print('확인 창:', len(dlg), '개'); print('errors', errs); assert not errs
     b.close()

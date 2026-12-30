@@ -262,6 +262,7 @@
           <label><input type="checkbox" id="hwOutBank" checked> 통장 사본</label>
           <label><input type="checkbox" id="hwOutAgree" checked> 개인정보 동의서</label>
           <span id="hwPartsN" class="hw-pn"></span></span>
+        <span class="hw-term" id="hwTermBox" hidden><label for="hwTerm"><b>학기</b></label><select id="hwTerm" aria-describedby="hwTermPrev"></select><span id="hwTermPrev" class="hw-term-prev"></span><span id="hwTermNote" class="hw-term-note" hidden>학기와 방학이 겹치는 달입니다. 확인하세요</span></span>
         <label class="hw-sig" title="강사 명부의 서명 그림을 신청서·동의서의 「(인)」 자리에 넣습니다"><input type="checkbox" id="hwOutSig" checked> 서명 넣기</label>
         <button type="button" class="ghost sm hw-once-btn" id="hwOnceBtn" aria-expanded="false" aria-controls="hwOnceBox" title="이번 한 번만, 적은 칸을 모든 사람에게 같은 문구로 넣습니다(기안명·내용·장소·일시·시간·산출근거·소속). 저장하지 않습니다">이번만 바꿔 넣기</button>
         <span id="hwOnceBadge" class="hw-once-badge" hidden></span>
@@ -383,7 +384,7 @@
     <fieldset class="st-nb wide"><legend>처리 방식</legend><label><input type="checkbox" id="bmw_xls">엑셀 불러오기</label><label><input type="checkbox" id="bmw_man">수기 입력</label><label><input type="checkbox" id="bmw_app">지급신청서 등록</label></fieldset>
     <div class="fld"><label for="bm_kind">수업 자료 모양</label><select id="bm_kind"><option value="class">학교 수업 (학교명 · 주강사)</option><option value="train">연수 · 강의 (장소 · 강사)</option></select></div>
     <div class="fld" id="bmUnitRow" hidden><label for="bm_unit">기본 단가(원)</label><input type="text" id="bm_unit" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="비우면 100,000" aria-describedby="bmKindNote"></div>
-    <div class="fld wide" id="bmLineRow" hidden><label for="bm_hwpLine">개인별 신청서 내용 문구</label><input type="text" id="bm_hwpLine" maxlength="120" autocomplete="off" aria-describedby="bmLineNote"><small id="bmLineNote" class="bm-linenote">개인별 한글 지급신청서의 「내용」 칸 첫 줄입니다. 비워 두면 칸에 흐리게 보이는 기본 문구를 씁니다. {학년도} · {학기}는 귀속 월에 맞춰 저절로 들어가고(3~8월 1학기, 9~2월 2학기), 그 아래에 강사가 맡은 연수 프로그램명이 한 줄씩 붙습니다.</small></div>
+    <div class="fld wide" id="bmLineRow" hidden><label for="bm_hwpLine">개인별 신청서 내용 문구</label><input type="text" id="bm_hwpLine" maxlength="120" autocomplete="off" aria-describedby="bmLineNote"><small id="bmLineNote" class="bm-linenote">개인별 한글 지급신청서의 「내용」 칸 첫 줄입니다. 비워 두면 칸에 흐리게 보이는 기본 문구를 씁니다. {학년도} · {학기}는 귀속 월에 맞춰 저절로 들어가고(1학기 · 여름방학 · 2학기 · 겨울방학 — 지급신청서 화면의 「학기」 칸에서 기안마다 바꿀 수 있음), 그 아래에 강사가 맡은 연수 프로그램명이 한 줄씩 붙습니다.</small></div>
     <p class="wide dbnote bm-kindnote" id="bmKindNote" hidden>연수 · 강의: 수업 표와 월별 출강 내역이 「강사 · 장소 · 연수 프로그램명」으로 나오고 보조강사 칸이 없습니다. 산재 · 고용보험은 공제하지 않고, 내역 검토는 강사 인적사항 · 월별 출강 내역만 합니다. 단가를 비운 수업은 기본 단가로 계산합니다.</p>
     <div class="st-nb wide bm-opts"><label><input type="checkbox" id="bm_ins">산재 · 고용보험 공제</label><label><input type="checkbox" id="bm_app">강사료 자료를 주로 지급신청서로 받음</label></div>
     <div class="fld"><label for="bm_mark">지급신청서 비고 확인 표시</label><select id="bm_mark"><option value="O">O</option><option value="○">○</option></select></div>
