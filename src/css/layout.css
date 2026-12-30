@@ -537,3 +537,4 @@ dialog.mndlg .tm-act { margin-top: 16px; }
 .gate-man small { color: #6B5F60; }
 .gate-man a { margin: 0 2px; color: var(--hs-d); font-weight: 700; }
 .gate-man a:focus-visible { outline: 3px solid rgba(137,23,26,.35); outline-offset: 2px; border-radius: 3px; }
+.st-pdset small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--mute); }

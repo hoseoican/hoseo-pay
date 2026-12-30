@@ -22,6 +22,7 @@ try:
     assert '이미 있습니다' in pg.inner_text('#pdErr') and pg.locator('#pdBody .pd-d').count() == 5 and pg.locator('#pdBody .pd-d.past').count() == 1
     pg.click('#tmOk'); pg.wait_for_timeout(700)
     c = pg.evaluate(CH); print('등록 뒤:', c, '|', pg.inner_text('#msg')[:30])
+    assert pg.locator('#paper [data-pdayset]').count() == 1 and pg.locator('#paper .st-tl [data-pdayset]').count() == 1 and '다음' in pg.inner_text('#paper [data-pdayset]')
     assert c == [[[D(2) + '*', D(9), D(16)], D(2), False]] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(9), D(16), D(30)]
     assert 'ht|payDays' in pg.evaluate("(async()=>[...(await dbsLocal()).keys()])()")       # 다른 PC로 동기화되는 단위
     # 단추로 고르면 그 날짜가 기억되고, 그 날짜로 지출 예정일이 들어감
@@ -40,7 +41,8 @@ try:
     assert t == [[D(2) + '*', D(9), D(16)], D(2)], t
     pg.click(f'#paper .pday [data-pday="{D(16)}"]'); pg.wait_for_timeout(200); assert pg.evaluate("[$('tlPayD').value, TL.payDate['2026-12']]") == [D(16), D(16)]
     # 지우기: 저장할 때 확인 창, 이미 넣은 예정일은 그대로
-    pg.click('#paper [data-pdayset]'); pg.wait_for_timeout(300); pg.click(f'#pdBody [data-pdrm="{D(9)}"]'); dl.clear(); pg.click('#tmOk'); pg.wait_for_timeout(700)
+    assert pg.locator('#paper [data-pdayset]').count() == 0      # 등록 단추는 처리 현황 맨 위에만
+    pg.evaluate("pdayOpen()"); pg.wait_for_timeout(300); pg.click(f'#pdBody [data-pdrm="{D(9)}"]'); dl.clear(); pg.click('#tmOk'); pg.wait_for_timeout(700)
     assert dl and '지출일 1개를 지웁니다' in dl[0] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(16), D(30)]
     pg.reload(); pg.wait_for_timeout(1800); assert pg.evaluate("(async()=>(await histLoad()).payDays)()") == [D(-3), D(2), D(16), D(30)]
     print('errors', errs); assert not errs; b.close()

@@ -524,7 +524,7 @@ function drawStat(H) {
   const top = `<div class="tl st-tl"><div class="tl-h"><b>${base}학년도</b><span class="st-src">${esc(bizName())} · ${KN}</span>
       <span class="st-ysum">합계 <b>${fmtN(sumOf(yRows, y => y.amt))}원</b>${unM ? ` · 미지출 <span class="st-unpaid">${unM}개월</span>` : ''}</span>
       <span class="tl-nav"><button type="button" class="st-lnk" data-smy="-1" aria-label="이전 학년도">‹ ${base - 1}</button><button type="button" class="st-lnk" data-smy="1" aria-label="다음 학년도">${base + 1} ›</button>
-      ${isFee() ? '' : `<button type="button" class="ghost st-tomanual" data-tomanual="1" title="처리 현황에만 있는 기안(예전 사용 현황표 기록 등)을 수기 입력 기안으로 만듭니다 — 강사 이름만 명부에 들어갑니다">기안을 수기 입력에 추가</button>`}</span></div>
+      ${pdaySetBtn()}${isFee() ? '' : `<button type="button" class="ghost st-tomanual" data-tomanual="1" title="처리 현황에만 있는 기안(예전 사용 현황표 기록 등)을 수기 입력 기안으로 만듭니다 — 강사 이름만 명부에 들어갑니다">기안을 수기 입력에 추가</button>`}</span></div>
     <div class="tl-g">${tms.map(scell).join('')}</div></div>`;
 
   let body = '';
