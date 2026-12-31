@@ -55,6 +55,18 @@ try:
     pg.select_option('#paper .pday .pd-sel', '@set'); pg.wait_for_timeout(300)
     assert pg.evaluate("[$('tmDlg').open, document.querySelector('#paper .pd-sel').value, $('tlPayD').value, TL.payDate['2026-12']]") == [True, D(16), D(16), D(16)]; pg.click(f'#pdBody [data-pdrm="{D(9)}"]'); dl.clear(); pg.click('#tmOk'); pg.wait_for_timeout(700)
     assert dl and '지출일 1개를 지웁니다' in dl[0] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(16), D(30)]
+    # 자료 등록에서 지출 예정일 지정(12 tlPlan): 반영 전이면 반영하고 지정 → 단추가 [예정일 변경] → 칸의 처음 값이 예정일 → 바꿀 때는 「A → B」 확인
+    SP = "(async()=>{ const g = (await histLoad()).groups[histKey(biz, 'lec', '2026-12')], sp = g && g.specs && g.specs[tlName()]; return sp ? sp.rows.map(r => [!!r.paid, r.payDate || '']) : null; })()"
+    BT = "[...document.querySelectorAll('#paper .ma-pay button')].map(b => b.textContent.trim())"
+    assert pg.evaluate(SP) is None and pg.evaluate(BT)[:2] == ['반영하고 예정일 지정', '반영하고 지출 처리'], pg.evaluate(BT)
+    dl.clear(); pg.click('#paper [data-tlplan]'); pg.wait_for_timeout(1200)
+    r = pg.evaluate(SP); print('자료 등록 예정일:', r, '|', dl[-1][:60].replace('\n', ' ')); assert r == [[False, D(16)]] and '지출 처리는 하지 않습니다' in dl[-1]
+    pg.evaluate("()=>{ TL.payDate = {}; render(); }"); pg.wait_for_timeout(300)
+    assert pg.evaluate(BT)[:2] == ['예정일 변경', '지출 처리'] and pg.evaluate("[$('tlPayD').value, document.querySelector('#paper .pd-sel').value]") == [D(16), D(16)]      # 칸이 예정일을 따름
+    n0 = len(dl); pg.click('#paper [data-tlplan]'); pg.wait_for_timeout(400); assert len(dl) == n0 and '이미 지출 예정일' in pg.inner_text('#msg')   # 같은 날이면 묻지 않음
+    pg.select_option('#paper .pday .pd-sel', D(2)); pg.wait_for_timeout(200); dl.clear(); pg.click('#paper [data-tlplan]'); pg.wait_for_timeout(900)
+    assert pg.evaluate(SP) == [[False, D(2)]] and '→' in dl[-1], dl
+    pg.evaluate("()=>{ setMode('stat'); STAT.ym = '2026-12'; render(); }"); pg.wait_for_timeout(600); assert pg.locator('#paper .st-plan, #paper .st-late').count() >= 1      # 처리 현황에도 같이 보임
     pg.reload(); pg.wait_for_timeout(1800); assert pg.evaluate("(async()=>(await histLoad()).payDays)()") == [D(-3), D(2), D(16), D(30)]
     print('errors', errs); assert not errs; b.close()
 finally: srv.kill()

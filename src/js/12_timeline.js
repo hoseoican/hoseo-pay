@@ -156,8 +156,12 @@ const lesTot = les =>
     return a + c.tot + c.sTot;
   }, 0);
 // 그 달 작업 상자의 지출 처리 줄: 지출일자 + [지출 처리] / [지출 취소]. 처리 현황에 반영 전이면 [반영하고 지출 처리]
+// 지출일자 칸의 처음 값: 이 화면에서 고른 날 → 이미 넣은 지출 예정일 → 가장 가까운 지출일(처리 현황 명세와 같은 순서)
 function tlPayRow(k, les, sp, tot, syncBtn = '') {
-  const cur = TL.payDate[k] || pdayDef(),
+  const pl = sp ? specPlan(sp) : null,
+    cur = TL.payDate[k] || (pl && pl.d) || pdayDef(),
+    planBtn = t =>
+      `<button type="button" class="ghost" data-tlplan="1" title="고른 날짜를 지출 예정일로 넣습니다(지출 처리는 하지 않음) — 처리 현황에도 같이 보입니다">${t}</button>`,
     di = `<span class="tl-pd">지출일자 ${pdayPick(`<input type="date" id="tlPayD" aria-label="지출일자 직접 고르기" value="${eAttr(cur)}">`, cur)}</span>`;
   if (sp) {
     const rs = sp.rows || [],
@@ -173,14 +177,57 @@ function tlPayRow(k, les, sp, tot, syncBtn = '') {
       : '';
     return (
       `<div class="ma-pay">${un.length ? `<span class="mp-un">미지출 ${un.length}명 · ${fmtN(sumOf(un, r => r.amt))}원</span>` : ''}${okTxt}<span style="flex:1"></span>` +
-      (un.length ? `${di}<button type="button" class="b-sub" data-tlpay="1">지출 처리</button>` : '') +
+      (un.length
+        ? `${di}${planBtn(pl ? '예정일 변경' : '예정일로 지정')}<button type="button" class="b-sub" data-tlpay="1">지출 처리</button>`
+        : '') +
       syncBtn +
       (ok.length ? `<button type="button" class="danger" data-tlunpay="1">지출 취소</button>` : '') +
       `</div>`
     );
   }
   if (!les.length) return '';
-  return `<div class="ma-pay"><span class="mp-un">처리 현황 반영 전 · ${fmtN(tot)}원</span><span style="flex:1"></span>${di}<button type="button" class="b-sub" data-tlpay="sync">반영하고 지출 처리</button>${syncBtn}</div>`;
+  return `<div class="ma-pay"><span class="mp-un">처리 현황 반영 전 · ${fmtN(tot)}원</span><span style="flex:1"></span>${di}${planBtn('반영하고 예정일 지정')}<button type="button" class="b-sub" data-tlpay="sync">반영하고 지출 처리</button>${syncBtn}</div>`;
+}
+// 지출 예정일 지정(자료 등록에서도, 2026.12.31-2): 미지출 줄에 예정일만 적음 — 처리 현황의 [예정일로 지정](21)과 같은 자료(r.payDate, paid = false)
+async function tlPlan(btn) {
+  const ym = work.ym,
+    gian = tlName(),
+    d = ($('tlPayD') && $('tlPayD').value) || TL.payDate[ym] || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('지출일자를 고르세요.');
+  const spOf = async () => {
+    const g = (await histLoad()).groups[histKey(biz, 'lec', ym)];
+    return g && g.specs ? g.specs[gian] : null;
+  };
+  let sp = await spOf();
+  if (!sp) {
+    if (!confirm(`${ymText(ym)} 「${gian}」 수업을 처리 현황에 반영하고, 지출 예정일을 ${dText(d)}(으)로 지정할까요?\n(지출 처리는 하지 않습니다)`))
+      return;
+    busyBtn(btn);
+    await syncMonthToHist(null);
+    sp = await spOf();
+    if (!sp) {
+      render();
+      return showMsg('처리 현황에 반영하지 못했습니다(강사 명부·수업을 확인하세요).');
+    }
+  } else {
+    specPaySync(sp);
+    const n = sp.rows.filter(r => !rowPaid(sp, r)).length,
+      old = specPlan(sp);
+    if (old && old.d === d && old.all) return showMsg(`이미 지출 예정일이 ${dText(d)}입니다.`);
+    const ask = old
+      ? `${ymText(ym)} 「${gian}」: 미지출 ${n}명의 지출 예정일을 ${dText(old.d)} → ${dText(d)}(으)로 바꿀까요?`
+      : `${ymText(ym)} 「${gian}」: 미지출 ${n}명의 지출 예정일을 ${dText(d)}(으)로 지정할까요?`;
+    if (!confirm(ask + '\n(지출 처리는 하지 않습니다)')) return;
+    busyBtn(btn);
+  }
+  specPaySync(sp);
+  const un = sp.rows.filter(r => !rowPaid(sp, r));
+  un.forEach(r => {
+    r.payDate = d;
+  });
+  await histSave();
+  render();
+  showMsg(`${ymText(ym)} 「${gian}」 미지출 ${un.length}명 지출 예정일 ${dText(d)} · 처리 현황에도 반영됨`);
 }
 async function tlPay(btn, undo) {
   const ym = work.ym,
@@ -332,7 +379,7 @@ $('paper').addEventListener('change', e => {
   if (e.target.id === 'tlPayD') TL.payDate[work.ym] = e.target.value;
 });
 const TL_ACTS =
-  '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlunpay],[data-tlimp],[data-tlper]'; // 타임라인·운영 기간 버튼
+  '[data-tl],[data-tly],[data-tlsync],[data-tlfrom],[data-tlrec],[data-tlclear],[data-tlwipe],[data-tlpay],[data-tlplan],[data-tlunpay],[data-tlimp],[data-tlper]'; // 타임라인·운영 기간 버튼
 function tlAct(b) {
   if (b.dataset.tlper) {
     gianPeriodOpen(tlName());
@@ -340,6 +387,10 @@ function tlAct(b) {
   }
   if (b.dataset.tlimp) {
     lesImpPick();
+    return;
+  }
+  if (b.dataset.tlplan) {
+    tlPlan(b);
     return;
   }
   if (b.dataset.tlpay) {
