@@ -4,7 +4,7 @@ import sys, os, datetime; sys.path.insert(0, os.path.dirname(os.path.abspath(__f
 from serve import start, route, target, OUT
 from playwright.sync_api import sync_playwright
 T = datetime.date.today(); D = lambda n: (T + datetime.timedelta(days=n)).isoformat()
-OPT = "[...b.querySelectorAll('.pd-sel option')].filter(o=>o.value).map(o=>o.value+(o.selected?'*':''))"     # 고르는 칸의 지출일(고른 것에 *)
+OPT = "[...b.querySelectorAll('.pd-sel option')].filter(o=>o.value && o.value !== '@set').map(o=>o.value+(o.selected?'*':''))"     # 고르는 칸의 지출일(고른 것에 *)
 CH = "[...document.querySelectorAll('#paper .pday')].map(b=>[" + OPT + ", b.querySelector('input[type=date]').value, !!b.querySelector('.pd-none'), !!(b.querySelector('.pd-direct')||{}).hidden])"
 # 등록 창의 달력: 그 날짜가 있는 달로 넘겨 가며 날짜 단추를 누름(누르면 넣고 다시 누르면 빠짐)
 ADD = """(v)=>{ const d = $('tmDlg'), ymOf = () => { const m = d.querySelector('#pdYm').textContent.match(/(\\d+)년 (\\d+)월/); return m[1] + '-' + String(m[2]).padStart(2, '0'); };
@@ -21,7 +21,7 @@ try:
       await histSave(); setMode('stat'); STAT.ym='2026-12'; STAT.openG.add('가짜 기안'); render(); }"""); pg.wait_for_timeout(900)
     c = pg.evaluate(CH); print('등록 전:', c); assert c == [[[], T.isoformat(), True, False]], c
     # 등록 창: 지난 날 하나 + 다가오는 날 넷, 같은 날은 두 번 안 들어감
-    pg.click('#paper [data-pdayset]'); pg.wait_for_timeout(300)
+    pg.click('#paper .pday [data-pdayset]'); pg.wait_for_timeout(300)      # 등록한 것이 없을 때: 지출일자 줄의 「등록한 지출일 없음 · 등록」으로 엶
     for n in [-3, 9, 2, 16, 30, 40, 40]: pg.evaluate(ADD, D(n))      # 한 번 열어 여러 날을 고름, 같은 날을 다시 누르면 빠짐(40)
     assert pg.locator('#pdBody .pd-d').count() == 5 and pg.locator('#pdBody .pd-d.past').count() == 1 and pg.inner_text('#pdCnt') == '5개'
     pg.evaluate(ADD, D(9)); pg.evaluate(ADD, D(9))                    # 뺐다가 다시 넣어도 같음
@@ -46,12 +46,14 @@ try:
     # 자료 등록의 지출 처리 줄에도 같은 단추
     pg.evaluate("""async()=>{ setMode('edit'); await new Promise(r=>setTimeout(r,300)); work.ym='2026-12'; work.roster=[{name:'홍길동',jumin:'9001011234567',bank:'국민',acct:'1'}];
       work.lessons['2026-12']=[{name:'홍길동',school:'가상초등학교',program:'가나다',dates:'7',time:'14:00~15:00',amt:'',per:'',sName:'',sDates:'',sTime:'',sAmt:''}]; saveWork(); render(); }"""); pg.wait_for_timeout(700)
-    t = pg.evaluate("(()=>{ const i = $('tlPayD'); return i ? [[...i.closest('.pday').querySelectorAll('.pd-sel option')].filter(o=>o.value).map(o=>o.value+(o.selected?'*':'')), i.value] : null; })()"); print('자료 등록 줄:', t)
+    t = pg.evaluate("(()=>{ const i = $('tlPayD'); return i ? [[...i.closest('.pday').querySelectorAll('.pd-sel option')].filter(o=>o.value && o.value !== '@set').map(o=>o.value+(o.selected?'*':'')), i.value] : null; })()"); print('자료 등록 줄:', t)
     assert t == [[D(2) + '*', D(9), D(16), D(30)], D(2)], t
     pg.select_option('#paper .pday .pd-sel', D(16)); pg.wait_for_timeout(200); assert pg.evaluate("[$('tlPayD').value, TL.payDate['2026-12']]") == [D(16), D(16)]
     # 지우기: 저장할 때 확인 창, 이미 넣은 예정일은 그대로
-    assert pg.locator('#paper [data-pdayset]').count() == 0      # 등록 단추는 처리 현황 맨 위에만
-    pg.evaluate("pdayOpen()"); pg.wait_for_timeout(300); pg.click(f'#pdBody [data-pdrm="{D(9)}"]'); dl.clear(); pg.click('#tmOk'); pg.wait_for_timeout(700)
+    # 자료 등록에서도: 고르는 칸 맨 아래 「지출일 등록…」 → 창이 열리고 고른 날짜는 그대로
+    assert pg.locator('#paper [data-pdayset]').count() == 0 and pg.evaluate("[...document.querySelector('#paper .pd-sel').options].slice(-2).map(o => o.text)") == ['직접 고르기…', '지출일 등록…']
+    pg.select_option('#paper .pday .pd-sel', '@set'); pg.wait_for_timeout(300)
+    assert pg.evaluate("[$('tmDlg').open, document.querySelector('#paper .pd-sel').value, $('tlPayD').value, TL.payDate['2026-12']]") == [True, D(16), D(16), D(16)]; pg.click(f'#pdBody [data-pdrm="{D(9)}"]'); dl.clear(); pg.click('#tmOk'); pg.wait_for_timeout(700)
     assert dl and '지출일 1개를 지웁니다' in dl[0] and pg.evaluate("HIST.payDays") == [D(-3), D(2), D(16), D(30)]
     pg.reload(); pg.wait_for_timeout(1800); assert pg.evaluate("(async()=>(await histLoad()).payDays)()") == [D(-3), D(2), D(16), D(30)]
     print('errors', errs); assert not errs; b.close()
